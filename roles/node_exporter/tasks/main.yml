@@ -1,12 +1,12 @@
 ---
-- name: Instalar Node Exporter
+- name: Install Node Exporter
   ansible.builtin.apt:
     name: "{{ node_exporter_package }}"
     state: present
     update_cache: true
     cache_valid_time: 3600
 
-- name: Garantir que Node Exporter esteja ativo e habilitado
+- name: Ensure Node Exporter is started and enabled
   ansible.builtin.service:
     name: "{{ node_exporter_service }}"
     state: started

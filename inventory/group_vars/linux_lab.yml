@@ -1,2 +1,2 @@
 ---
-alerta_uso_disco_pct: 25
+disk_usage_alert_pct: 25

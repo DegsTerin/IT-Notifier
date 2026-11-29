@@ -1,0 +1,19 @@
+---
+- name: Diagnose the Linux server
+  hosts: linux_lab
+  gather_facts: true
+
+  tasks:
+    - name: Display the server summary
+      ansible.builtin.debug:
+        msg:
+          - "Hostname: {{ ansible_hostname }}"
+          - "System: {{ ansible_distribution }} {{ ansible_distribution_version }}"
+          - "Kernel: {{ ansible_kernel }}"
+          - "Architecture: {{ ansible_architecture }}"
+          - "vCPU: {{ ansible_processor_vcpus }}"
+          - "Total RAM: {{ ansible_memtotal_mb }} MB"
+          - "Total swap: {{ ansible_swaptotal_mb }} MB"
+          - "IP address: {{ ansible_default_ipv4.address }}"
+          - "Root disk: {{ (ansible_mounts | selectattr('mount', 'equalto', '/') | first).size_total // 1073741824 }} GB"
+          - "Free space: {{ (ansible_mounts | selectattr('mount', 'equalto', '/') | first).size_available // 1073741824 }} GB"

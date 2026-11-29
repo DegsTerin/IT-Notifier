@@ -2,11 +2,11 @@
 *.retry
 .ansible/
 
-# Inventário específico do laboratório
+# Lab-specific inventory
 inventory/hosts.ini
 inventory/host_vars/
 
-# Credenciais e segredos
+# Credentials and secrets
 .env
 .env.*
 !.env.example
@@ -28,21 +28,21 @@ __pycache__/
 .venv/
 venv/
 
-# Logs e arquivos temporários
+# Logs and temporary files
 *.log
 *.tmp
 *.swp
 *~
 
-# Sistema operacional e editores
+# Operating system and editors
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
 
-# Configuracoes locais do monitoramento
+# Local monitoring configuration
 inventory/group_vars/local.yml
 
-# Metadados de seguranca do Windows
+# Windows security metadata
 *:Zone.Identifier
 *:mshield

@@ -1,8 +1,8 @@
 ---
-# Exemplo de configuracao dos equipamentos monitorados.
-# Copie este arquivo para local.yml e ajuste os destinos.
+# Example configuration for monitored systems.
+# Copy this file to local.yml and adjust the target addresses.
 #
-# Os enderecos devem ser acessiveis a partir do servidor Prometheus.
+# Targets must be reachable from the Prometheus server.
 
 prometheus_additional_scrape_configs:
   - job_name: linux

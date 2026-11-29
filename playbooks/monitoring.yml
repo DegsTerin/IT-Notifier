@@ -1,5 +1,5 @@
 ---
-- name: Configurar monitoramento do servidor
+- name: Configure server monitoring
   hosts: linux_lab
   become: true
   roles:

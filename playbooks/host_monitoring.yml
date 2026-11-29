@@ -1,40 +1,40 @@
 ---
-- name: Diagnostico e monitoramento de host Linux
+- name: Diagnose and monitor a Linux host
   hosts: linux_lab
   become: true
   gather_facts: true
 
   tasks:
-    - name: Exibir identificacao do servidor
+    - name: Display server identification
       ansible.builtin.debug:
         msg:
           - "Hostname: {{ ansible_hostname }}"
-          - "Sistema: {{ ansible_distribution }} {{ ansible_distribution_version }}"
+          - "System: {{ ansible_distribution }} {{ ansible_distribution_version }}"
           - "Kernel: {{ ansible_kernel }}"
 
-    - name: Exibir memoria disponivel
+    - name: Display available memory
       ansible.builtin.debug:
-        msg: "Memoria disponivel: {{ ansible_memory_mb.real.free }} MB"
+        msg: "Available memory: {{ ansible_memory_mb.real.free }} MB"
 
-    - name: Verificar espaco da particao raiz
+    - name: Check root filesystem space
       ansible.builtin.command:
         cmd: df -h /
-      register: resultado_disco
+      register: disk_result
       changed_when: false
 
-    - name: Exibir espaco em disco
+    - name: Display disk space
       ansible.builtin.debug:
-        var: resultado_disco.stdout_lines
+        var: disk_result.stdout_lines
 
-    - name: Coletar informacoes dos servicos
+    - name: Collect service facts
       ansible.builtin.service_facts:
 
-    - name: Exibir estado do servico SSH
+    - name: Display the SSH service state
       ansible.builtin.debug:
         msg: >-
           SSH: {{
             ansible_facts.services.get(
               'ssh.service',
               ansible_facts.services.get('sshd.service', {})
-            ).get('state', 'nao encontrado')
+            ).get('state', 'not found')
           }}

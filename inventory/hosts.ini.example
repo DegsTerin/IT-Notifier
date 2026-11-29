@@ -1,5 +1,5 @@
-# Inventario de exemplo para ambientes Linux.
-# Copie para hosts.ini e ajuste os parametros conforme seu ambiente.
+# Example inventory for Linux environments.
+# Copy this file to hosts.ini and adjust the parameters for your environment.
 
 [local]
 localhost ansible_connection=local

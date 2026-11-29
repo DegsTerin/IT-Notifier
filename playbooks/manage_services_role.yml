@@ -1,0 +1,8 @@
+---
+- name: Manage Linux services using an Ansible role
+  hosts: linux_lab
+  become: true
+  gather_facts: false
+
+  roles:
+    - manage_services

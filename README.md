@@ -1,45 +1,45 @@
 # Infrastructure Monitor
 
-Plataforma modular e extensível para monitoramento de infraestrutura de TI e automação de configuração.
+A modular and extensible platform for IT infrastructure monitoring and configuration automation.
 
-O projeto utiliza Prometheus, Grafana e Ansible para coletar, organizar e visualizar métricas de sistemas e serviços. A arquitetura foi planejada para receber integrações com servidores, computadores, bancos de dados, aplicações e equipamentos de rede.
+The project uses Prometheus, Grafana and Ansible to collect, organise and visualise system and service metrics. Its architecture is designed to support integrations with servers, computers, databases, applications and network equipment.
 
-> **Estado do projeto:** laboratório funcional com Ubuntu Server, Ubuntu no WSL2 e Windows 11 monitorados. Dashboard central, regras de alerta e o aplicativo Infrastructure Notifier ainda estão em desenvolvimento.
+> **Project status:** a working lab monitors Ubuntu Server, Ubuntu on WSL2 and Windows 11. The central dashboard, alerting rules and Infrastructure Notifier application are still under development.
 
-## Objetivos
+## Objectives
 
-- Centralizar métricas de diferentes sistemas e tecnologias.
-- Monitorar disponibilidade e utilização de recursos.
-- Automatizar instalações e configurações com Ansible.
-- Criar dashboards gerais e específicos por tecnologia.
-- Detectar indisponibilidade e condições anormais.
-- Desenvolver um aplicativo Windows que apresente estados e notificações na bandeja do sistema.
-- Permitir a inclusão de novos equipamentos por configuração, sem modificar a estrutura principal da automação.
-- Documentar como reconstruir o laboratório a partir de uma instalação limpa.
+- Bring metrics from different systems and technologies together.
+- Monitor availability and resource utilisation.
+- Automate installation and configuration with Ansible.
+- Build general-purpose and technology-specific dashboards.
+- Detect outages and abnormal conditions.
+- Develop a Windows application that displays status and notifications in the system tray.
+- Allow new devices to be added through configuration, without changing the core automation structure.
+- Document how to rebuild the lab from a clean installation.
 
-## Arquitetura atual
+## Current architecture
 
-```text
+\`\`\`text
 Ubuntu Server (Hyper-V) -- Node Exporter -------+
                                                 |
 Ubuntu 24.04 (WSL2) ----- Node Exporter --------+--> Prometheus --> Grafana
                                                 |
 Windows 11 ------------- Windows Exporter ------+
 
-Prometheus e Grafana estão hospedados no Ubuntu 24.04 WSL2.
-Ansible gerencia a instalação e a configuração dos componentes Linux.
-```
+Prometheus and Grafana run on Ubuntu 24.04 under WSL2.
+Ansible manages the installation and configuration of Linux components.
+\`\`\`
 
-Os exporters disponibilizam métricas. O Prometheus consulta esses endpoints periodicamente e o Grafana utiliza o Prometheus como fonte de dados.
+The exporters expose metrics. Prometheus periodically scrapes these endpoints, and Grafana uses Prometheus as its data source.
 
-## Arquitetura planejada
+## Planned architecture
 
-```text
-Servidores, desktops, notebooks, VMs, bancos,
-aplicações, switches, roteadores e dispositivos IP
+\`\`\`text
+Servers, desktops, laptops, VMs, databases,
+applications, switches, routers and IP devices
                          |
                          v
-        Exporters, agentes, SNMP, APIs e probes
+        Exporters, agents, SNMP, APIs and probes
                          |
                          v
                     Prometheus
@@ -47,79 +47,79 @@ aplicações, switches, roteadores e dispositivos IP
               +----------+----------+
               |                     |
               v                     v
-           Grafana            Alertas/eventos
+           Grafana            Alerts and events
               |                     |
               v                     v
         Dashboards          Infrastructure Notifier
-                            Aplicativo Windows (planejado)
-```
+                            Planned Windows application
+\`\`\`
 
-A arquitetura planejada não significa que todas as integrações já estejam implementadas.
+The planned architecture does not mean that every integration has already been implemented.
 
-## Tecnologias
+## Technologies
 
-| Tecnologia | Finalidade | Estado |
+| Technology | Purpose | Status |
 |---|---|---|
-| Prometheus | Coleta e armazenamento de métricas | Implementado |
-| Grafana OSS | Dashboards e visualização | Implementado |
-| Ansible | Automação de configuração | Implementado, em evolução |
-| Node Exporter | Métricas de Linux | Implementado |
-| Windows Exporter | Métricas de Windows | Implementado |
-| Hyper-V | Virtualização do laboratório | Em uso no laboratório |
-| C# / .NET | Aplicativo Infrastructure Notifier | Planejado |
+| Prometheus | Metrics collection and storage | Implemented |
+| Grafana OSS | Dashboards and visualisation | Implemented |
+| Ansible | Configuration automation | Implemented, evolving |
+| Node Exporter | Linux metrics | Implemented |
+| Windows Exporter | Windows metrics | Implemented |
+| Hyper-V | Lab virtualisation | In use in the lab |
+| C# / .NET | Infrastructure Notifier application | Planned |
 
-## Ambientes atualmente monitorados
+## Currently monitored environments
 
-| Ambiente | Coletor | Identificação no Prometheus |
+| Environment | Exporter | Prometheus identification |
 |---|---|---|
-| Ubuntu Server em VM Hyper-V | Node Exporter | `Ubuntu Server - Hyper-V` |
-| Ubuntu 24.04 no WSL2 | Node Exporter | `Ubuntu 24.04 - WSL2` |
-| Windows 11 (host) | Windows Exporter | `Windows 11 - Notebook` |
+| Ubuntu Server on a Hyper-V VM | Node Exporter | \`Ubuntu Server - Hyper-V\` |
+| Ubuntu 24.04 on WSL2 | Node Exporter | \`Ubuntu 24.04 - WSL2\` |
+| Windows 11 host | Windows Exporter | \`Windows 11 - Laptop\` |
 
-Os três ambientes foram validados como `UP` no Prometheus após reinicialização dos sistemas. O próprio Prometheus também possui um target de saúde.
+All three environments were validated as \`UP\` in Prometheus after the systems were restarted. Prometheus itself also has a health target.
 
-### Métricas disponíveis
+### Available metrics
 
-Nos ambientes Linux, estão disponíveis métricas de CPU, memória, sistemas de arquivos e rede, conforme os coletores habilitados.
+Linux environments expose CPU, memory, filesystem and network metrics, subject to the enabled collectors.
 
-No Windows, estão disponíveis métricas de CPU, memória física, volumes lógicos, informações do sistema operacional e outras métricas disponibilizadas pelos coletores habilitados.
+Windows exposes CPU, physical memory, logical volumes, operating system information and other metrics provided by its enabled collectors.
 
-## Expansão prevista
+## Planned expansion
 
-A arquitetura poderá receber integrações específicas para cada tecnologia:
+The architecture can support technology-specific integrations:
 
-| Categoria | Exemplos | Integração possível |
+| Category | Examples | Possible integration |
 |---|---|---|
-| Sistemas operacionais | Linux e Windows | Node Exporter e Windows Exporter |
-| Bancos de dados | MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, MongoDB e Redis | Exporters específicos |
-| Aplicações e serviços | APIs, aplicações Java/.NET, Apache, Nginx e IIS | Exporters, métricas próprias e OpenTelemetry |
-| Rede | Switches, roteadores, firewalls e access points | SNMP Exporter e APIs dos fabricantes |
-| Dispositivos IP | Impressoras, câmeras, NAS e nobreaks | SNMP, HTTP, TCP, ICMP e APIs |
+| Operating systems | Linux and Windows | Node Exporter and Windows Exporter |
+| Databases | MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, MongoDB and Redis | Dedicated exporters |
+| Applications and services | APIs, Java/.NET applications, Apache, Nginx and IIS | Exporters, application metrics and OpenTelemetry |
+| Networking | Switches, routers, firewalls and access points | SNMP Exporter and vendor APIs |
+| IP devices | Printers, cameras, NAS and UPS devices | SNMP, HTTP, TCP, ICMP and APIs |
 
-A disponibilidade de um dispositivo por IP não garante acesso a métricas internas. CPU, memória, temperatura e interfaces dependem de suporte a agente, SNMP, API ou protocolo compatível.
+An IP address being reachable does not guarantee access to internal metrics. CPU, memory, temperature and interface data depend on an agent, SNMP, an API or another protocol supported by the device.
 
 ## Infrastructure Notifier
 
-O Infrastructure Notifier é o nome provisório de um aplicativo próprio para Windows, inspirado no conceito de aplicações que permanecem na área de notificação do sistema e informam mudanças de estado.
+Infrastructure Notifier is the working name for a Windows application inspired by the general concept of system-tray applications that report status changes.
 
-### Funcionalidades planejadas
+### Planned features
 
-- Ícone verde para ambientes operacionais.
-- Ícone amarelo para condições de atenção.
-- Ícone vermelho para incidentes críticos.
-- Estado desconhecido quando o serviço central de monitoramento estiver indisponível.
-- Menu com situação individual dos equipamentos.
-- Notificações nativas do Windows.
-- Histórico de eventos e recuperação.
-- Atalho para abrir o dashboard Grafana.
-- Inicialização automática com o Windows.
+- Green icon for healthy environments.
+- Amber icon for warning conditions.
+- Red icon for critical incidents.
+- Unknown status when the central monitoring service is unavailable.
+- Context menu showing the status of each monitored device.
+- Native Windows notifications.
+- Event and recovery history.
+- Shortcut to open the Grafana dashboard.
+- Optional automatic start-up with Windows.
 
-A implementação está planejada em C#/.NET. O aplicativo ainda não foi desenvolvido. Será uma implementação independente, sem código ou recursos proprietários de terceiros e sem afiliação a outros produtos.
+The application is planned in C#/.NET and has not yet been developed. It will be an independent implementation, with no copied code or proprietary resources from third-party products and no product affiliation.
 
-## Estrutura do repositório
+## Repository structure
 
-```text
-ansible/
+\`\`\`text
+.
 ├── .gitignore
 ├── AGENTS.md
 ├── README.md
@@ -131,178 +131,178 @@ ansible/
 │       └── local.yml.example
 ├── playbooks/
 └── roles/
-```
+\`\`\`
 
-A listagem detalhada de playbooks, roles, variáveis, templates e procedimentos está no [AGENTS.md](AGENTS.md).
+The technical dossier, including the detailed playbook and role inventory, architecture decisions and operational procedures, is in [AGENTS.md](AGENTS.md).
 
-## Pré-requisitos
+## Prerequisites
 
-Para reproduzir o laboratório atual:
+To reproduce the current lab:
 
-- Windows 11 com virtualização habilitada.
+- Windows 11 with hardware virtualisation enabled.
 - Hyper-V.
-- WSL2 com Ubuntu 24.04.
-- Uma VM Ubuntu Server 24.04.
-- Python 3, Ansible Core e Git.
-- Acesso administrativo aos sistemas que receberão os agentes.
-- Conectividade SSH do control node para os hosts Linux.
-- PowerShell com privilégios administrativos para instalar o Windows Exporter.
+- WSL2 with Ubuntu 24.04.
+- An Ubuntu Server 24.04 virtual machine.
+- Python 3, Ansible Core and Git.
+- Administrative access to the systems that will receive the exporters.
+- SSH connectivity from the Ansible control node to Linux hosts.
+- PowerShell with administrative privileges to install Windows Exporter.
 
-Consulte `AGENTS.md` para versões, decisões de arquitetura e procedimentos operacionais registrados. As versões e instruções devem ser revistas antes de atualizar ou reconstruir o ambiente.
+Read AGENTS.md for recorded versions, architecture decisions and operational procedures. Review software versions and instructions before rebuilding or upgrading the environment.
 
-## Instalação e configuração
+## Installation and configuration
 
-Os arquivos `.example` são modelos. Copie-os para os nomes locais e ajuste os valores para sua rede. Os arquivos reais não devem ser commitados.
+The .example files are templates. Copy them to the corresponding local filenames and adjust the values for your network. Local files containing real values must not be committed.
 
-### 1. Clonar o repositório
+### 1. Clone the repository
 
-```bash
-git clone <URL_DO_REPOSITORIO>
-cd <DIRETORIO_DO_REPOSITORIO>
-```
+\`\`\`bash
+git clone git@github.com:DegsTerin/infrastructure-monitor.git
+cd infrastructure-monitor
+\`\`\`
 
-### 2. Preparar o inventário
+### 2. Prepare the inventory
 
-```bash
+\`\`\`bash
 cp inventory/hosts.ini.example inventory/hosts.ini
-```
+\`\`\`
 
-Edite `inventory/hosts.ini` e configure os hosts, endereços, usuários, portas e caminhos de chave SSH apropriados ao seu ambiente.
+Edit inventory/hosts.ini and set the hosts, addresses, users, ports and SSH key paths that apply to your environment.
 
-### 3. Preparar os targets do Prometheus
+### 3. Configure Prometheus targets
 
-```bash
+\`\`\`bash
 cp inventory/group_vars/local.yml.example inventory/group_vars/local.yml
-```
+\`\`\`
 
-Edite `inventory/group_vars/local.yml` com os endpoints que o servidor Prometheus consegue alcançar. Cada target pode receber labels, como `monitor_host`, para identificação nos dashboards e consultas.
+Edit inventory/group_vars/local.yml with endpoints that the Prometheus server can reach. Each target can have labels such as monitor_host for identification in dashboards and queries.
 
-### 4. Validar inventário e conectividade
+### 4. Validate the inventory and connectivity
 
-```bash
+\`\`\`bash
 ansible-inventory --graph
 ansible linux_lab -m ping
-```
+\`\`\`
 
-O exemplo de inventário usa valores ilustrativos. Ajuste o grupo e os hosts conforme o ambiente real. Se o nome do grupo for alterado, atualize também os `hosts:` dos playbooks correspondentes.
+The example inventory uses illustrative values. Adjust the group and hosts to match your environment. If you change a group name, update the hosts: entries in the relevant playbooks as well.
 
-### 5. Instalar Node Exporter em um host Linux
+### 5. Install Node Exporter on a Linux host
 
-```bash
-ansible-playbook playbooks/monitoramento.yml --ask-become-pass
-```
+\`\`\`bash
+ansible-playbook playbooks/monitoring.yml --ask-become-pass
+\`\`\`
 
-O inventário e os grupos precisam corresponder aos hosts definidos no playbook.
+The inventory and groups must match the hosts defined in the playbook.
 
-### 6. Instalar Node Exporter no WSL2
+### 6. Install Node Exporter on WSL2
 
-```bash
-ansible-playbook playbooks/monitoramento_wsl.yml --ask-become-pass
-```
+\`\`\`bash
+ansible-playbook playbooks/wsl_monitoring.yml --ask-become-pass
+\`\`\`
 
-Esta etapa se aplica quando o WSL2 também será monitorado e o Ansible estiver executando dentro dele.
+Use this step when WSL2 is also to be monitored and Ansible is running inside that WSL2 instance.
 
-### 7. Instalar Prometheus e Grafana
+### 7. Install Prometheus and Grafana
 
-```bash
-ansible-playbook playbooks/monitoramento_local.yml --ask-become-pass
-```
+\`\`\`bash
+ansible-playbook playbooks/local_monitoring.yml --ask-become-pass
+\`\`\`
 
-A role `monitoring_stack` instala e configura Prometheus e Grafana, provisiona o datasource e registra o provider de dashboards. A configuração adicional de scrape é carregada de `inventory/group_vars/local.yml`.
+The monitoring_stack role installs and configures Prometheus and Grafana, provisions the data source and registers the dashboard provider. Additional scrape configuration is loaded from inventory/group_vars/local.yml.
 
-### 8. Instalar Windows Exporter
+### 8. Install Windows Exporter
 
-Instale o Windows Exporter no Windows pelo instalador oficial publicado em:
+Install Windows Exporter on Windows using the official installer published at:
 
 https://github.com/prometheus-community/windows_exporter/releases
 
-Configure o firewall para permitir a conexão apenas das origens necessárias. Não exponha a porta do exporter indiscriminadamente.
+Configure the firewall to allow connections only from the required source addresses. Do not expose the exporter port indiscriminately.
 
-### 9. Validar serviços e targets
+### 9. Validate services and targets
 
-No Ubuntu que hospeda Prometheus:
+On the Ubuntu host running Prometheus:
 
-```bash
+\`\`\`bash
 systemctl is-active prometheus grafana-server prometheus-node-exporter
 curl -fsS http://127.0.0.1:9090/-/healthy
-```
+\`\`\`
 
-Consultar targets ativos:
+Check active targets:
 
-```bash
+\`\`\`bash
 curl -sS http://127.0.0.1:9090/api/v1/targets
-```
+\`\`\`
 
-A interface Grafana estará disponível em `http://localhost:3000`, conforme a configuração local.
+Grafana is available at http://localhost:3000, subject to the local configuration.
 
-> **Limite da documentação:** o laboratório existente foi montado e validado. O procedimento de reconstrução descrito aqui é um guia inicial; ainda precisa ser executado integralmente em um ambiente limpo antes de ser considerado reproduzível de ponta a ponta.
+> **Documentation limitation:** the existing lab has been built and validated. The rebuild procedure is an initial guide; it must be followed in full on a clean environment before it can be considered fully reproducible.
 
-## Dashboards e alertas
+## Dashboards and alerting
 
-O Grafana possui datasource Prometheus provisionado e provider de dashboards configurado. O dashboard Node Exporter Full foi importado manualmente durante a montagem do laboratório.
+Grafana has a provisioned Prometheus data source and a configured dashboard provider. The Node Exporter Full dashboard was imported manually while building the lab.
 
-Ainda estão pendentes:
+The following work is still outstanding:
 
-- Dashboard central de infraestrutura provisionado pelo Ansible.
-- Dashboard específico de Windows versionado no projeto.
-- Regras de alerta para disponibilidade, CPU, memória e disco.
-- Contact points e políticas de notificação.
-- Testes documentados de alertas ativos, resolvidos e notificações.
+- A central infrastructure dashboard provisioned by Ansible.
+- A version-controlled Windows-specific dashboard.
+- Alerting rules for availability, CPU, memory and disk usage.
+- Contact points and notification policies.
+- Documented tests for firing, resolved and notification states.
 
-## Segurança
+## Security
 
-- Não versionar senhas, tokens, chaves privadas, certificados ou credenciais.
-- Manter inventários e arquivos de configuração locais fora do Git.
-- Utilizar Ansible Vault para segredos de automação.
-- Restringir portas de exporters por firewall e origem.
-- Não expor Prometheus e Grafana diretamente à Internet.
-- Utilizar contas com privilégios mínimos.
-- Revisar arquivos e histórico Git antes da publicação.
+- Never commit passwords, tokens, private keys, certificates or credentials.
+- Keep local inventories and configuration files out of Git.
+- Use Ansible Vault for automation secrets.
+- Restrict exporter ports by firewall and source address.
+- Do not expose Prometheus or Grafana directly to the Internet.
+- Use accounts with the least privileges required.
+- Review files and Git history before publishing changes.
 
-O `.gitignore` ajuda a excluir arquivos locais, mas não substitui uma auditoria de segurança.
+The .gitignore file helps exclude local files, but it does not replace a security audit.
 
-## Documentação técnica
+## Technical documentation
 
-O [AGENTS.md](AGENTS.md) é o dossiê técnico e a referência operacional do projeto. Contém arquitetura, inventário, versões, configurações, playbooks, roles, templates, consultas PromQL, procedimentos de operação, plano de reconstrução e roadmap.
+AGENTS.md is the project's technical dossier and operational reference. It covers architecture, inventory, versions, configuration, playbooks, roles, templates, PromQL queries, operating procedures, the rebuild plan and the roadmap.
 
-Leia o documento antes de alterar a infraestrutura ou a automação.
+Read it before changing the infrastructure or automation.
 
 ## Roadmap
 
-| Fase | Entrega | Estado |
+| Phase | Deliverable | Status |
 |---|---|---|
-| 1 | Laboratório Linux e Windows | Concluído |
-| 2 | Prometheus e Grafana | Concluído |
-| 3 | Automação Ansible | Em evolução |
-| 4 | Dashboard central | Pendente |
-| 5 | Regras de alerta e notificações | Pendente |
-| 6 | Infrastructure Notifier para Windows | Planejado |
-| 7 | Integração com bancos de dados | Planejado |
-| 8 | Monitoramento de rede via SNMP | Planejado |
-| 9 | Integração com aplicações e APIs | Planejado |
-| 10 | Reconstrução integral e publicação | Pendente |
+| 1 | Linux and Windows lab | Complete |
+| 2 | Prometheus and Grafana | Complete |
+| 3 | Ansible automation | In progress |
+| 4 | Central dashboard | Pending |
+| 5 | Alerting rules and notifications | Pending |
+| 6 | Infrastructure Notifier for Windows | Planned |
+| 7 | Database integrations | Planned |
+| 8 | SNMP network monitoring | Planned |
+| 9 | Application and API integrations | Planned |
+| 10 | Full clean rebuild and release preparation | Pending |
 
-## Contribuição
+## Contributing
 
-Antes de enviar alterações:
+Before submitting changes:
 
-1. Leia o `AGENTS.md`.
-2. Preserve a separação entre defaults universais e configurações locais.
-3. Valide YAML e playbooks Ansible.
-4. Valide templates Prometheus com `promtool`.
-5. Documente alterações de arquitetura.
-6. Não inclua informações privadas do ambiente de laboratório.
+1. Read AGENTS.md.
+2. Keep universal defaults separate from local configuration.
+3. Validate YAML and Ansible playbooks.
+4. Validate Prometheus templates with promtool.
+5. Document architecture changes.
+6. Do not include private information from the lab environment.
 
-## Licença
+## Licence
 
-A licença de código aberto ainda não foi definida. Até que uma licença seja adicionada, não presuma permissões amplas de uso, modificação ou redistribuição.
+An open-source licence has not yet been selected. Until a licence is added, do not assume broad permissions to use, modify or redistribute this project.
 
-## Aviso
+## Disclaimer
 
-Este é um projeto independente. A menção a tecnologias, protocolos, fabricantes ou produtos tem finalidade de compatibilidade e documentação e não implica afiliação ou endosso.
+This is an independent project. References to technologies, protocols, manufacturers and products are for compatibility and documentation purposes only and do not imply affiliation or endorsement.
 
 ---
 
-**Projeto:** Infrastructure Monitor
-**Documentação técnica:** [AGENTS.md](AGENTS.md)
-**Estado:** desenvolvimento ativo
+**Project:** Infrastructure Monitor  
+**Technical dossier:** [AGENTS.md](AGENTS.md)  
+**Status:** Active development

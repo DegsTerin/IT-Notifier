@@ -1,5 +1,5 @@
 ---
-- name: Configurar monitoramento do WSL2
+- name: Configure WSL2 monitoring
   hosts: local
   become: true
   roles:

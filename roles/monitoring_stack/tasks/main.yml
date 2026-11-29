@@ -1,11 +1,11 @@
 ---
-- name: Verificar arquitetura do sistema
+- name: Check the system architecture
   ansible.builtin.assert:
     that:
       - ansible_architecture == "x86_64"
-    fail_msg: "Esta Role foi preparada para Linux AMD64."
+    fail_msg: "This role is designed for AMD64 Linux."
 
-- name: Instalar dependências
+- name: Install dependencies
   ansible.builtin.apt:
     name:
       - ca-certificates
@@ -15,13 +15,13 @@
     update_cache: true
     cache_valid_time: 3600
 
-- name: Criar grupo Prometheus
+- name: Create the Prometheus group
   ansible.builtin.group:
     name: prometheus
     system: true
     state: present
 
-- name: Criar usuário Prometheus
+- name: Create the Prometheus user
   ansible.builtin.user:
     name: prometheus
     group: prometheus
@@ -31,7 +31,7 @@
     create_home: false
     state: present
 
-- name: Criar diretórios do Prometheus
+- name: Create Prometheus directories
   ansible.builtin.file:
     path: "{{ item.path }}"
     state: directory
@@ -48,21 +48,21 @@
       group: prometheus
       mode: "0750"
 
-- name: Baixar Prometheus
+- name: Download Prometheus
   ansible.builtin.get_url:
     url: "{{ prometheus_url }}"
     dest: "/tmp/{{ prometheus_archive }}"
     checksum: "sha256:{{ prometheus_sha256 }}"
     mode: "0644"
 
-- name: Extrair Prometheus
+- name: Extract Prometheus
   ansible.builtin.unarchive:
     src: "/tmp/{{ prometheus_archive }}"
     dest: /tmp
     remote_src: true
     creates: "{{ prometheus_extract_dir }}"
 
-- name: Instalar binários do Prometheus
+- name: Install Prometheus binaries
   ansible.builtin.copy:
     src: "{{ prometheus_extract_dir }}/{{ item }}"
     dest: "/usr/local/bin/{{ item }}"
@@ -74,37 +74,37 @@
     - prometheus
     - promtool
 
-- name: Criar configuração do Prometheus
+- name: Create the Prometheus configuration
   ansible.builtin.template:
     src: prometheus.yml.j2
     dest: /etc/prometheus/prometheus.yml
     owner: root
     group: prometheus
     mode: "0640"
-  notify: Reiniciar Prometheus
+  notify: Restart Prometheus
 
-- name: Validar configuração do Prometheus
+- name: Validate the Prometheus configuration
   ansible.builtin.command:
     cmd: /usr/local/bin/promtool check config /etc/prometheus/prometheus.yml
   changed_when: false
 
-- name: Criar serviço systemd do Prometheus
+- name: Create the Prometheus systemd service
   ansible.builtin.template:
     src: prometheus.service.j2
     dest: /etc/systemd/system/prometheus.service
     owner: root
     group: root
     mode: "0644"
-  notify: Reiniciar Prometheus
+  notify: Restart Prometheus
 
-- name: Ativar e iniciar Prometheus
+- name: Enable and start Prometheus
   ansible.builtin.systemd_service:
     name: prometheus
     daemon_reload: true
     state: started
     enabled: true
 
-- name: Criar diretório de chaves APT
+- name: Create the APT keyring directory
   ansible.builtin.file:
     path: /etc/apt/keyrings
     state: directory
@@ -112,7 +112,7 @@
     group: root
     mode: "0755"
 
-- name: Baixar chave oficial do Grafana
+- name: Download the official Grafana signing key
   ansible.builtin.get_url:
     url: https://apt.grafana.com/gpg-full.key
     dest: "{{ grafana_repository_key }}"
@@ -120,29 +120,29 @@
     group: root
     mode: "0644"
 
-- name: Adicionar repositório oficial do Grafana
+- name: Add the official Grafana repository
   ansible.builtin.apt_repository:
     repo: "deb [signed-by={{ grafana_repository_key }}] https://apt.grafana.com stable main"
     filename: grafana
     state: present
     update_cache: true
 
-- name: Instalar Grafana OSS
+- name: Install Grafana OSS
   ansible.builtin.apt:
     name: grafana
     state: present
     update_cache: true
 
-- name: Limitar Grafana ao acesso local
+- name: Restrict Grafana to local access
   ansible.builtin.ini_file:
     path: /etc/grafana/grafana.ini
     section: server
     option: http_addr
     value: "{{ grafana_http_addr }}"
     no_extra_spaces: true
-  notify: Reiniciar Grafana
+  notify: Restart Grafana
 
-- name: Criar diretório de provisionamento do Grafana
+- name: Create the Grafana data source provisioning directory
   ansible.builtin.file:
     path: /etc/grafana/provisioning/datasources
     state: directory
@@ -150,33 +150,33 @@
     group: grafana
     mode: "0750"
 
-- name: Configurar datasource Prometheus no Grafana
+- name: Configure the Prometheus data source in Grafana
   ansible.builtin.template:
     src: prometheus-datasource.yml.j2
     dest: /etc/grafana/provisioning/datasources/prometheus.yml
     owner: root
     group: grafana
     mode: "0640"
-  notify: Reiniciar Grafana
+  notify: Restart Grafana
 
-- name: Criar diretório do dashboard de infraestrutura
+- name: Create the infrastructure dashboard directory
   ansible.builtin.file:
-    path: /var/lib/grafana/dashboards/infraestrutura
+    path: /var/lib/grafana/dashboards/infrastructure
     state: directory
     owner: grafana
     group: grafana
     mode: "0750"
 
-- name: Configurar provider de dashboards
+- name: Configure the dashboard provider
   ansible.builtin.template:
     src: grafana-dashboards-provider.yml.j2
-    dest: /etc/grafana/provisioning/dashboards/infraestrutura.yml
+    dest: /etc/grafana/provisioning/dashboards/infrastructure.yml
     owner: root
     group: grafana
     mode: "0640"
-  notify: Reiniciar Grafana
+  notify: Restart Grafana
 
-- name: Ativar e iniciar Grafana
+- name: Enable and start Grafana
   ansible.builtin.systemd_service:
     name: grafana-server
     state: started

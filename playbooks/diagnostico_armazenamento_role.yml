@@ -1,7 +1,0 @@
----
-- name: Diagnostico de armazenamento Linux usando Role
-  hosts: linux_lab
-  gather_facts: true
-
-  roles:
-    - diagnostico_armazenamento

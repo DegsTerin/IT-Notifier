@@ -1,5 +1,5 @@
 ---
-- name: Instalar stack local de monitoramento
+- name: Install the local monitoring stack
   hosts: localhost
   connection: local
   become: true

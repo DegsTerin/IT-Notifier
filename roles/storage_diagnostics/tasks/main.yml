@@ -1,0 +1,57 @@
+---
+- name: Validate the alert threshold
+  ansible.builtin.assert:
+    that:
+      - (disk_usage_alert_pct | float) > 0
+      - (disk_usage_alert_pct | float) <= 100
+    fail_msg: "The threshold must be between 1 and 100."
+    success_msg: "Valid alert threshold: {{ disk_usage_alert_pct }}%."
+
+- name: Confirm that the root partition exists
+  ansible.builtin.assert:
+    that:
+      - (ansible_mounts | selectattr('mount', 'equalto', '/') | list | length) == 1
+    fail_msg: "The root partition was not found."
+
+- name: Record filesystem information
+  ansible.builtin.set_fact:
+    root_filesystem: "{{ ansible_mounts | selectattr('mount', 'equalto', '/') | list | first }}"
+    data_filesystem: "{{ (ansible_mounts | selectattr('mount', 'equalto', '/data') | list | first) | default({}) }}"
+
+- name: Calculate root partition utilisation
+  ansible.builtin.set_fact:
+    root_usage_pct: >-
+      {{ ((root_filesystem.size_total - root_filesystem.size_available)
+      / root_filesystem.size_total * 100) | round(2) }}
+
+- name: Warn about high root partition utilisation
+  ansible.builtin.debug:
+    msg: "WARNING: root filesystem utilisation is {{ root_usage_pct }}%"
+  when: (root_usage_pct | float) >= (disk_usage_alert_pct | float)
+
+- name: Report normal root partition utilisation
+  ansible.builtin.debug:
+    msg: "OK: root filesystem utilisation is {{ root_usage_pct }}%"
+  when: (root_usage_pct | float) < (disk_usage_alert_pct | float)
+
+- name: Display root filesystem information
+  ansible.builtin.debug:
+    msg:
+      - "Device: {{ root_filesystem.device }}"
+      - "Type: {{ root_filesystem.fstype }}"
+      - "Total: {{ (root_filesystem.size_total / bytes_per_gib) | round(2) }} GiB"
+      - "Available: {{ (root_filesystem.size_available / bytes_per_gib) | round(2) }} GiB"
+
+- name: Display /data filesystem information
+  ansible.builtin.debug:
+    msg:
+      - "Device: {{ data_filesystem.device }}"
+      - "Type: {{ data_filesystem.fstype }}"
+      - "Total: {{ (data_filesystem.size_total / bytes_per_gib) | round(2) }} GiB"
+      - "Available: {{ (data_filesystem.size_available / bytes_per_gib) | round(2) }} GiB"
+  when: data_filesystem | length > 0
+
+- name: Report that /data is not mounted
+  ansible.builtin.debug:
+    msg: "The /data mount point was not found."
+  when: data_filesystem | length == 0

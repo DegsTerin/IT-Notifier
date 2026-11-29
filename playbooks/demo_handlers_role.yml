@@ -1,5 +1,5 @@
 ---
-- name: Demonstracao de Handlers Ansible
+- name: Demonstrate Ansible handlers with a role
   hosts: linux_lab
   gather_facts: false
 

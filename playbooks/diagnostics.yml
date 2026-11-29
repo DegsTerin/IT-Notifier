@@ -1,0 +1,25 @@
+---
+- name: Run initial Linux lab diagnostics
+  hosts: local
+  gather_facts: true
+
+  tasks:
+    - name: Display the hostname
+      ansible.builtin.debug:
+        msg: "Hostname: {{ ansible_hostname }}"
+
+    - name: Display the operating system
+      ansible.builtin.debug:
+        msg: "System: {{ ansible_distribution }} {{ ansible_distribution_version }}"
+
+    - name: Display the system architecture
+      ansible.builtin.debug:
+        msg: "Architecture: {{ ansible_architecture }}"
+
+    - name: Display the number of CPUs
+      ansible.builtin.debug:
+        msg: "Detected CPUs: {{ ansible_processor_vcpus }}"
+
+    - name: Display total memory
+      ansible.builtin.debug:
+        msg: "Total memory: {{ (ansible_memtotal_mb / 1024) | round(2) }} GB"

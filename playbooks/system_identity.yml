@@ -1,0 +1,19 @@
+---
+- name: Simulate system identification
+  hosts: linux_lab
+  gather_facts: false
+
+  vars:
+    system_identifier: LAB
+    system_environment: Testing
+    system_components:
+      - web
+      - worker
+
+  tasks:
+    - name: Display system identification
+      ansible.builtin.debug:
+        msg:
+          - "Identifier: {{ system_identifier }}"
+          - "Environment: {{ system_environment }}"
+          - "Components: {{ system_components | join(', ') }}"
