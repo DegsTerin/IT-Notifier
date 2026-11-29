@@ -1,8 +1,8 @@
 # IT-Notifier
 
 **Product and application:** Infrastructure Notifier  
-**GitHub repository slug:** currently `infra-notifier`; intended slug: `it-notifier`  
-**Repository rename:** the code and documentation use IT-Notifier. The GitHub repository slug still needs to be changed by the repository owner in GitHub Settings.
+**GitHub repository:** `IT-Notifier` (renamed from `infra-notifier`)  
+**Repository rename:** completed on GitHub. Canonical repository: `https://github.com/DegsTerin/IT-Notifier`.
 
 IT-Notifier is the repository and project name. Infrastructure Notifier is the Windows application and product. It is a local-first infrastructure monitoring solution. It combines Ansible, Prometheus, Grafana and Loki with a Windows desktop companion that displays monitoring status, active alerts and a local incident history.
 
@@ -62,7 +62,7 @@ Monitored environments:
 
 ## Infrastructure Notifier Windows application
 
-The WPF/.NET 10 application source is currently in the pull request branch `feature/infra-notifier-local-mvp`, not in `main`. Pull request [#1](https://github.com/DegsTerin/infra-notifier/pull/1) remains open as Draft.
+The WPF/.NET 10 application source is currently in the pull request branch `feature/infra-notifier-local-mvp`, not in `main`. Pull request [#1](https://github.com/DegsTerin/IT-Notifier/pull/1) remains open as Draft.
 
 The application project is currently stored at `windows/InfraNotifier`. The directory, project filename and C# namespace retain their original technical identifiers for compatibility with the existing local setup; the visible product name is Infrastructure Notifier.
 
