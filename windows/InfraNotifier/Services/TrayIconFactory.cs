@@ -201,8 +201,8 @@ internal static class TrayIconFactory
         bell.AddLine(107, 40, 107, 45);
         bell.AddBezier(107, 45, 118, 49, 124, 58, 124, 70);
         bell.AddLine(124, 70, 124, 84);
-        bell.AddBezier(124, 84, 124, 91, 127, 95, 128, 100);
-        bell.AddLine(128, 100, 59, 100);
+        bell.AddBezier(124, 84, 124, 91, 125, 95, 125, 100);
+        bell.AddLine(125, 100, 59, 100);
         bell.AddBezier(59, 100, 63, 96, 67, 93, 68, 91);
         bell.CloseFigure();
 
@@ -219,7 +219,7 @@ internal static class TrayIconFactory
         };
         using var bellFill = new SolidBrush(statusColour);
         using var clapperFill = new SolidBrush(statusColour);
-        using var clapperOutline = new Pen(Color.FromArgb(255, 12, 36, 54), innerWidth);
+        using var clapperOutline = new Pen(Color.FromArgb(255, 7, 111, 54), innerWidth);
 
         graphics.DrawPath(glowPen, bell);
         graphics.FillPath(bellFill, bell);
