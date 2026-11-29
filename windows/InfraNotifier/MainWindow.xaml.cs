@@ -32,8 +32,6 @@ public partial class MainWindow : Window
         EventsGrid.ItemsSource = _events;
         OverviewEventsGrid.ItemsSource = _events;
 
-        PrometheusEndpoint.Text = options.PrometheusBaseUrl;
-        GrafanaEndpoint.Text = options.GrafanaBaseUrl;
         PrometheusEndpointDetail.Text = options.PrometheusBaseUrl;
         GrafanaEndpointDetail.Text = options.GrafanaBaseUrl;
         PollingConfigurationText.Text =
@@ -54,8 +52,6 @@ public partial class MainWindow : Window
         SetPage("Overview");
         SetOverallStatus("Unknown");
         SetSourceState(
-            PrometheusStatusBadge,
-            PrometheusStatus,
             SidebarPrometheusIndicator,
             SidebarPrometheusStatus,
             PrometheusSourceBadge,
@@ -63,8 +59,6 @@ public partial class MainWindow : Window
             PrometheusSourceDescription,
             null);
         SetSourceState(
-            GrafanaStatusBadge,
-            GrafanaStatus,
             SidebarGrafanaIndicator,
             SidebarGrafanaStatus,
             GrafanaSourceBadge,
@@ -89,8 +83,6 @@ public partial class MainWindow : Window
         var grafana = sources.FirstOrDefault(item => item.Name == "Grafana");
 
         SetSourceState(
-            PrometheusStatusBadge,
-            PrometheusStatus,
             SidebarPrometheusIndicator,
             SidebarPrometheusStatus,
             PrometheusSourceBadge,
@@ -98,17 +90,12 @@ public partial class MainWindow : Window
             PrometheusSourceDescription,
             prometheus);
         SetSourceState(
-            GrafanaStatusBadge,
-            GrafanaStatus,
             SidebarGrafanaIndicator,
             SidebarGrafanaStatus,
             GrafanaSourceBadge,
             GrafanaSourceState,
             GrafanaSourceDescription,
             grafana);
-
-        PrometheusAlertCount.Text = prometheus?.Alerts.Count.ToString() ?? "—";
-        GrafanaAlertCount.Text = grafana?.Alerts.Count.ToString() ?? "—";
 
         var availableSources = sources.Count(source => source.IsAvailable);
         SourcesMetric.Text = $"{availableSources} / {sources.Count}";
@@ -187,8 +174,6 @@ public partial class MainWindow : Window
     }
 
     private static void SetSourceState(
-        Border cardBadge,
-        TextBlock cardStatus,
         Ellipse sidebarIndicator,
         TextBlock sidebarStatus,
         Border detailsBadge,
@@ -199,11 +184,6 @@ public partial class MainWindow : Window
         var status = source?.IsAvailable == true ? "Healthy" : "Unknown";
         var (foreground, background) = StatusResources(status);
         var connected = source?.IsAvailable == true;
-
-        var label = connected ? "Connected" : "Unavailable";
-        cardStatus.Text = connected ? "CONNECTED" : "UNAVAILABLE";
-        cardStatus.SetResourceReference(TextBlock.ForegroundProperty, foreground);
-        cardBadge.SetResourceReference(Border.BackgroundProperty, background);
 
         sidebarStatus.Text = connected ? "Online" : "Offline";
         sidebarStatus.SetResourceReference(TextBlock.ForegroundProperty, foreground);
