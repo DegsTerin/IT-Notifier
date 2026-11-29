@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Shapes;
 using InfraNotifier.Models;
 using InfraNotifier.Services;
@@ -16,12 +18,26 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<MonitorAlert> _activeAlerts = [];
     private bool _initialising;
 
+    private const int DwmwaUseImmersiveDarkMode = 20;
+    private const int DwmwaUseImmersiveDarkModeLegacy = 19;
+
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(
+        IntPtr hwnd,
+        int attribute,
+        ref int attributeValue,
+        int attributeSize);
+
     public event EventHandler? RefreshRequested;
     public event EventHandler? OpenDashboardRequested;
 
     public MainWindow(AlertStore store, NotifierOptions options)
     {
         InitializeComponent();
+
+        SourceInitialized += (_, _) => ApplyWindowFrameTheme();
+        ThemeManager.ThemeChanged += OnApplicationThemeChanged;
+        Closed += (_, _) => ThemeManager.ThemeChanged -= OnApplicationThemeChanged;
 
         _store = store;
         _options = options;
@@ -266,6 +282,32 @@ public partial class MainWindow : Window
     {
         if (sender is System.Windows.Controls.Button button && button.Tag is string page)
             SetPage(page);
+    }
+
+    private void OnApplicationThemeChanged(object? sender, EventArgs e) =>
+        ApplyWindowFrameTheme();
+
+    private void ApplyWindowFrameTheme()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero)
+            return;
+
+        var enabled = ThemeManager.IsDark ? 1 : 0;
+        var result = DwmSetWindowAttribute(
+            hwnd,
+            DwmwaUseImmersiveDarkMode,
+            ref enabled,
+            sizeof(int));
+
+        if (result != 0)
+        {
+            _ = DwmSetWindowAttribute(
+                hwnd,
+                DwmwaUseImmersiveDarkModeLegacy,
+                ref enabled,
+                sizeof(int));
+        }
     }
 
     private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
