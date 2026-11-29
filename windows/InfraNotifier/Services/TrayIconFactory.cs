@@ -206,19 +206,14 @@ internal static class TrayIconFactory
         bell.AddBezier(59, 100, 63, 96, 67, 93, 68, 91);
         bell.CloseFigure();
 
-        var outerWidth = Math.Max(7.0f, 1.25f / scale);
-        var innerWidth = Math.Max(3.2f, 0.62f / scale);
+        var innerWidth = Math.Max(2.2f, 0.42f / scale);
         var clapperSize = Math.Max(13f, 1.8f / scale);
 
-        using var glowPen = new Pen(Color.FromArgb(42, statusColour), Math.Max(14f, 1.55f / scale))
+        using var glowPen = new Pen(Color.FromArgb(48, statusColour), Math.Max(12f, 1.25f / scale))
         {
             LineJoin = LineJoin.Round
         };
-        using var outerOutline = new Pen(Color.FromArgb(255, 245, 249, 252), outerWidth)
-        {
-            LineJoin = LineJoin.Round
-        };
-        using var innerOutline = new Pen(Color.FromArgb(255, 12, 36, 54), innerWidth)
+        using var innerOutline = new Pen(Color.FromArgb(255, 7, 111, 54), innerWidth)
         {
             LineJoin = LineJoin.Round
         };
@@ -227,7 +222,6 @@ internal static class TrayIconFactory
         using var clapperOutline = new Pen(Color.FromArgb(255, 12, 36, 54), innerWidth);
 
         graphics.DrawPath(glowPen, bell);
-        graphics.DrawPath(outerOutline, bell);
         graphics.FillPath(bellFill, bell);
         graphics.DrawPath(innerOutline, bell);
 
