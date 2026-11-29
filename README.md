@@ -1,310 +1,198 @@
-# Infrastructure Monitor
+# Infra-Notifier
 
-A modular and extensible platform for IT infrastructure monitoring and configuration automation.
+**Product:** Infrastructure Notifier  
+**Repository rename:** proposed; the GitHub repository is still named `infrastructure-monitor` until its owner changes it in GitHub Settings.
 
-The project uses Prometheus, Grafana and Ansible to collect, organise and visualise system and service metrics. Its architecture is designed to support integrations with servers, computers, databases, applications and network equipment.
+Infra-Notifier is a local-first infrastructure monitoring project. It combines Prometheus, Grafana, Loki and Ansible with a Windows companion application for tray status, native notifications and a local incident journal.
 
-> **Project status:** a working lab monitors Ubuntu Server, Ubuntu on WSL2 and Windows 11. The four Grafana-managed alert rules and local Loki state-history backend have been deployed and functionally validated with a real exporter outage and recovery. The dashboard incident-history panel is being changed from a log list to a structured table. Contact points and the Infrastructure Notifier remain under development.
+## Product layers
 
-## Objectives
+1. **Grafana:** detailed metrics, active alerts and central incident-state history. Loki stores Grafana alert state transitions.
+2. **Windows notifications:** native Windows app notifications and configurable system sounds.
+3. **Infrastructure Notifier:** a local Windows system-tray application with state icons, source health, deduplicated alerts and a searchable local event history.
 
-- Bring metrics from different systems and technologies together.
-- Monitor availability and resource utilisation.
-- Automate installation and configuration with Ansible.
-- Build general-purpose and technology-specific dashboards.
-- Detect outages and abnormal conditions.
-- Develop a Windows application that displays status and notifications in the system tray.
-- Allow new devices to be added through configuration, without changing the core automation structure.
-- Document how to rebuild the lab from a clean installation.
+Grafana remains the central monitoring interface. The Notifier does not replace Prometheus, Grafana or Loki.
 
-## Current architecture
+## Architecture
 
-```text
-Ubuntu Server (Hyper-V) -- Node Exporter -------+
-                                                |
-Ubuntu 24.04 (WSL2) ----- Node Exporter --------+--> Prometheus --> Grafana
-                                                |                    |
-Windows 11 ------------- Windows Exporter ------+                    v
-                                                        Loki (alert state history)
+~~~mermaid
+flowchart TB
+  subgraph Linux[Ubuntu 24.04 on WSL2]
+    P[Prometheus]
+    G[Grafana Alerting and dashboards]
+    L[Loki state history]
+    G -->|Alert state transitions| L
+  end
+  E[Linux and Windows exporters] --> P
+  P --> G
+  subgraph Windows[Windows 11 user session]
+    N[Infrastructure Notifier]
+    DB[(Local SQLite history)]
+    TR[System tray and status icons]
+    W[Windows native notifications and sounds]
+    N --> DB
+    N --> TR
+    N --> W
+  end
+  P -->|Local API polling| N
+  G -->|Local API polling| N
+~~~
 
-Prometheus and Grafana run on Ubuntu 24.04 under WSL2.
-Ansible manages the installation and configuration of Linux components.
-```
+### Local execution decisions
 
-The exporters expose metrics. Prometheus periodically scrapes these endpoints, and Grafana uses Prometheus as its data source.
+| Concern | MVP decision |
+|---|---|
+| Execution | Local Windows desktop process in the signed-in user's session |
+| Alert sources | Both Prometheus and Grafana |
+| Prometheus API | GET `/api/v1/alerts` |
+| Grafana API | GET `/api/alertmanager/grafana/api/v2/alerts` |
+| Poll interval | 15 seconds by default |
+| Deduplication | Stable alert identity derived from labels shared by both sources |
+| Local history | SQLite in `%LOCALAPPDATA%/Infra-Notifier` |
+| Default retention | 90 days |
+| Native notifications | Windows App SDK `AppNotificationManager` |
+| Sounds | Configurable Windows system sounds by severity and recovery |
+| Inbound ports | None; the application only calls loopback APIs |
+| Grafana token | Read-only service-account token in Windows Credential Manager |
 
-## Planned architecture
+The MVP uses polling rather than webhooks. It does not require a standalone Prometheus Alertmanager service, an inbound listener or an additional Windows Firewall rule. Windows-to-WSL2 loopback access must still be validated on the target machine.
 
-```text
-Servers, desktops, laptops, VMs, databases,
-applications, switches, routers and IP devices
-                         |
-                         v
-        Exporters, agents, SNMP, APIs and probes
-                         |
-                         v
-                    Prometheus
-                         |
-              +----------+----------+
-              |                     |
-              v                     v
-           Grafana            Alerts and events
-              |                     |
-              v                     v
-        Dashboards          Infrastructure Notifier
-                            Planned Windows application
-```
+## Current monitoring lab
 
-The planned architecture does not mean that every integration has already been implemented.
-
-## Technologies
-
-| Technology | Purpose | Status |
+| Component | Purpose | Status |
 |---|---|---|
-| Prometheus | Metrics collection and storage | Implemented |
-| Grafana OSS | Dashboards and visualisation | Implemented |
-| Grafana Loki | Grafana-managed alert state history | Implemented and functionally validated |
-| Ansible | Configuration automation | Implemented, evolving |
-| Node Exporter | Linux metrics | Implemented |
-| Windows Exporter | Windows metrics | Implemented |
-| Hyper-V | Lab virtualisation | In use in the lab |
-| C# / .NET | Infrastructure Notifier application | Planned |
+| Prometheus 3.16.0 | Metrics collection and storage | Applied; history observed before and after host restart |
+| Grafana OSS 13.3.2 | Dashboards and managed alert rules | Applied |
+| Grafana Loki | Grafana alert state history | Applied; readiness and service-restart persistence tested |
+| Ansible | Linux installation and configuration | Applied; Loki systemd group fix automated |
+| Node Exporter | Ubuntu Server and WSL2 metrics | Applied |
+| Windows Exporter 0.32.1 | Windows metrics | Applied |
+| Infrastructure Notifier | Windows companion app | Initial MVP scaffold created; Windows build pending |
 
-## Currently monitored environments
+Monitored lab targets:
 
-| Environment | Exporter | Prometheus identification |
+| Environment | Exporter | Prometheus label |
 |---|---|---|
-| Ubuntu Server on a Hyper-V VM | Node Exporter | `Ubuntu Server - Hyper-V` |
+| Ubuntu Server on Hyper-V | Node Exporter | `Ubuntu Server - Hyper-V` |
 | Ubuntu 24.04 on WSL2 | Node Exporter | `Ubuntu 24.04 - WSL2` |
-| Windows 11 host | Windows Exporter | `Windows 11 - Laptop` |
+| Windows 11 host | Windows Exporter | `Windows 11 - Notebook` |
 
-All three environments were validated as `UP` in Prometheus after the systems were restarted. Prometheus itself also has a health target.
+## Infrastructure Notifier MVP
 
-### Available metrics
+The initial project is in `windows/InfraNotifier`.
 
-Linux environments expose CPU, memory, filesystem and network metrics, subject to the enabled collectors.
+Included in the current scaffold:
 
-Windows exposes CPU, physical memory, logical volumes, operating system information and other metrics provided by its enabled collectors.
+- WPF window and Windows system-tray icon with Healthy, Warning, Critical and Unknown colours.
+- Independent polling of Prometheus and Grafana active-alert APIs.
+- Normalised alert model and cross-source deduplication.
+- SQLite current-state and incident-transition history.
+- Native Windows app notifications with system-sound selection.
+- Configurable polling interval and history retention.
+- Grafana token access through Windows Credential Manager.
 
-## Planned expansion
+Not yet validated:
 
-The architecture can support technology-specific integrations:
+- Windows build and startup.
+- Exact alert response parsing on the installed Prometheus and Grafana versions.
+- Grafana service-account token permissions and Credential Manager integration.
+- Native notification registration and delivery on the target Windows 11 installation.
+- WSL2-to-Windows loopback access.
+- Firing, severity escalation, recovery and full outage test scenarios.
 
-| Category | Examples | Possible integration |
-|---|---|---|
-| Operating systems | Linux and Windows | Node Exporter and Windows Exporter |
-| Databases | MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, MongoDB and Redis | Dedicated exporters |
-| Applications and services | APIs, Java/.NET applications, Apache, Nginx and IIS | Exporters, application metrics and OpenTelemetry |
-| Networking | Switches, routers, firewalls and access points | SNMP Exporter and vendor APIs |
-| IP devices | Printers, cameras, NAS and UPS devices | SNMP, HTTP, TCP, ICMP and APIs |
+## Build and run on Windows
 
-An IP address being reachable does not guarantee access to internal metrics. CPU, memory, temperature and interface data depend on an agent, SNMP, an API or another protocol supported by the device.
+Prerequisites: Windows 11 and the .NET 10 SDK. The application uses .NET 10 LTS and Windows App SDK 2.7.0. Run it as the normal signed-in user, not elevated as Administrator; Windows App SDK app notifications are not supported for elevated applications.
 
-## Infrastructure Notifier
+~~~powershell
+cd windows/InfraNotifier
+dotnet restore
+dotnet build --configuration Release
+dotnet run
+~~~
 
-Infrastructure Notifier is the working name for a Windows application inspired by the general concept of system-tray applications that report status changes.
+### Configure Grafana access
 
-### Planned features
+Create a Grafana service account with read-only access to alert instances and generate a token. In Windows, open **Credential Manager → Windows Credentials → Add a generic credential** and enter:
 
-- Green icon for healthy environments.
-- Amber icon for warning conditions.
-- Red icon for critical incidents.
-- Unknown status when the central monitoring service is unavailable.
-- Context menu showing the status of each monitored device.
-- Native Windows notifications.
-- Event and recovery history.
-- Shortcut to open the Grafana dashboard.
-- Optional automatic start-up with Windows.
+| Field | Value |
+|---|---|
+| Internet or network address | `InfraNotifier/Grafana` |
+| User name | `token` |
+| Password | The Grafana service-account token |
 
-The application is planned in C#/.NET and has not yet been developed. It will be an independent implementation, with no copied code or proprietary resources from third-party products and no product affiliation.
+Do not put the token in `appsettings.json`, source code, command-line arguments, or Git. Without this credential, Prometheus polling can still work, but the Grafana source will be shown as unavailable.
 
-## Repository structure
+### Local settings
 
-```text
-.
-├── .gitignore
-├── AGENTS.md
-├── README.md
-├── ansible.cfg
-├── inventory/
-│   ├── hosts.ini.example
-│   └── group_vars/
-│       ├── linux_lab.yml
-│       └── local.yml.example
-├── playbooks/
-└── roles/
-```
+Defaults are in `windows/InfraNotifier/appsettings.json`:
 
-The technical dossier, including the detailed playbook and role inventory, architecture decisions and operational procedures, is in [AGENTS.md](AGENTS.md).
+| Setting | Default |
+|---|---|
+| Prometheus URL | `http://127.0.0.1:9090/` |
+| Grafana URL | `http://127.0.0.1:3000/` |
+| Poll interval | 15 seconds |
+| Local history retention | 90 days |
+| Notifications | Enabled |
+| Sounds | Enabled |
+| Critical sound | Hand |
+| Warning sound | Exclamation |
+| Recovery sound | Asterisk, disabled by default |
 
-## Prerequisites
+Only loopback HTTP/HTTPS URLs are accepted in this local MVP.
 
-To reproduce the current lab:
+SQLite database: `%LOCALAPPDATA%/Infra-Notifier/events.db`.
 
-- Windows 11 with hardware virtualisation enabled.
-- Hyper-V.
-- WSL2 with Ubuntu 24.04.
-- An Ubuntu Server 24.04 virtual machine.
-- Python 3, Ansible Core and Git.
-- Administrative access to the systems that will receive the exporters.
-- SSH connectivity from the Ansible control node to Linux hosts.
-- PowerShell with administrative privileges to install Windows Exporter.
+Closing the main window hides it in the system tray. Select **Exit** from the tray menu to stop the application.
 
-Read AGENTS.md for recorded versions, architecture decisions and operational procedures. Review software versions and instructions before rebuilding or upgrading the environment.
+## Repository and development
 
-## Installation and configuration
+Human-readable project documentation and source comments use British English. The repository includes:
 
-The .example files are templates. Copy them to the corresponding local filenames and adjust the values for your network. Local files containing real values must not be committed.
+- `AGENTS.md`: technical dossier, operating guide and development rules.
+- `playbooks/` and `roles/`: Ansible automation for the Linux monitoring stack.
+- `windows/InfraNotifier/`: Windows application.
+- `.github/workflows/infra-notifier.yml`: Windows CI build workflow.
 
-### 1. Clone the repository
+The application is developed on `feature/infra-notifier-local-mvp`. The MVP has not been merged into `main` and must pass the Windows build before it is treated as validated.
 
-```bash
-git clone git@github.com:DegsTerin/infrastructure-monitor.git
-cd infrastructure-monitor
-```
+## Database and network expansion
 
-### 2. Prepare the inventory
-
-```bash
-cp inventory/hosts.ini.example inventory/hosts.ini
-```
-
-Edit inventory/hosts.ini and set the hosts, addresses, users, ports and SSH key paths that apply to your environment.
-
-### 3. Configure Prometheus targets
-
-```bash
-cp inventory/group_vars/local.yml.example inventory/group_vars/local.yml
-```
-
-Edit inventory/group_vars/local.yml with endpoints that the Prometheus server can reach. Each target can have labels such as monitor_host for identification in dashboards and queries.
-
-### 4. Validate the inventory and connectivity
-
-```bash
-ansible-inventory --graph
-ansible linux_lab -m ping
-```
-
-The example inventory uses illustrative values. Adjust the group and hosts to match your environment. If you change a group name, update the hosts: entries in the relevant playbooks as well.
-
-### 5. Install Node Exporter on a Linux host
-
-```bash
-ansible-playbook playbooks/monitoring.yml --ask-become-pass
-```
-
-The inventory and groups must match the hosts defined in the playbook.
-
-### 6. Install Node Exporter on WSL2
-
-```bash
-ansible-playbook playbooks/wsl_monitoring.yml --ask-become-pass
-```
-
-Use this step when WSL2 is also to be monitored and Ansible is running inside that WSL2 instance.
-
-### 7. Install Prometheus and Grafana
-
-```bash
-ansible-playbook playbooks/local_monitoring.yml --ask-become-pass
-```
-
-The monitoring_stack role installs and configures Prometheus, Grafana and a local Loki instance for Grafana-managed alert state history. It provisions Prometheus and Loki data sources, four infrastructure alert rules, the dashboard provider and the version-controlled Infrastructure Overview dashboard. Additional scrape configuration is loaded from inventory/group_vars/local.yml.
-
-### 8. Install Windows Exporter
-
-Install Windows Exporter on Windows using the official installer published at:
-
-https://github.com/prometheus-community/windows_exporter/releases
-
-Configure the firewall to allow connections only from the required source addresses. Do not expose the exporter port indiscriminately.
-
-### 9. Validate services and targets
-
-On the Ubuntu host running Prometheus:
-
-```bash
-systemctl is-active prometheus grafana-server prometheus-node-exporter
-curl -fsS http://127.0.0.1:9090/-/healthy
-```
-
-Check active targets:
-
-```bash
-curl -sS http://127.0.0.1:9090/api/v1/targets
-```
-
-Grafana is available at http://localhost:3000, subject to the local configuration.
-
-> **Documentation limitation:** the existing lab has been built and validated. The rebuild procedure is an initial guide; it must be followed in full on a clean environment before it can be considered fully reproducible.
-
-## Dashboards and alerting
-
-Grafana has provisioned Prometheus and Loki data sources, a dashboard provider, four Grafana-managed infrastructure alert rules and a version-controlled Infrastructure Overview dashboard. Loki stores Grafana alert state transitions for 30 days. A real exporter outage and recovery were detected and recorded in Loki. The event-history panel is being updated to a table with one row per transition and columns for date/time, alert, ID, UID, previous/current state, severity, type, host, origin, source, job, target, resource and details. Deployment of this table layout is pending.
-
-The following work is still outstanding:
-
-- Deploy and visually validate the new table layout for the dashboard event-history panel.
-- Review the initial thresholds against the lab workload, especially Windows memory utilisation.
-- Contact points and notification policies for outbound notifications.
-- A version-controlled Windows-specific dashboard.
-- Documented tests for firing, recovery and notification delivery.
+The platform is designed to add database exporters (MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, MongoDB and Redis), application metrics, SNMP devices, Blackbox probes and APIs. A reachable IP address alone does not expose CPU, memory, temperature or interface metrics; those require an exporter, agent, SNMP, an API or a supported protocol.
 
 ## Security
 
-- Never commit passwords, tokens, private keys, certificates or credentials.
-- Keep local inventories and configuration files out of Git.
+- Keep local inventories, private addresses, passwords, tokens, SSH keys and credentials out of Git.
 - Use Ansible Vault for automation secrets.
+- Store the Grafana token in Windows Credential Manager.
+- Keep Prometheus, Grafana and Loki bound to loopback in this lab.
 - Restrict exporter ports by firewall and source address.
-- Do not expose Prometheus, Grafana or Loki directly to the Internet. Loki is configured for loopback access only and has no built-in authentication in this local setup.
-- Use accounts with the least privileges required.
-- Review files and Git history before publishing changes.
+- Do not run the Notifier elevated; do not expose an inbound listener in the polling MVP.
+- Never commit SQLite database files or monitoring data.
 
-The .gitignore file helps exclude local files, but it does not replace a security audit.
+## Branding and independence
 
-## Technical documentation
+Infra-Notifier and Infrastructure Notifier are independent project names. MySQL Notifier is referenced only as the high-level product concept that motivated a system-tray notifier. This project does not copy code, artwork, icons, brand assets or proprietary resources and is not affiliated with Oracle or MySQL.
 
-AGENTS.md is the project's technical dossier and operational reference. It covers architecture, inventory, versions, configuration, playbooks, roles, templates, PromQL queries, operating procedures, the rebuild plan and the roadmap.
-
-Read it before changing the infrastructure or automation.
+An open-source licence has not yet been selected. Do not assume redistribution rights until a licence is added.
 
 ## Roadmap
 
 | Phase | Deliverable | Status |
 |---|---|---|
-| 1 | Linux and Windows lab | Complete |
-| 2 | Prometheus and Grafana | Complete |
-| 3 | Ansible automation | In progress |
-| 4 | Infrastructure Overview dashboard | Provisioned; viewport and panel validation in progress |
-| 5 | Grafana alert rules and event history | Alert transitions validated; table layout pending deployment |
-| 6 | Infrastructure Notifier for Windows | Planned |
-| 7 | Database integrations | Planned |
-| 8 | SNMP network monitoring | Planned |
-| 9 | Application and API integrations | Planned |
-| 10 | Full clean rebuild and release preparation | Pending |
-
-## Contributing
-
-Before submitting changes:
-
-1. Read AGENTS.md.
-2. Keep universal defaults separate from local configuration.
-3. Validate YAML and Ansible playbooks.
-4. Validate Prometheus templates with promtool.
-5. Document architecture changes.
-6. Do not include private information from the lab environment.
-
-## Licence
-
-An open-source licence has not yet been selected. Until a licence is added, do not assume broad permissions to use, modify or redistribute this project.
-
-## Disclaimer
-
-This is an independent project. References to technologies, protocols, manufacturers and products are for compatibility and documentation purposes only and do not imply affiliation or endorsement.
+| 1 | Windows and Linux monitoring lab | Complete |
+| 2 | Prometheus and Grafana | Applied |
+| 3 | Ansible automation | Applied; evolving |
+| 4 | Infrastructure Overview dashboard | Version 0.3.4 restored and applied |
+| 5 | Grafana alert rules and Loki history | Functionally validated |
+| 6 | Infrastructure Notifier local MVP | Scaffold created; Windows build pending |
+| 7 | Notification settings, quiet hours and installer | Pending |
+| 8 | Database exporters | Planned |
+| 9 | SNMP, application and API monitoring | Planned |
+| 10 | Full clean rebuild and release | Pending |
 
 ---
 
-**Project:** Infrastructure Monitor  
-**Technical dossier:** [AGENTS.md](AGENTS.md)  
-**Status:** Active development
+**Project:** Infra-Notifier  
+**Product:** Infrastructure Notifier  
+**Technical dossier:** `AGENTS.md`
