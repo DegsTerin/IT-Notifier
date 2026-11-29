@@ -20,32 +20,32 @@
     <mask id="bell-clearance" maskUnits="userSpaceOnUse"
           x="0" y="0" width="128" height="128">
       <rect width="128" height="128" fill="white"/>
-      <use xlink:href="#bell-body" fill="none" stroke="black" stroke-width="10.5"
+      <use xlink:href="#bell-body" fill="none" stroke="black" stroke-width="12"
            stroke-linecap="round" stroke-linejoin="round"/>
       <use xlink:href="#bell-clapper" fill="none" stroke="black" stroke-width="10"
            stroke-linecap="round"/>
     </mask>
   </defs>
 
-  <!-- Three full-height rack modules. The gaps between them are transparent. -->
+  <!-- Three nearly full-canvas rack modules with expanded transparent gaps. -->
   <g mask="url(#bell-clearance)" fill="none" stroke="#0B7FA7"
      stroke-linecap="round" stroke-linejoin="round">
-    <g stroke-width="5.5">
-      <rect x="7" y="6.5" width="114" height="29.5" rx="5"/>
-      <rect x="7" y="49.25" width="114" height="29.5" rx="5"/>
-      <rect x="7" y="92" width="114" height="29.5" rx="5"/>
+    <g stroke-width="5.2">
+      <rect x="8.5" y="8" width="111" height="24" rx="4.8"/>
+      <rect x="8.5" y="50" width="111" height="24" rx="4.8"/>
+      <rect x="8.5" y="92" width="111" height="24" rx="4.8"/>
     </g>
     <g stroke-width="3.6">
-      <path d="M22 21.25H51 M22 64H51 M22 106.75H51"/>
+      <path d="M22 20H50 M22 62H50 M22 104H50"/>
     </g>
     <g fill="#0B7FA7" stroke="none">
-      <circle cx="106" cy="21.25" r="2.8"/>
-      <circle cx="106" cy="64" r="2.8"/>
-      <circle cx="106" cy="106.75" r="2.8"/>
+      <circle cx="105" cy="20" r="2.6"/>
+      <circle cx="105" cy="62" r="2.6"/>
+      <circle cx="105" cy="104" r="2.6"/>
     </g>
   </g>
 
-  <!-- The bell is the foreground element; the wide moat is transparent. -->
+  <!-- The foreground bell has a transparent clearance on every side. -->
   <use xlink:href="#bell-body" fill="#188A4B" stroke="#0D5C32"
        stroke-width="2.6" stroke-linejoin="round"/>
   <use xlink:href="#bell-clapper" fill="#188A4B" stroke="#0D5C32"

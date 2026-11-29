@@ -11,6 +11,7 @@ namespace InfraNotifier.Services;
 /// <summary>
 /// Single source of truth for the IT-Notifier mark. The rack fills most of the
 /// canvas and the status-coloured bell is rendered in front, separated by transparency.
+/// Geometry and line widths are tuned for legibility in small ICO frames.
 /// </summary>
 internal static class TrayIconFactory
 {
@@ -20,7 +21,7 @@ internal static class TrayIconFactory
     public static Color GetStatusColor(string status) =>
         status switch
         {
-            // Mid-tone status colours retain useful contrast on both light and dark surfaces.
+            // Balanced tones remain distinguishable on light and dark taskbars.
             "Healthy" => Color.FromArgb(255, 24, 138, 75),  // #188A4B
             "Warning" => Color.FromArgb(255, 182, 118, 0),  // #B67600
             "Critical" => Color.FromArgb(255, 209, 58, 58), // #D13A3A
@@ -131,7 +132,7 @@ internal static class TrayIconFactory
             var scale = size / 128f;
             graphics.ScaleTransform(scale, scale);
 
-            // Draw order is intentional: the bell is the topmost element.
+            // Draw order is intentional: the bell sits above the server rack.
             DrawServerRack(graphics, scale);
             DrawNotificationBell(graphics, statusColour, scale);
             return bitmap;
@@ -145,10 +146,10 @@ internal static class TrayIconFactory
 
     private static void DrawServerRack(Graphics graphics, float scale)
     {
-        // Minimum device-pixel widths preserve the rack at 16px and 20px.
-        var rackWidth = Math.Max(5.2f, 1.35f / scale);
-        var detailWidth = Math.Max(3.2f, 0.8f / scale);
-        var ledDiameter = Math.Max(5.2f, 0.75f / scale);
+        // Keep tray strokes near one device pixel while allowing larger versions to scale naturally.
+        var rackWidth = Math.Max(5.2f, 0.95f / scale);
+        var detailWidth = Math.Max(3f, 0.65f / scale);
+        var ledDiameter = Math.Max(4f, 0.75f / scale);
 
         using var rackPen = new Pen(RackColour, rackWidth)
         {
@@ -163,25 +164,25 @@ internal static class TrayIconFactory
         };
         using var ledBrush = new SolidBrush(RackColour);
 
-        // Three independent modules span almost the whole icon. The larger
-        // vertical gaps remain transparent rather than being joined by dividers.
+        // The three large modules fill most of the canvas. Their wider
+        // transparent gaps remain visible after rasterisation at 16px.
         foreach (var bounds in new[]
         {
-            new RectangleF(7f, 6.5f, 114f, 29.5f),
-            new RectangleF(7f, 49.25f, 114f, 29.5f),
-            new RectangleF(7f, 92f, 114f, 29.5f)
+            new RectangleF(8.5f, 8f, 111f, 24f),
+            new RectangleF(8.5f, 50f, 111f, 24f),
+            new RectangleF(8.5f, 92f, 111f, 24f)
         })
         {
-            using var module = CreateRoundedRectangle(bounds, 5f);
+            using var module = CreateRoundedRectangle(bounds, 4.8f);
             graphics.DrawPath(rackPen, module);
         }
 
-        foreach (var y in new[] { 21.25f, 64f, 106.75f })
+        foreach (var y in new[] { 20f, 62f, 104f })
         {
-            graphics.DrawLine(detailPen, 22f, y, 51f, y);
+            graphics.DrawLine(detailPen, 22f, y, 50f, y);
             graphics.FillEllipse(
                 ledBrush,
-                106f - (ledDiameter / 2),
+                105f - (ledDiameter / 2),
                 y - (ledDiameter / 2),
                 ledDiameter,
                 ledDiameter);
@@ -229,15 +230,15 @@ internal static class TrayIconFactory
             clapperSize,
             clapperSize);
 
-        // Cut a wider transparent moat around both foreground shapes. It reveals
-        // the actual surface below, rather than adding a white or dark halo colour.
+        // The moat is transparent, so the underlying light or dark surface
+        // shows through instead of a white/dark halo being baked into the icon.
         var previousCompositingMode = graphics.CompositingMode;
         try
         {
             graphics.CompositingMode = CompositingMode.SourceCopy;
             using var clearancePen = new Pen(
                 Color.FromArgb(0, 0, 0, 0),
-                Math.Max(10.5f, 1.15f / scale))
+                Math.Max(12f, 2f / scale))
             {
                 LineJoin = LineJoin.Round,
                 StartCap = LineCap.Round,
