@@ -5,10 +5,10 @@
 **Project:** IT-Notifier  
 **Product:** Infrastructure Notifier  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 0.6.0  
+**Document version:** 0.8.0  
 **Reference date:** 29 November 2026  
 **Language:** English (United Kingdom)  
-**Status:** The monitoring lab is [APPLIED] and operational: Ansible, Prometheus, Grafana and Loki. Infrastructure Overview dashboard version 0.3.4 is restored and applied. Four Grafana-managed alert rules and Loki-backed alert state history are [VALIDATED] with a controlled exporter outage/recovery. The Loki systemd group correction is [APPLIED]. The Infrastructure Notifier WPF MVP is [BUILD-VALIDATED] on Windows 11 with .NET SDK 10.0.404. Application startup and basic Prometheus/Grafana API connectivity are [RUNTIME-VALIDATED]: both sources reported Connected with zero active alerts and the overall status was Healthy. Alert firing, escalation, recovery, native toast delivery and sound playback remain pending end-to-end validation. The GitHub repository slug change from infra-notifier to it-notifier remains a manual Settings action.
+**Status:** The monitoring lab is [APPLIED] and operational: Ansible, Prometheus, Grafana and Loki. Infrastructure Overview dashboard version 0.3.4 is restored and applied. Four Grafana-managed alert rules and Loki-backed alert state history are [VALIDATED] with a controlled exporter outage/recovery. The Loki systemd group correction is [APPLIED]. The Infrastructure Notifier WPF MVP is [BUILD-VALIDATED] on Windows 11 with .NET SDK 10.0.404. Application startup and basic Prometheus/Grafana API connectivity are [RUNTIME-VALIDATED]: both sources reported Connected with zero active alerts and the overall status was Healthy. Alert firing, escalation, recovery, native toast delivery and sound playback remain pending end-to-end validation. The GitHub repository has been renamed to IT-Notifier; its canonical clone URL is `https://github.com/DegsTerin/IT-Notifier.git`.
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards or the Windows application.
 
@@ -386,7 +386,7 @@ The real file contains private addresses and installation-specific identifiers, 
 - Windows download metadata files such as `AGENTS.md:Zone.Identifier` and `AGENTS.md:mshield` were inspected and removed; the main `AGENTS.md` was preserved.
 - The local repository was initialised with `git init` and uses the `main` branch.
 - The initial repository commit was created and pushed to the public GitHub repository before the current project naming was adopted.
-- The current GitHub remote is `https://github.com/DegsTerin/infra-notifier.git`. After the repository is renamed in GitHub Settings, change it to `https://github.com/DegsTerin/it-notifier.git`.
+- The current GitHub remote is `https://github.com/DegsTerin/IT-Notifier.git`; the local clone has been verified against this canonical URL.
 - The local `main` branch was configured to track `origin/main`.
 - The GitHub commit author uses the account's noreply email address. Do not add personal email addresses to source files or documentation.
 
@@ -1120,7 +1120,7 @@ Only introduce these directories when their contents are implemented and validat
 
 ## 14.3. Naming and intellectual property
 
-`IT-Notifier` is the repository and project name; `Infrastructure Notifier` is the product and Windows application name. The intended GitHub repository slug is `it-notifier`; the current slug remains `infra-notifier` until it is changed in repository Settings. Internal project paths, C# namespace, SQLite directory and Windows Credential Manager target retain their original `InfraNotifier` identifiers for compatibility with the existing local database and Grafana token.
+`IT-Notifier` is the repository and project name; `Infrastructure Notifier` is the product and Windows application name. The GitHub repository rename to `IT-Notifier` is complete. Internal project paths, C# namespace, SQLite directory and Windows Credential Manager target retain their original `InfraNotifier` identifiers for compatibility with the existing local database and Grafana token. Internal project paths, C# namespace, SQLite directory and Windows Credential Manager target retain their original `InfraNotifier` identifiers for compatibility with the existing local database and Grafana token.
 
 The project may take inspiration from the user experience of a system-tray notifier, but it must have:
 
@@ -1191,3 +1191,4 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 | 0.5.0 | 29/11/2026 | Defined the local Infrastructure Notifier architecture and created the initial WPF/.NET 10 MVP scaffold on a feature branch. |
 | 0.6.0 | 29/11/2026 | Rebranded the repository/project as IT-Notifier; recorded Windows 11 restore/build, WPF startup, Prometheus/Grafana connectivity and initial Healthy state. Alert lifecycle and native notification tests remain pending. |
 | 0.7.0 | 29/11/2026 | Standardised the product name as Infrastructure Notifier, updated the WPF visible branding and replaced the legacy Infrastructure Monitor wording in current project documentation. |
+| 0.8.0 | 29/11/2026 | Recorded the completed GitHub repository rename to IT-Notifier and synchronised repository/clone references with the canonical URL. |
