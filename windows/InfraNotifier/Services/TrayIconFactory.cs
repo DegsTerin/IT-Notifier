@@ -23,7 +23,7 @@ internal static class TrayIconFactory
         {
             // Balanced tones remain distinguishable on light and dark taskbars.
             "Healthy" => Color.FromArgb(255, 24, 138, 75),  // #188A4B
-            "Warning" => Color.FromArgb(255, 182, 118, 0),  // #B67600
+            "Warning" => Color.FromArgb(255, 255, 212, 0),  // #FFD400, clear signal yellow
             "Critical" => Color.FromArgb(255, 209, 58, 58), // #D13A3A
             _ => Color.FromArgb(255, 108, 124, 135)         // #6C7C87
         };
