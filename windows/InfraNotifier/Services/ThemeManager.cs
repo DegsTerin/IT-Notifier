@@ -7,7 +7,7 @@ namespace InfraNotifier.Services;
 
 internal static class ThemeManager
 {
-    private const int SettingsSchemaVersion = 2;
+    private const int SettingsSchemaVersion = 3;
     private const string ThemeRegistryPath =
         @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
     private static readonly string SettingsPath = Path.Combine(
@@ -17,7 +17,7 @@ internal static class ThemeManager
 
     private static bool _initialised;
 
-    public static string Preference { get; private set; } = "System";
+    public static string Preference { get; private set; } = "System";\n    public static bool IsDark { get; private set; }\n    public static event EventHandler? ThemeChanged;
 
     public static void Initialise()
     {
