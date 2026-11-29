@@ -153,7 +153,6 @@ public partial class MainWindow : Window
         OverallStatus.SetResourceReference(TextBlock.ForegroundProperty, foreground);
         OverallBadge.SetResourceReference(Border.BackgroundProperty, background);
         OverallGlyph.SetResourceReference(TextBlock.ForegroundProperty, foreground);
-        OverallIconSurface.SetResourceReference(Border.BackgroundProperty, background);
         OverallGlyph.Text = status switch
         {
             "Healthy" => "✓",
@@ -170,7 +169,6 @@ public partial class MainWindow : Window
         var image = TrayIconFactory.CreateImageSource(colour);
         Icon = image;
         ProductMarkImage.Source = image;
-        OverallMarkImage.Source = image;
     }
 
     private static void SetSourceState(
@@ -235,6 +233,11 @@ public partial class MainWindow : Window
         IncidentHistoryPage.Visibility = page == "History" ? Visibility.Visible : Visibility.Collapsed;
         SourcesPage.Visibility = page == "Sources" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == "Settings" ? Visibility.Visible : Visibility.Collapsed;
+
+        var isOverview = string.Equals(page, "Overview", StringComparison.Ordinal);
+        OverviewStatusHeader.Visibility = isOverview ? Visibility.Visible : Visibility.Collapsed;
+        OverallBadge.Visibility = isOverview ? Visibility.Visible : Visibility.Collapsed;
+        PageSubtitle.Visibility = isOverview ? Visibility.Collapsed : Visibility.Visible;
 
         (PageTitle.Text, PageSubtitle.Text) = page switch
         {
