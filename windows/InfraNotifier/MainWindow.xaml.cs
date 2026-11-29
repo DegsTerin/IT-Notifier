@@ -186,7 +186,6 @@ public partial class MainWindow : Window
         var image = TrayIconFactory.CreateImageSource(colour);
         Icon = image;
         ProductMarkImage.Source = image;
-        OverallMarkImage.Source = image;
     }
 
     private static void SetSourceState(
@@ -252,10 +251,8 @@ public partial class MainWindow : Window
         SourcesPage.Visibility = page == "Sources" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == "Settings" ? Visibility.Visible : Visibility.Collapsed;
 
-        var isOverview = string.Equals(page, "Overview", StringComparison.Ordinal);
-        OverviewStatusHeader.Visibility = isOverview ? Visibility.Visible : Visibility.Collapsed;
-        OverallBadge.Visibility = isOverview ? Visibility.Visible : Visibility.Collapsed;
-        PageSubtitle.Visibility = isOverview ? Visibility.Collapsed : Visibility.Visible;
+        // Overall infrastructure health remains visible in the application toolbar on every page.
+        PageSubtitle.Visibility = Visibility.Visible;
 
         (PageTitle.Text, PageSubtitle.Text) = page switch
         {
