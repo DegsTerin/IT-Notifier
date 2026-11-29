@@ -10,12 +10,14 @@ public partial class MainWindow : Window
 {
     private readonly AlertStore _store;
     private readonly ObservableCollection<AlertEvent> _events = [];
+    private readonly ObservableCollection<MonitorAlert> _activeAlerts = [];
 
     public MainWindow(AlertStore store)
     {
         InitializeComponent();
         _store = store;
         EventsGrid.ItemsSource = _events;
+        ActiveAlertsGrid.ItemsSource = _activeAlerts;
         DatabaseStatus.Text = "Local history: " + _store.DatabasePath;
         ReloadHistory();
     }
@@ -26,6 +28,10 @@ public partial class MainWindow : Window
         AlertStateSnapshot state)
     {
         OverallStatus.Text = overallStatus;
+
+        _activeAlerts.Clear();
+        foreach (var alert in state.ActiveAlerts)
+            _activeAlerts.Add(alert);
 
         var prometheus = sources.FirstOrDefault(item => item.Name == "Prometheus");
         var grafana = sources.FirstOrDefault(item => item.Name == "Grafana");
