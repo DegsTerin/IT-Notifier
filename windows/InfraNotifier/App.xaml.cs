@@ -293,7 +293,7 @@ public partial class App : System.Windows.Application
         _demoStatus = status;
         var now = DateTimeOffset.UtcNow;
 
-        var prometheusAlerts = status switch
+        IReadOnlyList<MonitorAlert> prometheusAlerts = status switch
         {
             "Warning" =>
             [
