@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Shapes;
 using System.Windows.Interop;
+using System.Windows.Media.Imaging;
 using DrawingColor = System.Drawing.Color;
 using InfraNotifier.Models;
 using InfraNotifier.Services;
@@ -294,7 +295,7 @@ public partial class MainWindow : Window
 
     private void OnNavigateClick(object sender, RoutedEventArgs e)
     {
-        if (sender is Button button && button.Tag is string page)
+        if (sender is System.Windows.Controls.Button button && button.Tag is string page)
             SetPage(page);
     }
 
