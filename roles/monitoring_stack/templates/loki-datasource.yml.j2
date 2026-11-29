@@ -1,0 +1,12 @@
+apiVersion: 1
+
+datasources:
+  - name: Loki
+    uid: "{{ grafana_loki_datasource_uid }}"
+    type: loki
+    access: proxy
+    url: "http://127.0.0.1:{{ loki_http_listen_port }}"
+    isDefault: false
+    editable: false
+    jsonData:
+      maxLines: 1000
