@@ -9,7 +9,7 @@ Infra-Notifier is a local-first infrastructure monitoring project. It combines P
 
 1. **Grafana:** detailed metrics, active alerts and central incident-state history. Loki stores Grafana alert state transitions.
 2. **Windows notifications:** native Windows app notifications and configurable system sounds.
-3. **Infrastructure Notifier:** a local Windows system-tray application with state icons, source health, deduplicated alerts and a searchable local event history.
+3. **Infrastructure Notifier:** a local Windows system-tray application with state icons, source health, deduplicated alerts, an active-alert list and a local incident history.
 
 Grafana remains the central monitoring interface. The Notifier does not replace Prometheus, Grafana or Loki.
 
