@@ -339,9 +339,11 @@ public partial class App : System.Windows.Application
     {
         private readonly bool _dark;
 
-        public TrayMenuColorTable(bool dark) => _dark = dark;
-
-        public override bool UseSystemColors => false;
+        public TrayMenuColorTable(bool dark)
+        {
+            _dark = dark;
+            UseSystemColors = false;
+        }
         public override Color ToolStripDropDownBackground =>
             _dark ? Color.FromArgb(17, 29, 39) : Color.FromArgb(250, 252, 254);
         public override Color MenuBorder =>
