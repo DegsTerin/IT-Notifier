@@ -29,6 +29,15 @@ public partial class App : System.Windows.Application
 
         try
         {
+            ThemeManager.Initialise();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine("Theme initialisation failed: " + ex.Message);
+        }
+
+        try
+        {
             AppNotificationManager.Default.NotificationInvoked += OnNotificationInvoked;
             AppNotificationManager.Default.Register();
             _notificationManagerRegistered = true;
@@ -50,6 +59,7 @@ public partial class App : System.Windows.Application
             _notifications = new NotificationService(options);
 
             _window = new MainWindow(_store);
+            _window.RefreshRequested += OnRefreshRequested;
             MainWindow = _window;
             _window.Show();
 
@@ -75,21 +85,27 @@ public partial class App : System.Windows.Application
         }
     }
 
+    private async void OnRefreshRequested(object? sender, EventArgs e) =>
+        await RefreshAsync();
+
     private void CreateTrayIcon(string dashboardUrl)
     {
         var menu = new Forms.ContextMenuStrip();
 
-        _overallMenuItem = new Forms.ToolStripMenuItem("Overall status: Unknown")
+        _overallMenuItem = new Forms.ToolStripMenuItem("● Overall status: Unknown")
         {
-            Enabled = false
+            Enabled = false,
+            ForeColor = Color.Gray
         };
-        _prometheusMenuItem = new Forms.ToolStripMenuItem("Prometheus: Connecting…")
+        _prometheusMenuItem = new Forms.ToolStripMenuItem("● Prometheus: Connecting…")
         {
-            Enabled = false
+            Enabled = false,
+            ForeColor = Color.Gray
         };
-        _grafanaMenuItem = new Forms.ToolStripMenuItem("Grafana: Connecting…")
+        _grafanaMenuItem = new Forms.ToolStripMenuItem("● Grafana: Connecting…")
         {
-            Enabled = false
+            Enabled = false,
+            ForeColor = Color.Gray
         };
 
         menu.Items.Add(_overallMenuItem);
@@ -172,20 +188,35 @@ public partial class App : System.Windows.Application
         var prometheus = sources.FirstOrDefault(item => item.Name == "Prometheus");
         var grafana = sources.FirstOrDefault(item => item.Name == "Grafana");
 
-        if (_overallMenuItem is not null)
-            _overallMenuItem.Text = "Overall status: " + overallStatus;
-        if (_prometheusMenuItem is not null)
-            _prometheusMenuItem.Text = "Prometheus: " + SourceMenuText(prometheus);
-        if (_grafanaMenuItem is not null)
-            _grafanaMenuItem.Text = "Grafana: " + SourceMenuText(grafana);
-
         var colour = overallStatus switch
         {
-            "Healthy" => Color.ForestGreen,
-            "Warning" => Color.DarkOrange,
-            "Critical" => Color.Firebrick,
-            _ => Color.Gray
+            "Healthy" => Color.FromArgb(40, 190, 115),
+            "Warning" => Color.FromArgb(245, 174, 55),
+            "Critical" => Color.FromArgb(235, 78, 82),
+            _ => Color.FromArgb(145, 158, 175)
         };
+
+        if (_overallMenuItem is not null)
+        {
+            _overallMenuItem.Text = "● Overall status: " + overallStatus;
+            _overallMenuItem.ForeColor = colour;
+        }
+
+        if (_prometheusMenuItem is not null)
+        {
+            _prometheusMenuItem.Text = "● Prometheus: " + SourceMenuText(prometheus);
+            _prometheusMenuItem.ForeColor = prometheus?.IsAvailable == true
+                ? Color.FromArgb(40, 165, 100)
+                : Color.Gray;
+        }
+
+        if (_grafanaMenuItem is not null)
+        {
+            _grafanaMenuItem.Text = "● Grafana: " + SourceMenuText(grafana);
+            _grafanaMenuItem.ForeColor = grafana?.IsAvailable == true
+                ? Color.FromArgb(40, 165, 100)
+                : Color.Gray;
+        }
 
         var icon = TrayIconFactory.Create(colour);
         var previousIcon = _currentIcon;
@@ -263,6 +294,7 @@ public partial class App : System.Windows.Application
     {
         _timer?.Stop();
         _poller?.Dispose();
+        ThemeManager.Dispose();
 
         if (_trayIcon is not null)
         {
