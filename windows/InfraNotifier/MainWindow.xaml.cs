@@ -62,18 +62,25 @@ public partial class MainWindow : Window
 
         var critical = state.ActiveAlerts.Count(alert => alert.Severity == "Critical");
         var warning = state.ActiveAlerts.Count(alert => alert.Severity == "Warning");
-        ActiveAlertSummary.Text = state.ActiveAlerts.Count == 0
-            ? "All systems operational · no active alerts"
-            : state.ActiveAlerts.Count + " active alerts · " +
-              critical + " critical · " + warning + " warning";
+        var unavailableSources = sources
+            .Where(source => !source.IsAvailable)
+            .Select(source => source.Name)
+            .ToArray();
 
-        AlertSummaryIndicator.SetResourceReference(
-            Shape.FillProperty,
-            state.ActiveAlerts.Any(alert => alert.Severity == "Critical")
-                ? "CriticalBrush"
-                : state.ActiveAlerts.Any(alert => alert.Severity == "Warning")
-                    ? "WarningBrush"
-                    : "HealthyBrush");
+        ActiveAlertSummary.Text = state.ActiveAlerts.Count > 0
+            ? state.ActiveAlerts.Count + " active alerts · " + critical + " critical · " + warning + " warning"
+            : unavailableSources.Length > 0
+                ? "Monitoring source unavailable: " + string.Join(", ", unavailableSources)
+                : "All monitored sources connected · no active alerts";
+
+        var summaryBrush = state.ActiveAlerts.Any(alert => alert.Severity == "Critical")
+            ? "CriticalBrush"
+            : state.ActiveAlerts.Any(alert => alert.Severity == "Warning") || unavailableSources.Length == 1
+                ? "WarningBrush"
+                : unavailableSources.Length > 1 || sources.Count == 0
+                    ? "UnknownBrush"
+                    : "HealthyBrush";
+        AlertSummaryIndicator.SetResourceReference(Shape.FillProperty, summaryBrush);
 
         LastRefresh.Text = "Last refresh: " + DateTimeOffset.Now.ToString("dd/MM/yyyy HH:mm:ss");
         ReloadHistory();
