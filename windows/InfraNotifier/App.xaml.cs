@@ -18,6 +18,7 @@ public partial class App : System.Windows.Application
     private Forms.ToolStripMenuItem? _overallMenuItem;
     private Forms.ToolStripMenuItem? _prometheusMenuItem;
     private Forms.ToolStripMenuItem? _grafanaMenuItem;
+    private Forms.ContextMenuStrip? _trayMenu;
     private DispatcherTimer? _timer;
     private Icon? _currentIcon;
     private bool _isRefreshing;
@@ -30,6 +31,7 @@ public partial class App : System.Windows.Application
         try
         {
             ThemeManager.Initialise();
+            ThemeManager.ThemeChanged += OnThemeChanged;
         }
         catch (Exception ex)
         {
@@ -91,33 +93,60 @@ public partial class App : System.Windows.Application
 
     private void CreateTrayIcon(string dashboardUrl)
     {
-        var menu = new Forms.ContextMenuStrip();
+        var menu = new Forms.ContextMenuStrip
+        {
+            ShowImageMargin = false,
+            ShowCheckMargin = false,
+            Padding = new Forms.Padding(5),
+            Font = new Font("Segoe UI", 9.5f),
+            Renderer = new Forms.ToolStripProfessionalRenderer(new TrayMenuColorTable(ThemeManager.IsDark)),
+            BackColor = ThemeManager.IsDark ? Color.FromArgb(17, 29, 39) : Color.FromArgb(250, 252, 254),
+            ForeColor = ThemeManager.IsDark ? Color.FromArgb(235, 242, 247) : Color.FromArgb(28, 43, 56)
+        };
+        _trayMenu = menu;
 
-        _overallMenuItem = new Forms.ToolStripMenuItem("● Overall status: Unknown")
+        _overallMenuItem = new Forms.ToolStripMenuItem("●  OVERALL STATUS     UNKNOWN")
         {
             Enabled = false,
-            ForeColor = Color.Gray
+            ForeColor = Color.FromArgb(145, 158, 175),
+            Font = new Font("Segoe UI Semibold", 9.5f),
+            Padding = new Forms.Padding(12, 8, 12, 8)
         };
-        _prometheusMenuItem = new Forms.ToolStripMenuItem("● Prometheus: Connecting…")
+        _prometheusMenuItem = new Forms.ToolStripMenuItem("●  PROMETHEUS         Connecting")
         {
             Enabled = false,
-            ForeColor = Color.Gray
+            ForeColor = Color.Gray,
+            Padding = new Forms.Padding(12, 6, 12, 6)
         };
-        _grafanaMenuItem = new Forms.ToolStripMenuItem("● Grafana: Connecting…")
+        _grafanaMenuItem = new Forms.ToolStripMenuItem("●  GRAFANA                Connecting")
         {
             Enabled = false,
-            ForeColor = Color.Gray
+            ForeColor = Color.Gray,
+            Padding = new Forms.Padding(12, 6, 12, 6)
         };
 
         menu.Items.Add(_overallMenuItem);
         menu.Items.Add(_prometheusMenuItem);
         menu.Items.Add(_grafanaMenuItem);
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Open Infrastructure Notifier", null, (_, _) => ShowWindow());
-        menu.Items.Add("Open Grafana dashboard", null, (_, _) => OpenUrl(dashboardUrl));
-        menu.Items.Add("Refresh now", null, async (_, _) => await RefreshAsync());
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) => Shutdown());
+        menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 5, 8, 5) });
+        menu.Items.Add(new Forms.ToolStripMenuItem("Open Infrastructure Notifier", null, (_, _) => ShowWindow())
+        {
+            Padding = new Forms.Padding(12, 8, 12, 8),
+            Font = new Font("Segoe UI Semibold", 9.5f)
+        });
+        menu.Items.Add(new Forms.ToolStripMenuItem("Open Grafana dashboard", null, (_, _) => OpenUrl(dashboardUrl))
+        {
+            Padding = new Forms.Padding(12, 8, 12, 8)
+        });
+        menu.Items.Add(new Forms.ToolStripMenuItem("Refresh monitoring", null, async (_, _) => await RefreshAsync())
+        {
+            Padding = new Forms.Padding(12, 8, 12, 8)
+        });
+        menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 5, 8, 5) });
+        menu.Items.Add(new Forms.ToolStripMenuItem("Exit Infrastructure Notifier", null, (_, _) => Shutdown())
+        {
+            Padding = new Forms.Padding(12, 8, 12, 8)
+        });
 
         _currentIcon = TrayIconFactory.Create(Color.FromArgb(145, 158, 175));
         _trayIcon = new Forms.NotifyIcon
@@ -128,6 +157,21 @@ public partial class App : System.Windows.Application
             Visible = true
         };
         _trayIcon.DoubleClick += (_, _) => ShowWindow();
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        if (_trayMenu is null)
+            return;
+
+        _trayMenu.Renderer = new Forms.ToolStripProfessionalRenderer(
+            new TrayMenuColorTable(ThemeManager.IsDark));
+        _trayMenu.BackColor = ThemeManager.IsDark
+            ? Color.FromArgb(17, 29, 39)
+            : Color.FromArgb(250, 252, 254);
+        _trayMenu.ForeColor = ThemeManager.IsDark
+            ? Color.FromArgb(235, 242, 247)
+            : Color.FromArgb(28, 43, 56);
     }
 
     private async Task RefreshAsync()
@@ -199,13 +243,13 @@ public partial class App : System.Windows.Application
 
         if (_overallMenuItem is not null)
         {
-            _overallMenuItem.Text = "● Overall status: " + overallStatus;
+            _overallMenuItem.Text = "●  OVERALL STATUS     " + overallStatus.ToUpperInvariant();
             _overallMenuItem.ForeColor = colour;
         }
 
         if (_prometheusMenuItem is not null)
         {
-            _prometheusMenuItem.Text = "● Prometheus: " + SourceMenuText(prometheus);
+            _prometheusMenuItem.Text = "●  PROMETHEUS         " + SourceMenuText(prometheus);
             _prometheusMenuItem.ForeColor = prometheus?.IsAvailable == true
                 ? Color.FromArgb(40, 165, 100)
                 : Color.Gray;
@@ -213,7 +257,7 @@ public partial class App : System.Windows.Application
 
         if (_grafanaMenuItem is not null)
         {
-            _grafanaMenuItem.Text = "● Grafana: " + SourceMenuText(grafana);
+            _grafanaMenuItem.Text = "●  GRAFANA                " + SourceMenuText(grafana);
             _grafanaMenuItem.ForeColor = grafana?.IsAvailable == true
                 ? Color.FromArgb(40, 165, 100)
                 : Color.Gray;
@@ -291,11 +335,44 @@ public partial class App : System.Windows.Application
         }
     }
 
+    private sealed class TrayMenuColorTable : Forms.ProfessionalColorTable
+    {
+        private readonly bool _dark;
+
+        public TrayMenuColorTable(bool dark) => _dark = dark;
+
+        public override bool UseSystemColors => false;
+        public override Color ToolStripDropDownBackground =>
+            _dark ? Color.FromArgb(17, 29, 39) : Color.FromArgb(250, 252, 254);
+        public override Color MenuBorder =>
+            _dark ? Color.FromArgb(57, 82, 99) : Color.FromArgb(204, 216, 226);
+        public override Color MenuItemBorder =>
+            _dark ? Color.FromArgb(62, 124, 158) : Color.FromArgb(160, 198, 222);
+        public override Color MenuItemSelected =>
+            _dark ? Color.FromArgb(31, 67, 91) : Color.FromArgb(225, 240, 250);
+        public override Color MenuItemSelectedGradientBegin =>
+            _dark ? Color.FromArgb(31, 67, 91) : Color.FromArgb(225, 240, 250);
+        public override Color MenuItemSelectedGradientEnd =>
+            _dark ? Color.FromArgb(25, 54, 75) : Color.FromArgb(215, 234, 247);
+        public override Color MenuItemPressedGradientBegin =>
+            _dark ? Color.FromArgb(18, 47, 67) : Color.FromArgb(204, 227, 243);
+        public override Color MenuItemPressedGradientMiddle =>
+            _dark ? Color.FromArgb(18, 47, 67) : Color.FromArgb(204, 227, 243);
+        public override Color MenuItemPressedGradientEnd =>
+            _dark ? Color.FromArgb(18, 47, 67) : Color.FromArgb(204, 227, 243);
+        public override Color ImageMarginGradientBegin => ToolStripDropDownBackground;
+        public override Color ImageMarginGradientMiddle => ToolStripDropDownBackground;
+        public override Color ImageMarginGradientEnd => ToolStripDropDownBackground;
+        public override Color ToolStripBorder => MenuBorder;
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         _timer?.Stop();
         _poller?.Dispose();
+        ThemeManager.ThemeChanged -= OnThemeChanged;
         ThemeManager.Dispose();
+        _trayMenu?.Dispose();
 
         if (_trayIcon is not null)
         {
