@@ -36,12 +36,7 @@ public partial class App : Application
 
         _trayIcon.ContextMenuStrip.Items.Add("Open", null, (_, _) =>
             Dispatcher.Invoke(() => { window.Show(); window.Activate(); }));
-        _trayIcon.ContextMenuStrip.Items.Add("Exit", null, async (_, _) =>
-        {
-            _trayIcon.Visible = false;
-            await _server.DisposeAsync();
-            Shutdown();
-        });
+        _trayIcon.ContextMenuStrip.Items.Add("Exit", null, (_, _) => Shutdown());
 
         try
         {
