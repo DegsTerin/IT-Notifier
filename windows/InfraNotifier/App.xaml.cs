@@ -119,7 +119,7 @@ public partial class App : System.Windows.Application
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Shutdown());
 
-        _currentIcon = TrayIconFactory.Create(Color.Gray);
+        _currentIcon = TrayIconFactory.Create(Color.FromArgb(145, 158, 175));
         _trayIcon = new Forms.NotifyIcon
         {
             Icon = _currentIcon,
