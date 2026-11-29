@@ -18,10 +18,92 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Assets/BrandIcons.xaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="AppearanceComboBoxStyle" TargetType="{x:Type ComboBox}">
+                <Setter Property="MinHeight" Value="34" />
+                <Setter Property="Padding" Value="9,5" />
+                <Setter Property="Background" Value="{DynamicResource ComponentInputBackgroundBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ComponentInputForegroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ComponentInputBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="{x:Type ComboBox}">
+                            <Grid SnapsToDevicePixels="True">
+                                <Border x:Name="ComboSurface"
+                                        Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        CornerRadius="6" />
+                                <ContentPresenter Margin="9,4,34,4"
+                                                  VerticalAlignment="Center"
+                                                  HorizontalAlignment="Left"
+                                                  Content="{TemplateBinding SelectionBoxItem}"
+                                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                  ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}"
+                                                  IsHitTestVisible="False" />
+                                <ToggleButton Width="30"
+                                              HorizontalAlignment="Right"
+                                              Focusable="False"
+                                              FocusVisualStyle="{x:Null}"
+                                              IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                              ClickMode="Press"
+                                              Background="Transparent"
+                                              BorderThickness="0">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                            <Border Background="Transparent">
+                                                <Path Data="M 0,0 L 4,4 L 8,0 Z"
+                                                      Width="8" Height="4"
+                                                      Fill="{DynamicResource ComponentInputForegroundBrush}"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                                <Popup x:Name="PART_Popup"
+                                       Placement="Bottom"
+                                       PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                                       IsOpen="{TemplateBinding IsDropDownOpen}"
+                                       AllowsTransparency="True"
+                                       Focusable="False"
+                                       PopupAnimation="Fade">
+                                    <Border Background="{DynamicResource ComponentInputBackgroundBrush}"
+                                            BorderBrush="{DynamicResource ComponentInputBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                        <ScrollViewer Margin="3" MaxHeight="240"
+                                                      CanContentScroll="True"
+                                                      SnapsToDevicePixels="True">
+                                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                        </ScrollViewer>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="ComboSurface" Property="BorderBrush"
+                                            Value="{DynamicResource ColourFocusRingBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                    <Setter TargetName="ComboSurface" Property="BorderBrush"
+                                            Value="{DynamicResource ColourFocusRingBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="ComboSurface" Property="Opacity" Value="0.55" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </Window.Resources>
 
-    <Grid>
+    <Grid Background="{DynamicResource ColourCanvasBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="86" />
             <RowDefinition Height="*" />
@@ -55,29 +137,51 @@
                         <TextBlock Text="APPEARANCE" FontSize="9" FontWeight="Bold"
                                    Foreground="{DynamicResource ColourChromeMutedBrush}" Margin="1,0,0,4" />
                         <ComboBox x:Name="ThemeSelector" Width="132"
+                                  Style="{StaticResource AppearanceComboBoxStyle}"
                                   SelectedValuePath="Tag"
-                                  SelectionChanged="OnThemeSelectionChanged"
-                                  Background="{DynamicResource ComponentInputBackgroundBrush}"
-                                  Foreground="{DynamicResource ComponentInputForegroundBrush}"
-                                  BorderBrush="{DynamicResource ColourChromeBorderBrush}">
+                                  SelectionChanged="OnThemeSelectionChanged">
                             <ComboBoxItem Content="Follow Windows" Tag="System" />
                             <ComboBoxItem Content="Light" Tag="Light" />
                             <ComboBoxItem Content="Dark" Tag="Dark" />
                             <ComboBox.ItemContainerStyle>
                                 <Style TargetType="{x:Type ComboBoxItem}">
                                     <Setter Property="Foreground" Value="{DynamicResource ComponentInputForegroundBrush}" />
-                                    <Setter Property="Background" Value="{DynamicResource ComponentInputBackgroundBrush}" />
-                                    <Setter Property="Padding" Value="8,5" />
-                                    <Style.Triggers>
-                                        <Trigger Property="IsHighlighted" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource ColourSelectionBackgroundBrush}" />
-                                            <Setter Property="Foreground" Value="{DynamicResource ColourSelectionForegroundBrush}" />
-                                        </Trigger>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource ColourSelectionBackgroundBrush}" />
-                                            <Setter Property="Foreground" Value="{DynamicResource ColourSelectionForegroundBrush}" />
-                                        </Trigger>
-                                    </Style.Triggers>
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="Padding" Value="8,6" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+                                                <Border x:Name="ItemSurface"
+                                                        Background="{TemplateBinding Background}"
+                                                        CornerRadius="4"
+                                                        Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter ContentSource="Content"
+                                                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                                      TextElement.Foreground="{TemplateBinding Foreground}"
+                                                                      RecognizesAccessKey="True" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsHighlighted" Value="True">
+                                                        <Setter TargetName="ItemSurface" Property="Background"
+                                                                Value="{DynamicResource ColourSelectionBackgroundBrush}" />
+                                                        <Setter Property="Foreground"
+                                                                Value="{DynamicResource ColourSelectionForegroundBrush}" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="ItemSurface" Property="Background"
+                                                                Value="{DynamicResource ColourSelectionBackgroundBrush}" />
+                                                        <Setter Property="Foreground"
+                                                                Value="{DynamicResource ColourSelectionForegroundBrush}" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsEnabled" Value="False">
+                                                        <Setter Property="Opacity" Value="0.55" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
                                 </Style>
                             </ComboBox.ItemContainerStyle>
                         </ComboBox>
@@ -209,22 +313,25 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" Margin="0,0,0,24">
+                <Grid Grid.Row="0" Margin="0,0,0,20">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Grid.Row="0" Grid.Column="0"
+                                Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="PageTitle" Text="Infrastructure overview" FontSize="28"
                                    FontWeight="SemiBold" Foreground="{DynamicResource ColourTextPrimaryBrush}" />
                         <Border x:Name="OverallBadge" CornerRadius="16" Padding="12,6"
                                 Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
-                                VerticalAlignment="Center" Margin="15,0,0,0">
+                                VerticalAlignment="Center" Margin="13,0,0,0">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="OverallGlyph" Text="?" FontSize="13"
                                            FontWeight="Bold" Margin="0,0,7,0"
@@ -236,26 +343,35 @@
                         </Border>
                     </StackPanel>
 
-                    <StackPanel Grid.Row="1" Margin="0,6,0,0">
-                        <StackPanel x:Name="OverviewStatusHeader">
-                            <TextBlock x:Name="OverallHeadline" Text="Monitoring is starting"
-                                       FontSize="14" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource ColourTextPrimaryBrush}" />
-                            <TextBlock x:Name="OverallDescription"
-                                       Text="Waiting for the first successful monitoring poll."
-                                       FontSize="11" Foreground="{DynamicResource ColourTextSecondaryBrush}"
-                                       Margin="0,3,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <TextBlock x:Name="PageSubtitle"
-                                   Text="Operational health across your monitored environment."
-                                   FontSize="14" Foreground="{DynamicResource ColourTextSecondaryBrush}" />
+                    <StackPanel x:Name="OverviewStatusHeader"
+                                Grid.Row="0" Grid.Column="1"
+                                Margin="22,0,18,0"
+                                VerticalAlignment="Center">
+                        <TextBlock x:Name="OverallHeadline" Text="Monitoring is starting"
+                                   FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ColourTextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="OverallDescription"
+                                   Text="Waiting for the first successful monitoring poll."
+                                   FontSize="10" Foreground="{DynamicResource ColourTextSecondaryBrush}"
+                                   Margin="0,3,0,0" TextWrapping="Wrap" />
                     </StackPanel>
 
-                    <TextBlock x:Name="LastRefresh" Grid.Column="1" Grid.RowSpan="2"
+                    <TextBlock x:Name="PageSubtitle"
+                               Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                               Text="Operational health across your monitored environment."
+                               FontSize="14" Foreground="{DynamicResource ColourTextSecondaryBrush}"
+                               Margin="0,5,0,0" />
+
+                    <TextBlock x:Name="LastRefresh" Grid.Column="2" Grid.Row="0" Grid.RowSpan="2"
                                Text="Last checked: waiting for first poll"
                                VerticalAlignment="Center" HorizontalAlignment="Right"
                                Foreground="{DynamicResource ColourTextMutedBrush}" FontSize="10"
-                               Margin="20,0,0,0" />
+                               Margin="16,0,0,0" />
+
+                    <Border Grid.Row="2" Grid.ColumnSpan="3"
+                            Height="1" Margin="0,14,0,0"
+                            Background="{DynamicResource ColourBorderDefaultBrush}" />
                 </Grid>
 
                 <Grid Grid.Row="1">
