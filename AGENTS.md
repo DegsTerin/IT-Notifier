@@ -740,7 +740,7 @@ The selected source mode is **both**:
 - Prometheus active alert API: `GET /api/v1/alerts`.
 - Grafana built-in Alertmanager-compatible API: `GET /api/alertmanager/grafana/api/v2/alerts`.
 
-The local Windows application polls both APIs every 15 seconds by default. It normalises the source-specific payloads into one internal alert model and uses a stable fingerprint derived from alert identity labels to deduplicate equivalent alerts from both sources. The first successful snapshot establishes the initial state; existing alerts are not replayed as new incidents. Later firing, escalation and recovery transitions are retained locally.
+The local Windows application polls both APIs every 15 seconds by default. It normalises the source-specific payloads into one internal alert model and uses a stable fingerprint derived from alert identity labels to deduplicate equivalent alerts from both sources. Each source establishes its own baseline on its first successful snapshot; an initially unavailable source will not replay its already-active alerts when it later becomes reachable. Later firing, escalation and recovery transitions are retained locally.
 
 The MVP uses polling rather than a webhook receiver. It opens no inbound port and requires no new Windows Firewall rule or standalone Prometheus Alertmanager. This keeps the first implementation local and avoids additional network exposure. A future webhook/hybrid design can be reconsidered if the polling interval or event latency becomes a measured limitation.
 
@@ -761,7 +761,7 @@ The .NET 10 and Windows App SDK choices must be build-validated on Windows befor
 
 [CREATED] The initial project is under `windows/InfraNotifier` and currently includes:
 
-- WPF shell, local status summary, event table and system-tray menu.
+- WPF shell with separate Active alerts and Incident history tabs, local source status and system-tray menu.
 - Green/amber/red/grey tray state indicators.
 - Prometheus and Grafana API polling, response parsing and cross-source alert identity.
 - SQLite persistence for current state and alert transitions.
@@ -769,7 +769,7 @@ The .NET 10 and Windows App SDK choices must be build-validated on Windows befor
 - Local JSON settings for URLs, polling interval, history retention and notification preferences.
 - Windows Credential Manager reader for the Grafana token.
 
-[CREATED, NOT VALIDATED] The code has not yet been compiled or run on Windows. The precise Grafana/Prometheus response shapes, Windows toast registration, local SQLite transitions and WSL2-to-Windows loopback access must be verified with the versions in the lab.
+[COMPILE-VALIDATED] The current project builds on a Windows Server 2025 GitHub Actions runner with .NET SDK 10.0.404, 0 warnings and 0 errors. Runtime behaviour is not yet validated on the target Windows 11 notebook. The exact Grafana/Prometheus response shapes, Windows notification registration, SQLite transitions and WSL2-to-Windows loopback access still require end-to-end testing.
 
 ---
 
