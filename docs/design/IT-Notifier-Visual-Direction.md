@@ -46,6 +46,24 @@ Status surfaces use matching muted backgrounds. Status text, glyphs and labels m
 
 Spacing uses a 4-DIP base scale. Main cards use 8-10 DIP corner radii, standard controls use 6 DIP radii, and borders establish hierarchy. Shadows are reserved for overlays rather than applied to every card.
 
+## Monitoring brands and lab topology
+
+The monitoring-source cards use the Prometheus and Grafana brand marks rather than letter placeholders. Their marks also appear in the sidebar, source details and alert-source cells so that source identity remains recognisable throughout the application.
+
+The Overview page includes a compact infrastructure-footprint section for the configured lab:
+
+- **Hyper-V:** Ubuntu Server 24.04.5 virtual machine, observed through Node Exporter.
+- **WSL 2:** Ubuntu 24.04.5 monitoring control plane hosting Prometheus, Grafana, Loki and Node Exporter.
+- **Windows 11 Enterprise:** physical host observed through Windows Exporter 0.32.1.
+
+Ubuntu Server uses the Ubuntu product-family mark with the edition stated in text; it does not need a separate invented logo. Hyper-V is shown with the Windows symbol and explicit product label. WSL 2 uses the historical Microsoft Store mark as a compact platform identifier.
+
+These topology cards are descriptive inventory, not independent health checks. The Windows client polls Prometheus and Grafana APIs; node reachability is evaluated through exporter metrics and alert rules. The cards must therefore not display a live Connected/Healthy state unless a future implementation adds a direct, measured source for it.
+
+Use vendor colours only as brand accents on the identity marks and compact surfaces. Continue to use the semantic Healthy, Warning, Critical and Unknown palette for operational status. Brand orange or blue must never substitute for an alert severity.
+
+Asset source notes and trademark considerations are recorded in [Brand assets](../windows/InfraNotifier/Assets/BrandAssets.md).
+
 ## Application shell
 
 The Windows application should use a consistent shell with:
