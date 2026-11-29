@@ -11,28 +11,67 @@ namespace InfraNotifier;
 public partial class MainWindow : Window
 {
     private readonly AlertStore _store;
+    private readonly NotifierOptions _options;
     private readonly ObservableCollection<AlertEvent> _events = [];
     private readonly ObservableCollection<MonitorAlert> _activeAlerts = [];
     private bool _initialising;
 
     public event EventHandler? RefreshRequested;
+    public event EventHandler? OpenDashboardRequested;
 
-    public MainWindow(AlertStore store)
+    public MainWindow(AlertStore store, NotifierOptions options)
     {
         InitializeComponent();
+
         _store = store;
+        _options = options;
         _initialising = true;
 
-        EventsGrid.ItemsSource = _events;
         ActiveAlertsGrid.ItemsSource = _activeAlerts;
-        DatabaseStatus.Text = "Local history: " + _store.DatabasePath;
+        OverviewAlertsGrid.ItemsSource = _activeAlerts;
+        EventsGrid.ItemsSource = _events;
+        OverviewEventsGrid.ItemsSource = _events;
+
+        PrometheusEndpoint.Text = options.PrometheusBaseUrl;
+        GrafanaEndpoint.Text = options.GrafanaBaseUrl;
+        PrometheusEndpointDetail.Text = options.PrometheusBaseUrl;
+        GrafanaEndpointDetail.Text = options.GrafanaBaseUrl;
+        PollingConfigurationText.Text =
+            $"Prometheus and Grafana are polled every {options.PollIntervalSeconds} seconds. " +
+            "A successful empty response is treated as healthy; failed sources retain their last known alert state.";
+        LocalDatabasePath.Text = _store.DatabasePath;
+        HistoryRetentionText.Text = $"History retention: {options.HistoryRetentionDays} days";
         ThemeSelector.SelectedValue = ThemeManager.Preference;
+        ThemePreferenceText.Text = ThemeManager.Preference switch
+        {
+            "Dark" => "Dark",
+            "Light" => "Light",
+            _ => "Follow Windows"
+        };
 
         _initialising = false;
         ReloadHistory();
+        SetPage("Overview");
         SetOverallStatus("Unknown");
-        SetSourceStatus(PrometheusCard, PrometheusStatus, "Connecting…", "Unknown");
-        SetSourceStatus(GrafanaCard, GrafanaStatus, "Connecting…", "Unknown");
+        SetSourceState(
+            PrometheusStatusBadge,
+            PrometheusStatus,
+            SidebarPrometheusIndicator,
+            SidebarPrometheusStatus,
+            PrometheusSourceBadge,
+            PrometheusSourceState,
+            PrometheusSourceDescription,
+            null);
+        SetSourceState(
+            GrafanaStatusBadge,
+            GrafanaStatus,
+            SidebarGrafanaIndicator,
+            SidebarGrafanaStatus,
+            GrafanaSourceBadge,
+            GrafanaSourceState,
+            GrafanaSourceDescription,
+            null);
+        UpdateEmptyStates();
     }
 
     public void UpdateSnapshot(
@@ -49,56 +88,84 @@ public partial class MainWindow : Window
         var prometheus = sources.FirstOrDefault(item => item.Name == "Prometheus");
         var grafana = sources.FirstOrDefault(item => item.Name == "Grafana");
 
-        SetSourceStatus(
-            PrometheusCard,
+        SetSourceState(
+            PrometheusStatusBadge,
             PrometheusStatus,
-            FormatSourceStatus(prometheus),
-            prometheus?.IsAvailable == true ? "Healthy" : "Unknown");
-        SetSourceStatus(
-            GrafanaCard,
+            SidebarPrometheusIndicator,
+            SidebarPrometheusStatus,
+            PrometheusSourceBadge,
+            PrometheusSourceState,
+            PrometheusSourceDescription,
+            prometheus);
+        SetSourceState(
+            GrafanaStatusBadge,
             GrafanaStatus,
-            FormatSourceStatus(grafana),
-            grafana?.IsAvailable == true ? "Healthy" : "Unknown");
+            SidebarGrafanaIndicator,
+            SidebarGrafanaStatus,
+            GrafanaSourceBadge,
+            GrafanaSourceState,
+            GrafanaSourceDescription,
+            grafana);
+
+        PrometheusAlertCount.Text = prometheus?.Alerts.Count.ToString() ?? "—";
+        GrafanaAlertCount.Text = grafana?.Alerts.Count.ToString() ?? "—";
+
+        var availableSources = sources.Count(source => source.IsAvailable);
+        SourcesMetric.Text = $"{availableSources} / {sources.Count}";
+        SourcesMetricCaption.Text = availableSources == sources.Count
+            ? "All sources connected"
+            : "Sources responding";
 
         var critical = state.ActiveAlerts.Count(alert => alert.Severity == "Critical");
         var warning = state.ActiveAlerts.Count(alert => alert.Severity == "Warning");
-        var unavailableSources = sources
-            .Where(source => !source.IsAvailable)
-            .Select(source => source.Name)
-            .ToArray();
+        ActiveAlertsMetric.Text = state.ActiveAlerts.Count.ToString();
+        CriticalMetric.Text = critical.ToString();
+        TodayEventsMetric.Text = _events.Count(item =>
+            item.OccurredAt.LocalDateTime.Date == DateTime.Today).ToString();
 
-        ActiveAlertSummary.Text = state.ActiveAlerts.Count > 0
-            ? state.ActiveAlerts.Count + " active alerts · " + critical + " critical · " + warning + " warning"
-            : unavailableSources.Length > 0
-                ? "Monitoring source unavailable: " + string.Join(", ", unavailableSources)
-                : "All monitored sources connected · no active alerts";
+        SidebarAlertCount.Text = state.ActiveAlerts.Count > 99
+            ? "99+"
+            : state.ActiveAlerts.Count.ToString();
+        SidebarAlertCountBadge.Visibility = state.ActiveAlerts.Count > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
-        var summaryBrush = state.ActiveAlerts.Any(alert => alert.Severity == "Critical")
-            ? "CriticalBrush"
-            : state.ActiveAlerts.Any(alert => alert.Severity == "Warning") || unavailableSources.Length == 1
-                ? "WarningBrush"
-                : unavailableSources.Length > 1 || sources.Count == 0
-                    ? "UnknownBrush"
-                    : "HealthyBrush";
-        AlertSummaryIndicator.SetResourceReference(Shape.FillProperty, summaryBrush);
+        OverallHeadline.Text = overallStatus switch
+        {
+            "Healthy" => "All monitored sources are healthy",
+            "Warning" => "Infrastructure needs attention",
+            "Critical" => "A critical incident is active",
+            _ => "Monitoring is unavailable"
+        };
 
-        LastRefresh.Text = "Last refresh: " + DateTimeOffset.Now.ToString("dd/MM/yyyy HH:mm:ss");
+        var alertDescription = state.ActiveAlerts.Count == 0
+            ? "No active alerts are currently reported."
+            : $"{state.ActiveAlerts.Count} active alerts · {critical} critical · {warning} warning";
+        OverallDescription.Text =
+            $"{availableSources} of {sources.Count} monitoring sources responding. {alertDescription}";
+
+        LastRefresh.Text = "Last checked: " + DateTimeOffset.Now.ToString("dd MMM yyyy, HH:mm:ss");
         ReloadHistory();
+        UpdateEmptyStates();
     }
 
     public void SetError(string message)
     {
         SetOverallStatus("Unknown");
-        LastRefresh.Text = "Refresh error: " + message;
-        AlertSummaryIndicator.SetResourceReference(Shape.FillProperty, "UnknownBrush");
+        OverallHeadline.Text = "Unable to refresh monitoring data";
+        OverallDescription.Text = "The last successful snapshot has been preserved where available.";
+        LastRefresh.Text = "Refresh failed: " + message;
     }
 
     private void SetOverallStatus(string status)
     {
-        OverallStatus.Text = status;
         var (foreground, background) = StatusResources(status);
-        OverallGlyph.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+
+        OverallStatus.Text = status.ToUpperInvariant();
         OverallStatus.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+        OverallBadge.SetResourceReference(Border.BackgroundProperty, background);
+        OverallGlyph.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+        OverallIconSurface.SetResourceReference(Border.BackgroundProperty, background);
         OverallGlyph.Text = status switch
         {
             "Healthy" => "✓",
@@ -106,39 +173,63 @@ public partial class MainWindow : Window
             "Critical" => "×",
             _ => "?"
         };
-
-        if (OverallGlyph.Parent is Border iconBorder)
-            iconBorder.SetResourceReference(Border.BackgroundProperty, background);
     }
 
-    private static void SetSourceStatus(Border card, TextBlock value, string text, string status)
+    private static void SetSourceState(
+        Border cardBadge,
+        TextBlock cardStatus,
+        Ellipse sidebarIndicator,
+        TextBlock sidebarStatus,
+        Border detailsBadge,
+        TextBlock detailsStatus,
+        TextBlock detailsDescription,
+        AlertSourceSnapshot? source)
     {
-        value.Text = text;
+        var status = source?.IsAvailable == true ? "Healthy" : "Unknown";
         var (foreground, background) = StatusResources(status);
-        value.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+        var connected = source?.IsAvailable == true;
 
-        if (card.Child is Grid grid &&
-            grid.Children.OfType<Border>().FirstOrDefault() is Border iconBorder)
-        {
-            iconBorder.SetResourceReference(Border.BackgroundProperty, background);
-        }
+        var label = connected ? "Connected" : "Unavailable";
+        cardStatus.Text = connected
+            ? $"Connected · {source!.Alerts.Count} active"
+            : label;
+        cardStatus.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+        cardBadge.SetResourceReference(Border.BackgroundProperty, background);
+
+        sidebarStatus.Text = connected ? "Online" : "Offline";
+        sidebarStatus.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+        sidebarIndicator.SetResourceReference(Shape.FillProperty, foreground);
+
+        detailsStatus.Text = connected ? "CONNECTED" : "UNAVAILABLE";
+        detailsStatus.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+        detailsBadge.SetResourceReference(Border.BackgroundProperty, background);
+        detailsDescription.Text = connected
+            ? $"API responded successfully · {source!.Alerts.Count} active alerts"
+            : source?.Error ?? "The source has not completed a successful poll.";
     }
 
     private static (string Foreground, string Background) StatusResources(string status) =>
         status switch
         {
-            "Healthy" => ("HealthyBrush", "HealthySoftBrush"),
-            "Warning" => ("WarningBrush", "WarningSoftBrush"),
-            "Critical" => ("CriticalBrush", "CriticalSoftBrush"),
-            _ => ("UnknownBrush", "UnknownSoftBrush")
+            "Healthy" => ("ColourStatusHealthyForegroundBrush", "ColourStatusHealthyBackgroundBrush"),
+            "Warning" => ("ColourStatusWarningForegroundBrush", "ColourStatusWarningBackgroundBrush"),
+            "Critical" => ("ColourStatusCriticalForegroundBrush", "ColourStatusCriticalBackgroundBrush"),
+            _ => ("ColourStatusNeutralForegroundBrush", "ColourStatusNeutralBackgroundBrush")
         };
 
-    private static string FormatSourceStatus(AlertSourceSnapshot? source)
+    private void UpdateEmptyStates()
     {
-        if (source is null || !source.IsAvailable)
-            return "Unavailable";
+        var hasAlerts = _activeAlerts.Count > 0;
+        OverviewAlertsEmpty.Visibility = hasAlerts ? Visibility.Collapsed : Visibility.Visible;
+        OverviewAlertsGrid.Visibility = hasAlerts ? Visibility.Visible : Visibility.Collapsed;
+        ActiveAlertsEmpty.Visibility = hasAlerts ? Visibility.Collapsed : Visibility.Visible;
+        ActiveAlertsGrid.Visibility = hasAlerts ? Visibility.Visible : Visibility.Collapsed;
 
-        return "Connected · " + source.Alerts.Count + " active";
+        var hasHistory = _events.Count > 0;
+        OverviewEventsEmpty.Visibility = hasHistory ? Visibility.Collapsed : Visibility.Visible;
+        OverviewEventsGrid.Visibility = hasHistory ? Visibility.Visible : Visibility.Collapsed;
+        HistoryEmpty.Visibility = hasHistory ? Visibility.Collapsed : Visibility.Visible;
+        EventsGrid.Visibility = hasHistory ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ReloadHistory()
@@ -148,16 +239,62 @@ public partial class MainWindow : Window
             _events.Add(alertEvent);
     }
 
+    private void SetPage(string page)
+    {
+        OverviewPage.Visibility = page == "Overview" ? Visibility.Visible : Visibility.Collapsed;
+        ActiveAlertsPage.Visibility = page == "Alerts" ? Visibility.Visible : Visibility.Collapsed;
+        IncidentHistoryPage.Visibility = page == "History" ? Visibility.Visible : Visibility.Collapsed;
+        SourcesPage.Visibility = page == "Sources" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPage.Visibility = page == "Settings" ? Visibility.Visible : Visibility.Collapsed;
+
+        (PageTitle.Text, PageSubtitle.Text) = page switch
+        {
+            "Overview" => ("Infrastructure overview", "A clear view of monitored systems, sources and incidents."),
+            "Alerts" => ("Active alerts", "Current incidents that require monitoring or action."),
+            "History" => ("Incident history", "A local timeline of firing, escalation and recovery events."),
+            "Sources" => ("Monitoring sources", "Connectivity and status of the read-only monitoring APIs."),
+            "Settings" => ("Preferences", "Appearance and local incident-history information."),
+            _ => ("Infrastructure overview", "A clear view of monitored systems, sources and incidents.")
+        };
+
+        var activeStyle = (Style)FindResource("NavigationButtonActiveStyle");
+        var normalStyle = (Style)FindResource("NavigationButtonStyle");
+        foreach (var button in new[]
+        {
+            NavOverviewButton, NavAlertsButton, NavHistoryButton, NavSourcesButton, NavSettingsButton
+        })
+        {
+            button.Style = string.Equals(button.Tag?.ToString(), page, StringComparison.Ordinal)
+                ? activeStyle
+                : normalStyle;
+        }
+    }
+
+    private void OnNavigateClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.Tag is string page)
+            SetPage(page);
+    }
+
     private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_initialising || ThemeSelector.SelectedValue is not string preference)
             return;
 
         ThemeManager.SetPreference(preference);
+        ThemePreferenceText.Text = preference switch
+        {
+            "Dark" => "Dark",
+            "Light" => "Light",
+            _ => "Follow Windows"
+        };
     }
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) =>
         RefreshRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnOpenDashboardClick(object sender, RoutedEventArgs e) =>
+        OpenDashboardRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
