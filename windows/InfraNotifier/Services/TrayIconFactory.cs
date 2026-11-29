@@ -9,9 +9,9 @@ using WpfPixelFormats = System.Windows.Media.PixelFormats;
 namespace InfraNotifier.Services;
 
 /// <summary>
-/// Single source of truth for the IT-Notifier mark. The blue server rack remains
+/// Single source of truth for the IT-Notifier mark. The server rack remains
 /// constant; only the foreground bell changes with the overall infrastructure state.
-/// WPF surfaces receive a 256px bitmap, while NotifyIcon receives a multi-size ICO.
+/// The geometry includes transparent separation so the mark remains legible at tray sizes.
 /// </summary>
 internal static class TrayIconFactory
 {
@@ -33,15 +33,14 @@ internal static class TrayIconFactory
         if (requestedSize.Width <= 0 || requestedSize.Height <= 0)
             requestedSize = new Size(16, 16);
 
-        // Icon(Stream) chooses the smallest entry. Request the current Windows
-        // small-icon metric so 125%/150% scaling does not enlarge a 16px frame.
+        // Native-size ICO frames prevent Windows from stretching a 16px image
+        // when the taskbar uses 125% or 150% scaling.
         using var sourceIcon = new Icon(iconStream, requestedSize);
         return (Icon)sourceIcon.Clone();
     }
 
     /// <summary>
-    /// Produces the same mark at 256px for the WPF header, health panel and taskbar.
-    /// Keeping one frozen source prevents small, separately rasterised variants drifting.
+    /// Produces the same vector mark at 256px for the WPF header, health panel and taskbar.
     /// </summary>
     public static BitmapSource CreateImageSource(Color statusColour)
     {
@@ -147,9 +146,9 @@ internal static class TrayIconFactory
 
     private static void DrawServerRack(Graphics graphics, float scale)
     {
-        var rackWidth = Math.Max(5.2f, 1.15f / scale);
-        var detailWidth = Math.Max(3.0f, 0.72f / scale);
-        var ledDiameter = Math.Max(2.0f, 1.1f / scale);
+        var rackWidth = Math.Max(5f, 1.1f / scale);
+        var detailWidth = Math.Max(3f, 0.72f / scale);
+        var ledDiameter = Math.Max(4.4f, 0.55f / scale);
 
         using var rackPen = new Pen(Color.FromArgb(255, 92, 190, 235), rackWidth)
         {
@@ -163,71 +162,113 @@ internal static class TrayIconFactory
             EndCap = LineCap.Round
         };
         using var ledBrush = new SolidBrush(Color.FromArgb(255, 92, 190, 235));
-        using var rack = new GraphicsPath();
 
-        // Open-front server cabinet with a short angled top rail, matching the approved mark.
-        rack.StartFigure();
-        rack.AddLine(15, 111, 15, 22);
-        rack.AddBezier(15, 22, 15, 16, 19, 14, 25, 14);
-        rack.AddLine(25, 14, 58, 14);
-        rack.AddLine(58, 14, 69, 25);
-        rack.AddLine(69, 25, 69, 42);
-        rack.AddLine(69, 42, 75, 48);
-        rack.AddLine(75, 48, 75, 108);
-
-        graphics.DrawPath(rackPen, rack);
-
-        // Four rack shelves. The bell intentionally overlays the lower-right corner.
-        foreach (var y in new[] { 40f, 64f, 88f, 111f })
-            graphics.DrawLine(rackPen, 15, y, 73, y);
-
-        // Compact service indicators remain visible at 16px and above.
-        foreach (var y in new[] { 27f, 52f, 76f, 100f })
+        // Each server is its own outlined module. The gaps between modules are
+        // transparent, rather than being represented by a shared divider line.
+        foreach (var bounds in new[]
         {
-            graphics.FillEllipse(ledBrush, 59, y - (ledDiameter / 2), ledDiameter, ledDiameter);
-            graphics.DrawLine(detailPen, 25, y, 43, y);
+            new RectangleF(10.5f, 13.5f, 69f, 25f),
+            new RectangleF(10.5f, 44.5f, 69f, 25f),
+            new RectangleF(10.5f, 75.5f, 69f, 25f)
+        })
+        {
+            using var module = CreateRoundedRectangle(bounds, 4.5f);
+            graphics.DrawPath(rackPen, module);
         }
+
+        // Keep internal details short and consistently aligned.
+        foreach (var y in new[] { 26f, 57f, 88f })
+        {
+            graphics.DrawLine(detailPen, 21, y, 43, y);
+            graphics.FillEllipse(
+                ledBrush,
+                65 - (ledDiameter / 2),
+                y - (ledDiameter / 2),
+                ledDiameter,
+                ledDiameter);
+        }
+    }
+
+    private static GraphicsPath CreateRoundedRectangle(RectangleF bounds, float radius)
+    {
+        var path = new GraphicsPath();
+        var diameter = radius * 2;
+
+        path.AddArc(bounds.X, bounds.Y, diameter, diameter, 180, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Y, diameter, diameter, 270, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+        path.CloseFigure();
+
+        return path;
     }
 
     private static void DrawNotificationBell(Graphics graphics, Color statusColour, float scale)
     {
         using var bell = new GraphicsPath();
         bell.StartFigure();
-        bell.AddBezier(68, 91, 69, 86, 71, 83, 71, 76);
-        bell.AddLine(71, 76, 71, 69);
-        bell.AddBezier(71, 69, 71, 57, 78, 49, 89, 45);
-        bell.AddLine(89, 45, 89, 40);
-        bell.AddBezier(89, 40, 89, 34, 93, 30, 98, 30);
-        bell.AddBezier(98, 30, 103, 30, 107, 34, 107, 40);
-        bell.AddLine(107, 40, 107, 45);
-        bell.AddBezier(107, 45, 118, 49, 124, 58, 124, 70);
-        bell.AddLine(124, 70, 124, 84);
-        bell.AddBezier(124, 84, 124, 91, 125, 95, 125, 100);
-        bell.AddLine(125, 100, 59, 100);
-        bell.AddBezier(59, 100, 63, 96, 67, 93, 68, 91);
+        bell.AddBezier(70, 99, 74, 94, 76, 89, 76, 82);
+        bell.AddLine(76, 82, 76, 75);
+        bell.AddBezier(76, 75, 76, 65, 82, 59, 90, 56);
+        bell.AddLine(90, 56, 90, 52);
+        bell.AddBezier(90, 52, 90, 48, 93, 45, 97, 45);
+        bell.AddBezier(97, 45, 101, 45, 104, 48, 104, 52);
+        bell.AddLine(104, 52, 104, 56);
+        bell.AddBezier(104, 56, 112, 59, 117, 65, 117, 75);
+        bell.AddLine(117, 75, 117, 85);
+        bell.AddBezier(117, 85, 117, 91, 119, 95, 122, 99);
+        bell.AddLine(122, 99, 60, 99);
+        bell.AddBezier(60, 99, 64, 98, 68, 98, 70, 99);
         bell.CloseFigure();
 
-        var innerWidth = Math.Max(2.2f, 0.42f / scale);
-        var clapperSize = Math.Max(13f, 1.8f / scale);
+        // Clear a narrow moat around the bell. This creates a true transparent
+        // contour that separates it from the rack without adding another colour.
+        var previousCompositingMode = graphics.CompositingMode;
+        try
+        {
+            graphics.CompositingMode = CompositingMode.SourceCopy;
+            using var clearancePen = new Pen(
+                Color.FromArgb(0, 0, 0, 0),
+                Math.Max(8f, 0.9f / scale))
+            {
+                LineJoin = LineJoin.Round,
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round
+            };
+            graphics.DrawPath(clearancePen, bell);
+        }
+        finally
+        {
+            graphics.CompositingMode = previousCompositingMode;
+        }
 
-        using var glowPen = new Pen(Color.FromArgb(48, statusColour), Math.Max(12f, 1.25f / scale))
-        {
-            LineJoin = LineJoin.Round
-        };
-        using var innerOutline = new Pen(Color.FromArgb(255, 7, 111, 54), innerWidth)
-        {
-            LineJoin = LineJoin.Round
-        };
+        var outlineWidth = Math.Max(2.2f, 0.34f / scale);
+        var outlineColour = Darken(statusColour, 0.42f);
+        var clapperSize = 10.4f;
+
         using var bellFill = new SolidBrush(statusColour);
+        using var bellOutline = new Pen(outlineColour, outlineWidth)
+        {
+            LineJoin = LineJoin.Round,
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round
+        };
         using var clapperFill = new SolidBrush(statusColour);
-        using var clapperOutline = new Pen(Color.FromArgb(255, 7, 111, 54), innerWidth);
+        using var clapperOutline = new Pen(outlineColour, outlineWidth);
 
-        graphics.DrawPath(glowPen, bell);
+        // No glow: a clean filled silhouette with a subtle edge stays crisp at 16px.
         graphics.FillPath(bellFill, bell);
-        graphics.DrawPath(innerOutline, bell);
+        graphics.DrawPath(bellOutline, bell);
 
-        var clapperX = 95f - clapperSize / 2;
-        graphics.FillEllipse(clapperFill, clapperX, 99, clapperSize, clapperSize);
-        graphics.DrawEllipse(clapperOutline, clapperX, 99, clapperSize, clapperSize);
+        var clapperX = 91f - (clapperSize / 2);
+        graphics.FillEllipse(clapperFill, clapperX, 104.5f - (clapperSize / 2), clapperSize, clapperSize);
+        graphics.DrawEllipse(clapperOutline, clapperX, 104.5f - (clapperSize / 2), clapperSize, clapperSize);
     }
+
+    private static Color Darken(Color colour, float factor) =>
+        Color.FromArgb(
+            255,
+            (int)Math.Round(colour.R * factor),
+            (int)Math.Round(colour.G * factor),
+            (int)Math.Round(colour.B * factor));
 }
