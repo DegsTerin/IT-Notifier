@@ -8,7 +8,7 @@ using Forms = System.Windows.Forms;
 
 namespace InfraNotifier;
 
-public partial class App : Application
+public partial class App : System.Windows.Application
 {
     private AlertStore? _store;
     private AlertPoller? _poller;
