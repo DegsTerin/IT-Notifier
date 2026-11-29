@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Balanced desktop overview of host availability, CPU, memory and disk utilisation, with expanded resource charts.",
+  "description": "Infrastructure overview with host health, compute utilisation, storage capacity and Grafana alert state history.",
   "editable": false,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -585,6 +585,59 @@
       ],
       "title": "Disk utilisation by volume",
       "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "{{ grafana_loki_datasource_uid }}"
+      },
+      "description": "Historical Grafana-managed alert state transitions, including firing and recovery events. Expand a log entry to inspect the stored event payload.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 22
+      },
+      "id": 9,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": false,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "{{ grafana_loki_datasource_uid }}"
+          },
+          "editorMode": "code",
+          "expr": "{from=\"state-history\"} | json | line_format \"{% raw %}{{.ruleTitle}} | ID={{.ruleID}} | UID={{.ruleUID}} | {{.previous}} -> {{.current}} | Severity={{.labels_severity}} | Type={{.labels_alert_type}} | Host={{.labels_monitor_host}} | Origin={{.labels_origin}} | Source={{.labels_source}} | Job={{.labels_job}} | Target={{.labels_instance}} | Resource={{.labels_resource}} | Detail={{.labels_details}}{% endraw %}\"",
+          "maxLines": 500,
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "30d",
+      "title": "Alert and incident history",
+      "type": "logs"
     }
   ],
   "refresh": "30s",
@@ -612,5 +665,5 @@
   "timezone": "browser",
   "title": "Infrastructure Overview",
   "uid": "infrastructure-overview",
-  "version": 5
+  "version": 6
 }
