@@ -197,6 +197,7 @@ public partial class MainWindow : Window
         image.Freeze();
         Icon = image;
         ProductMarkImage.Source = image;
+        OverallMarkImage.Source = image;
     }
 
     private static void SetSourceState(
