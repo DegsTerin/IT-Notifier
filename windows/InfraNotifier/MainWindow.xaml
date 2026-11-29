@@ -105,34 +105,107 @@
 
     <Grid Background="{DynamicResource ColourCanvasBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="86" />
+            <RowDefinition Height="128" />
             <RowDefinition Height="*" />
             <RowDefinition Height="42" />
         </Grid.RowDefinitions>
 
-        <!-- Product chrome -->
+        <!-- Unified product, infrastructure health and application controls toolbar -->
         <Border Grid.Row="0" Background="{DynamicResource ColourChromeBackgroundBrush}"
                 BorderBrush="{DynamicResource ColourChromeBorderBrush}" BorderThickness="0,0,0,1">
-            <Grid Margin="30,0">
+            <Grid Margin="22,0">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="205" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="64" Height="64" Background="Transparent" Margin="0,0,16,0">
-                        <Image x:Name="ProductMarkImage" Width="64" Height="64"
-                               Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                               SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="HighQuality" />
-                    </Border>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Infrastructure Notifier" Foreground="{DynamicResource ColourChromeForegroundBrush}"
-                                   FontSize="18" FontWeight="SemiBold" />
-                        <TextBlock Text="INFRASTRUCTURE OPERATIONS" Foreground="{DynamicResource ColourChromeMutedBrush}"
-                                   FontSize="9" FontWeight="Bold" Margin="1,2,0,0" />
-                    </StackPanel>
+
+                <!-- Product identity -->
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="Infrastructure Notifier"
+                               Foreground="{DynamicResource ColourChromeForegroundBrush}"
+                               FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="INFRASTRUCTURE OPERATIONS"
+                               Foreground="{DynamicResource ColourChromeMutedBrush}"
+                               FontSize="8" FontWeight="Bold" Margin="1,3,0,0" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- The complete Overall Infrastructure Health panel is now part of the top toolbar. -->
+                <Grid x:Name="OverviewStatusHeader" Grid.Column="1"
+                      Height="112" Margin="8,0,18,0"
+                      VerticalAlignment="Center" ClipToBounds="True">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="94" />
+                        <ColumnDefinition Width="1" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Original decorative telemetry line art, now integrated into the toolbar. -->
+                    <Canvas Grid.ColumnSpan="4" Width="310"
+                            HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                            IsHitTestVisible="False" Opacity="0.14">
+                        <Path Data="M0,84 H54 L88,51 H138 L174,17 H294 M36,110 H92 L128,77 H194 L230,45 H310 M142,17 H170"
+                              Stroke="{DynamicResource ColourActionPrimaryBackgroundBrush}"
+                              StrokeThickness="2" Fill="Transparent" />
+                        <Ellipse Canvas.Left="49" Canvas.Top="78" Width="8" Height="8"
+                                 Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
+                        <Ellipse Canvas.Left="132" Canvas.Top="45" Width="8" Height="8"
+                                 Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
+                        <Ellipse Canvas.Left="287" Canvas.Top="13" Width="8" Height="8"
+                                 Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
+                    </Canvas>
+
+                    <!-- Keep one dynamic status mark, rather than duplicating the same icon in the toolbar. -->
+                    <Image x:Name="ProductMarkImage" Grid.Column="0"
+                           Width="86" Height="86" Stretch="Uniform"
+                           VerticalAlignment="Center" HorizontalAlignment="Center"
+                           SnapsToDevicePixels="True"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+
+                    <Border Grid.Column="1" Width="1" Height="78"
+                            VerticalAlignment="Center"
+                            Background="{DynamicResource ColourChromeBorderBrush}" />
+
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center"
+                                Margin="20,0,16,0">
+                        <TextBlock Text="OVERALL INFRASTRUCTURE HEALTH"
+                                   FontSize="9" FontWeight="Bold"
+                                   Foreground="{DynamicResource ColourChromeMutedBrush}" />
+                        <TextBlock x:Name="OverallHeadline"
+                                   Text="Monitoring is starting"
+                                   FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ColourChromeForegroundBrush}"
+                                   Margin="0,5,0,0"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="OverallDescription"
+                                   Text="Waiting for the first successful monitoring poll."
+                                   FontSize="11"
+                                   Foreground="{DynamicResource ColourChromeMutedBrush}"
+                                   Margin="0,4,0,0" TextWrapping="Wrap"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <Border x:Name="OverallBadge" Grid.Column="3"
+                            CornerRadius="16" Padding="13,7"
+                            Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
+                            VerticalAlignment="Center" Margin="10,0,2,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="OverallGlyph" Text="?"
+                                       FontSize="14" FontWeight="Bold"
+                                       Margin="0,0,7,0"
+                                       Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
+                            <TextBlock x:Name="OverallStatus" Text="UNKNOWN"
+                                       FontSize="11" FontWeight="Bold"
+                                       Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="OverallIconSurface" Visibility="Collapsed" />
+                </Grid>
+
+                <!-- Appearance and refresh remain on the same top row as infrastructure health. -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
                         <TextBlock Text="APPEARANCE" FontSize="9" FontWeight="Bold"
                                    Foreground="{DynamicResource ColourChromeMutedBrush}" Margin="1,0,0,4" />
@@ -335,86 +408,11 @@
                                Foreground="{DynamicResource ColourTextMutedBrush}" FontSize="10"
                                Margin="16,0,0,0" />
 
-                    <Border x:Name="OverviewStatusHeader"
-                            Grid.Row="1" Grid.ColumnSpan="2"
-                            Background="{DynamicResource ColourChromeBackgroundBrush}"
-                            BorderBrush="{DynamicResource ColourChromeBorderBrush}"
-                            BorderThickness="1" CornerRadius="10"
-                            Padding="21" Margin="0,14,0,0">
-                        <Grid Height="132" ClipToBounds="True">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="150" />
-                                <ColumnDefinition Width="1" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <Canvas Grid.ColumnSpan="4" Width="360"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Stretch"
-                                    IsHitTestVisible="False" Opacity="0.14">
-                                <Path Data="M0,104 H64 L105,63 H166 L208,21 H342 M42,137 H110 L150,97 H228 L268,57 H360 M170,21 H202"
-                                      Stroke="{DynamicResource ColourActionPrimaryBackgroundBrush}"
-                                      StrokeThickness="2" Fill="Transparent" />
-                                <Ellipse Canvas.Left="58" Canvas.Top="98" Width="9" Height="9"
-                                         Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
-                                <Ellipse Canvas.Left="158" Canvas.Top="57" Width="9" Height="9"
-                                         Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
-                                <Ellipse Canvas.Left="334" Canvas.Top="16" Width="9" Height="9"
-                                         Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
-                            </Canvas>
-
-                            <Image x:Name="OverallMarkImage" Grid.Column="0"
-                                   Width="124" Height="124" Stretch="Uniform"
-                                   VerticalAlignment="Center" HorizontalAlignment="Center"
-                                   SnapsToDevicePixels="True"
-                                   RenderOptions.BitmapScalingMode="HighQuality" />
-
-                            <Border Grid.Column="1" Width="1" Height="94"
-                                    VerticalAlignment="Center"
-                                    Background="{DynamicResource ColourChromeBorderBrush}" />
-
-                            <StackPanel Grid.Column="2" VerticalAlignment="Center"
-                                        Margin="28,0,18,0">
-                                <TextBlock Text="OVERALL INFRASTRUCTURE HEALTH"
-                                           FontSize="10" FontWeight="Bold"
-                                           Foreground="{DynamicResource ColourChromeMutedBrush}" />
-                                <TextBlock x:Name="OverallHeadline"
-                                           Text="Monitoring is starting"
-                                           FontSize="23" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource ColourChromeForegroundBrush}"
-                                           Margin="0,7,0,0" />
-                                <TextBlock x:Name="OverallDescription"
-                                           Text="Waiting for the first successful monitoring poll."
-                                           FontSize="13"
-                                           Foreground="{DynamicResource ColourChromeMutedBrush}"
-                                           Margin="0,6,0,0" TextWrapping="Wrap" />
-                            </StackPanel>
-
-                            <Border x:Name="OverallBadge" Grid.Column="3"
-                                    CornerRadius="16" Padding="14,8"
-                                    Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
-                                    VerticalAlignment="Center" Margin="16,0,4,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock x:Name="OverallGlyph" Text="?"
-                                               FontSize="15" FontWeight="Bold"
-                                               Margin="0,0,8,0"
-                                               Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
-                                    <TextBlock x:Name="OverallStatus" Text="UNKNOWN"
-                                               FontSize="12" FontWeight="Bold"
-                                               Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border x:Name="OverallIconSurface" Visibility="Collapsed" />
-                        </Grid>
-                    </Border>
-
                     <TextBlock x:Name="PageSubtitle"
                                Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
                                Text="Operational health across your monitored environment."
                                FontSize="14" Foreground="{DynamicResource ColourTextSecondaryBrush}"
-                               Margin="0,12,0,0" />
+                               Margin="0,5,0,0" />
 
                     <Border Grid.Row="2" Grid.ColumnSpan="2"
                             Height="1" Margin="0,14,0,0"
