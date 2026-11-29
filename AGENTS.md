@@ -4,10 +4,10 @@
 
 **Project:** Infrastructure Monitor  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 0.3.2  
+**Document version:** 0.3.3  
 **Reference date:** 29 November 2026  
 **Language:** English (United Kingdom)  
-**Status:** Working lab; Ansible automation, Prometheus and Grafana are operational. The Infrastructure Overview dashboard template is [CREATED] and included in Ansible provisioning; deployment and functional validation remain pending. Alerting rules and Infrastructure Notifier are still under development. The repository has been published on GitHub.
+**Status:** Working lab; Ansible automation, Prometheus and Grafana are operational. The Infrastructure Overview dashboard has been applied and is rendering metrics for all three monitored environments. A compact single-screen layout revision is [CREATED] and awaits deployment and visual confirmation. Alerting rules and Infrastructure Notifier are still under development. The repository has been published on GitHub.
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards or the planned Windows application.
 
@@ -613,7 +613,7 @@ The template `roles/monitoring_stack/templates/prometheus-datasource.yml.j2` use
 
 - **Node Exporter Full, ID 1860:** imported manually and used for Ubuntu environments. It is not yet provisioned by Ansible.
 - A Windows dashboard was suggested earlier, but there is no confirmation that it was imported or validated. Do not report it as installed.
-- **Central Infrastructure dashboard:** the JSON does not yet exist. The provider and directory have been configured, but the dashboard has not been added.
+- **Central Infrastructure dashboard:** the JSON template is provisioned by Ansible and the dashboard is visible in Grafana. The compact single-screen layout revision is awaiting deployment and confirmation.
 
 ## 8.3. Dashboard provider applied
 
@@ -621,21 +621,21 @@ Template:
 
 `roles/monitoring_stack/templates/grafana-dashboards-provider.yml.j2`
 
-It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/grafana/dashboards/infrastructure`. The role deploys `infrastructure-overview.json.j2` to this directory, with the Prometheus data source UID taken from the configured Ansible variable. The dashboard is organised into fleet-health, compute-resource and storage sections; disk capacity is shown as a horizontal bar gauge.
+It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/grafana/dashboards/infrastructure`. The role deploys `infrastructure-overview.json.j2` to this directory, with the Prometheus data source UID taken from the configured Ansible variable. The dashboard uses four top-level stat panels, side-by-side CPU and memory time-series panels, and a full-width disk-utilisation bar gauge. The compact revision removes the redundant per-environment status panel and oversized Markdown section headers, and reduces panel heights to target a single desktop viewport.
 
 The Ansible role creates that directory with owner/group `grafana` and mode `0750`, then installs the provider at `/etc/grafana/provisioning/dashboards/infrastructure.yml`, with owner `root`, group `grafana` and mode `0640`. The task notifies the `Restart Grafana` handler.
 
-**State:** [APPLIED]. The playbook ran after these changes, the directory and provider tasks returned `changed`, and the `Restart Grafana` handler completed successfully. Services remained `active`. The provider/folder still needs confirmation through the Grafana API or UI. The revised Infrastructure Overview dashboard JSON template and Ansible deployment task are [CREATED]; the current update has not yet been applied or live-validated.
+**State:** [APPLIED]. The playbook has completed successfully, and the user has confirmed that the dashboard is visible in Grafana with metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. The compact layout revision is [CREATED] and must still be applied and checked for single-screen fit. Individual panel behaviour should be rechecked after deployment.
 
 The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspected and was commented out, with no active provider.
 
 ## 8.4. Next Grafana steps
 
-1. Confirm that `/etc/grafana/provisioning/dashboards/infrastructure.yml` exists and that Grafana logs contain no provisioning errors.
-2. Create the central dashboard JSON under `/var/lib/grafana/dashboards/infrastructure/`, using the correct data source UID.
-3. The version-controlled Infrastructure Overview dashboard template and Ansible deployment task have been [CREATED].
-4. Apply the monitoring playbook and confirm that Grafana imports the dashboard into the `Infrastructure` folder.
-5. Validate every panel against real metrics.
+1. The dashboard provider and Infrastructure folder have been confirmed in the Grafana UI.
+2. The current dashboard is provisioned through Ansible and displays metrics for all three environments.
+3. Apply the compact single-screen layout revision with `playbooks/local_monitoring.yml`.
+4. Confirm that the four summary indicators, CPU, memory and disk panels fit within the intended desktop viewport without vertical scrolling.
+5. Recheck panel values and query behaviour against live metrics.
 6. Provision alert rules separately, after validating queries, conditions, durations and labels.
 
 Recommended panels:
@@ -927,7 +927,7 @@ The expected result in this lab is three environments with a value of `1`.
 2. Change the initial password if the default credential is still in use.
 3. Confirm the Prometheus data source.
 4. Import Node Exporter Full (ID 1860), or use a validated version-controlled JSON file.
-5. Do not consider the central dashboard complete until its JSON is provisioned, the panels are validated and values from all three hosts are confirmed.
+5. Apply the compact single-screen dashboard revision, confirm that the panels fit in one desktop viewport and revalidate their values against all three monitored hosts.
 
 ## Phase 8 — Alerting and Notifier
 
@@ -973,9 +973,9 @@ The expected result in this lab is three environments with a value of `1`.
 
 - [x] Dashboard provider installed by Ansible at `/etc/grafana/provisioning/dashboards/infrastructure.yml`.
 - [x] Dashboard directory created by Ansible at `/var/lib/grafana/dashboards/infrastructure`.
-- [ ] Confirm through the Grafana API/UI that the provider and folder loaded without errors.
-- [CREATED] Add the Infrastructure Overview dashboard JSON template and Ansible provisioning task.
-- [ ] Apply the playbook, confirm that Grafana loads the dashboard and validate each panel against live metrics.
+- [x] Confirm the Infrastructure folder and dashboard render in Grafana; user-provided UI output shows metrics for all three monitored environments.
+- [x] Add the Infrastructure Overview dashboard JSON template and Ansible provisioning task.
+- [ ] Apply the compact single-screen layout revision and verify that all panels fit without vertical scrolling.
 
 ## 13.3. Repository and documentation
 
@@ -992,7 +992,7 @@ The expected result in this lab is three environments with a value of `1`.
 
 ## 13.4. Pending implementation
 
-- [CREATED] Redesigned Infrastructure Overview dashboard template and Ansible provisioning task; live deployment and functional validation pending.
+- [CREATED] Compact single-screen dashboard revision: removed redundant environment-status and oversized section-heading panels, and reduced panel heights. Deployment and visual confirmation pending.
 - [ ] Windows-specific dashboard validated and version-controlled.
 - [ ] Alert rules for availability, CPU, memory and disk.
 - [ ] Contact point and notification policy.
@@ -1089,9 +1089,9 @@ Perform these in order, without skipping validation:
 4. [ ] Run `git diff --check` and inspect all renamed paths and references.
 5. [ ] Confirm that `inventory/hosts.ini` and `inventory/group_vars/local.yml` remain ignored by Git.
 6. [ ] Confirm through the Grafana API/UI and logs that the `Infrastructure` provider has loaded.
-7. [CREATED] Add the Infrastructure Overview dashboard JSON template and Ansible provisioning task.
-8. [ ] Apply the monitoring playbook and confirm that Grafana loads the dashboard.
-9. [ ] Validate dashboard panels against real metrics.
+7. [x] Add and provision the Infrastructure Overview dashboard template.
+8. [ ] Apply the compact single-screen layout revision with Ansible.
+9. [ ] Confirm that all panels fit without vertical scrolling and validate their live metrics.
 10. [ ] Provision alert rules and test `firing` and `resolved` states.
 11. [ ] Define the Notifier integration contract and start the Windows MVP.
 12. [ ] Run a full clean rebuild before preparing a tagged release.
@@ -1128,3 +1128,4 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 | 0.3.0 | 29/11/2026 | Added a version-controlled Infrastructure Overview dashboard template, Ansible provisioning and JSON validation; live Grafana validation remains pending. |
 | 0.3.1 | 29/11/2026 | Refined dashboard layout, stat labels, Prometheus health query and filesystem selection to reduce visual clutter and false 100% readings. |
 | 0.3.2 | 29/11/2026 | Added section hierarchy, a current disk-usage bar gauge, clearer legends and bounded CPU/memory/disk percentage queries. |
+| 0.3.3 | 29/11/2026 | Removed redundant dashboard status and Markdown heading panels, compacted the panel grid for a single-screen desktop view, and updated deployment/validation status. |
