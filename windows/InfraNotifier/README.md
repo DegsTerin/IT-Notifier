@@ -31,7 +31,7 @@ Prometheus and Grafana are polled independently. A successful empty response mea
 
 Source-specific alert responses are converted to a common model. A stable fingerprint is generated from alert identity labels such as alert name, monitor host, job, instance and resource. This allows an equivalent alert returned by both sources to be shown once.
 
-The first successful snapshot establishes the baseline and does not replay existing alerts as new incidents. Later firing, severity escalation and recovery transitions are written to SQLite. A failed source does not clear its last known state or generate a false recovery.
+Each source establishes its own baseline on its first successful snapshot. Existing alerts from that source are not replayed as new incidents when it first becomes reachable. Later firing, severity escalation and recovery transitions are written to SQLite. A failed source does not clear its last known state or generate a false recovery.
 
 Overall status rules:
 
@@ -42,7 +42,7 @@ Overall status rules:
 
 ## Grafana authentication
 
-Grafana requires an authenticated request for its active alert API. Create a service account with the minimum read-only permissions needed to read alert instances, then create a token.
+Grafana requires an authenticated request for its active alert API. Create a Grafana service account, assign the built-in Viewer role, and create a token. The Viewer role provides read access to alert instances; do not grant Editor or Admin to this application.
 
 Open **Windows Credential Manager → Windows Credentials → Add a generic credential**:
 
@@ -132,14 +132,15 @@ The app must be registered with Windows App SDK before it can send local app not
 
 ## MVP status
 
-- **[CREATED]** WPF window and system-tray lifecycle.
+- **[CREATED]** WPF window with separate Active alerts and Incident history tabs, plus the system-tray lifecycle.
 - **[CREATED]** Prometheus and Grafana API polling.
 - **[CREATED]** Common alert model and cross-source deduplication.
 - **[CREATED]** SQLite local state and incident history.
 - **[CREATED]** Native Windows notifications and configurable system sounds.
 - **[CREATED]** Grafana credential reader using Windows Credential Manager.
 - **[CREATED]** Windows CI build workflow.
-- **[PENDING]** Windows build and runtime validation.
+- **[VALIDATED]** Windows CI compilation on Windows Server 2025 with .NET SDK 10.0.404, 0 warnings and 0 errors.
+- **[PENDING]** Runtime and end-to-end validation on the target Windows 11 machine.
 - **[PENDING]** Validate actual response parsing on the lab's Prometheus 3.16.0 and Grafana 13.3.2.
 - **[PENDING]** Validate Windows toast registration, WSL2 loopback access, alert firing, escalation and recovery.
 - **[PENDING]** Settings UI, quiet hours, start-up registration and installer.
