@@ -11,7 +11,7 @@ namespace InfraNotifier.Services;
 /// <summary>
 /// Single source of truth for the IT-Notifier mark. The rack fills most of the
 /// canvas and the status-coloured bell is rendered in front, separated by transparency.
-/// Geometry and line widths are tuned for legibility in small ICO frames.
+/// Geometry and line widths are tuned for legibility in small ICO frames; the bell is slightly reduced.
 /// </summary>
 internal static class TrayIconFactory
 {
@@ -230,8 +230,26 @@ internal static class TrayIconFactory
             clapperSize,
             clapperSize);
 
-        // The moat is transparent, so the underlying light or dark surface
-        // shows through instead of a white/dark halo being baked into the icon.
+        // Reduce the bell by 18%, keeping its centre and foreground position.
+        // The rack remains full-size and more visible around the smaller bell.
+        const float bellScale = 0.82f;
+        const float bellPivotX = 80f;
+        const float bellPivotY = 76f;
+        using var shrinkMatrix = new Matrix(
+            bellScale,
+            0,
+            0,
+            bellScale,
+            bellPivotX * (1 - bellScale),
+            bellPivotY * (1 - bellScale));
+        bell.Transform(shrinkMatrix);
+
+        using var clapper = new GraphicsPath();
+        clapper.AddEllipse(clapperBounds);
+        clapper.Transform(shrinkMatrix);
+
+        // The transparent moat follows the reduced bell and clapper.
+        // The underlying light or dark surface remains visible through it.
         var previousCompositingMode = graphics.CompositingMode;
         try
         {
@@ -245,7 +263,7 @@ internal static class TrayIconFactory
                 EndCap = LineCap.Round
             };
             graphics.DrawPath(clearancePen, bell);
-            graphics.DrawEllipse(clearancePen, clapperBounds);
+            graphics.DrawPath(clearancePen, clapper);
         }
         finally
         {
@@ -268,8 +286,8 @@ internal static class TrayIconFactory
 
         graphics.FillPath(bellFill, bell);
         graphics.DrawPath(bellOutline, bell);
-        graphics.FillEllipse(clapperFill, clapperBounds);
-        graphics.DrawEllipse(clapperOutline, clapperBounds);
+        graphics.FillPath(clapperFill, clapper);
+        graphics.DrawPath(clapperOutline, clapper);
     }
 
     private static Color Darken(Color colour, float factor) =>

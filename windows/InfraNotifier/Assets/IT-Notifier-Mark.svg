@@ -20,10 +20,12 @@
     <mask id="bell-clearance" maskUnits="userSpaceOnUse"
           x="0" y="0" width="128" height="128">
       <rect width="128" height="128" fill="white"/>
-      <use xlink:href="#bell-body" fill="none" stroke="black" stroke-width="12"
-           stroke-linecap="round" stroke-linejoin="round"/>
-      <use xlink:href="#bell-clapper" fill="none" stroke="black" stroke-width="10"
-           stroke-linecap="round"/>
+      <g transform="translate(14.4 13.68) scale(0.82)">
+        <use xlink:href="#bell-body" fill="none" stroke="black" stroke-width="12"
+             stroke-linecap="round" stroke-linejoin="round"/>
+        <use xlink:href="#bell-clapper" fill="none" stroke="black" stroke-width="10"
+             stroke-linecap="round"/>
+      </g>
     </mask>
   </defs>
 
@@ -46,8 +48,10 @@
   </g>
 
   <!-- The foreground bell has a transparent clearance on every side. -->
-  <use xlink:href="#bell-body" fill="#188A4B" stroke="#0D5C32"
-       stroke-width="2.6" stroke-linejoin="round"/>
-  <use xlink:href="#bell-clapper" fill="#188A4B" stroke="#0D5C32"
-       stroke-width="2.2"/>
+  <g transform="translate(14.4 13.68) scale(0.82)">
+    <use xlink:href="#bell-body" fill="#188A4B" stroke="#0D5C32"
+         stroke-width="2.6" stroke-linejoin="round"/>
+    <use xlink:href="#bell-clapper" fill="#188A4B" stroke="#0D5C32"
+         stroke-width="2.2"/>
+  </g>
 </svg>
