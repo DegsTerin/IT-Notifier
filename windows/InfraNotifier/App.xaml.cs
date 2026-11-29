@@ -58,8 +58,9 @@ public partial class App : System.Windows.Application
             _poller = new AlertPoller(options);
             _notifications = new NotificationService(options);
 
-            _window = new MainWindow(_store);
+            _window = new MainWindow(_store, options);
             _window.RefreshRequested += OnRefreshRequested;
+            _window.OpenDashboardRequested += (_, _) => OpenUrl(options.DashboardUrl);
             MainWindow = _window;
             _window.Show();
 
