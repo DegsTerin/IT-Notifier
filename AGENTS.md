@@ -3,11 +3,12 @@
 ## Technical dossier and development-agent instructions
 
 **Project:** IT-Notifier  
+**Product:** Infrastructure Notifier  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
 **Document version:** 0.6.0  
 **Reference date:** 29 November 2026  
 **Language:** English (United Kingdom)  
-**Status:** The monitoring lab is [APPLIED] and operational: Ansible, Prometheus, Grafana and Loki. Infrastructure Overview dashboard version 0.3.4 is restored and applied. Four Grafana-managed alert rules and Loki-backed alert state history are [VALIDATED] with a controlled exporter outage/recovery. The Loki systemd group correction is [APPLIED]. The IT-Notifier WPF MVP is [BUILD-VALIDATED] on Windows 11 with .NET SDK 10.0.404. Application startup and basic Prometheus/Grafana API connectivity are [RUNTIME-VALIDATED]: both sources reported Connected with zero active alerts and the overall status was Healthy. Alert firing, escalation, recovery, native toast delivery and sound playback remain pending end-to-end validation. The GitHub repository slug change from infra-notifier to it-notifier remains a manual Settings action.
+**Status:** The monitoring lab is [APPLIED] and operational: Ansible, Prometheus, Grafana and Loki. Infrastructure Overview dashboard version 0.3.4 is restored and applied. Four Grafana-managed alert rules and Loki-backed alert state history are [VALIDATED] with a controlled exporter outage/recovery. The Loki systemd group correction is [APPLIED]. The Infrastructure Notifier WPF MVP is [BUILD-VALIDATED] on Windows 11 with .NET SDK 10.0.404. Application startup and basic Prometheus/Grafana API connectivity are [RUNTIME-VALIDATED]: both sources reported Connected with zero active alerts and the overall status was Healthy. Alert firing, escalation, recovery, native toast delivery and sound playback remain pending end-to-end validation. The GitHub repository slug change from infra-notifier to it-notifier remains a manual Settings action.
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards or the Windows application.
 
@@ -55,7 +56,7 @@ The goal is to build an infrastructure monitoring platform that can initially ru
 The solution is expected to contain two integrated products:
 
 1. **Central Grafana dashboard:** a consolidated view of availability, CPU, memory, disks, networking, alerts and the history of monitored environments.
-2. **Windows system-tray application `IT-Notifier`:** a local Windows companion that aggregates Prometheus and Grafana alerts, shows overall and per-source status, stores event history locally and raises native Windows notifications.
+2. **Windows system-tray application `Infrastructure Notifier`:** a local Windows companion that aggregates Prometheus and Grafana alerts, shows overall and per-source status, stores event history locally and raises native Windows notifications.
 
 The Notifier does not replace Prometheus or Grafana. It provides quick status checks and notifications; Grafana remains the interface for detailed analysis.
 
@@ -134,7 +135,7 @@ flowchart TB
     PROM[Prometheus]
     ALERT[Grafana Alerting / Alertmanager]
     GRAF[Grafana\nCentral and detailed dashboards]
-    NOTIFIER[IT-Notifier\nWindows system-tray application]
+    NOTIFIER[Infrastructure Notifier\nWindows system-tray application]
     LOGS[Optional future component:\nGrafana Alloy + Loki for logs]
     HOSTS --> COL
     DBS --> COL
@@ -384,8 +385,8 @@ The real file contains private addresses and installation-specific identifiers, 
 - `inventory/hosts.ini.example` and `inventory/group_vars/local.yml.example` are tracked templates.
 - Windows download metadata files such as `AGENTS.md:Zone.Identifier` and `AGENTS.md:mshield` were inspected and removed; the main `AGENTS.md` was preserved.
 - The local repository was initialised with `git init` and uses the `main` branch.
-- The initial commit, `Initial commit: Infrastructure Monitor`, was created and pushed to the public GitHub repository.
-- The GitHub remote is `git@github.com:DegsTerin/infrastructure-monitor.git`.
+- The initial repository commit was created and pushed to the public GitHub repository before the current project naming was adopted.
+- The current GitHub remote is `https://github.com/DegsTerin/infra-notifier.git`. After the repository is renamed in GitHub Settings, change it to `https://github.com/DegsTerin/it-notifier.git`.
 - The local `main` branch was configured to track `origin/main`.
 - The GitHub commit author uses the account's noreply email address. Do not add personal email addresses to source files or documentation.
 
@@ -707,7 +708,7 @@ Grafana alert rules and Loki-backed state history are provisioned from version-c
 
 ---
 
-# 10. IT-Notifier: requirements and design
+# 10. Infrastructure Notifier: requirements and design
 
 ## 10.1. Functional requirements
 
@@ -1051,7 +1052,7 @@ The expected result in this lab is three environments with a value of `1`.
 - [VALIDATED] Previous Infrastructure Overview dashboard layout restored and applied.
 - [ ] Contact point and notification policy.
 - [x] Exporter outage and recovery test for `Pending`, `Alerting` and `Normal` transitions.
-- [RUNTIME-VALIDATED] IT-Notifier WPF application: Windows 11 build, startup, Prometheus/Grafana connectivity and initial Healthy state confirmed. Alert lifecycle and native notification tests remain pending.
+- [RUNTIME-VALIDATED] Infrastructure Notifier WPF application: Windows 11 build, startup, Prometheus/Grafana connectivity and initial Healthy state confirmed. Alert lifecycle and native notification tests remain pending.
 - [ ] Notifier detection of Prometheus/Grafana unavailability.
 - [ ] Database integrations.
 - [ ] SNMP integration for switches, routers and other IP devices.
@@ -1073,7 +1074,7 @@ The current repository remains a root-level Ansible project. Do not move files i
 A future expansion may introduce:
 
 ```text
-infrastructure-monitor/
+infra-notifier/
 ├── AGENTS.md
 ├── README.md
 ├── LICENSE
@@ -1119,7 +1120,7 @@ Only introduce these directories when their contents are implemented and validat
 
 ## 14.3. Naming and intellectual property
 
-`IT-Notifier` is the product and application name. The intended GitHub repository slug is `it-notifier`; the current slug remains `infra-notifier` until it is changed in repository Settings. Internal project paths, C# namespace, SQLite directory and Windows Credential Manager target retain their original `InfraNotifier` identifiers for compatibility with the existing local database and Grafana token.
+`IT-Notifier` is the repository and project name; `Infrastructure Notifier` is the product and Windows application name. The intended GitHub repository slug is `it-notifier`; the current slug remains `infra-notifier` until it is changed in repository Settings. Internal project paths, C# namespace, SQLite directory and Windows Credential Manager target retain their original `InfraNotifier` identifiers for compatibility with the existing local database and Grafana token.
 
 The project may take inspiration from the user experience of a system-tray notifier, but it must have:
 
@@ -1188,4 +1189,5 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 | 0.4.0 | 29/11/2026 | Added Loki-backed Grafana alert state history, four provisioned infrastructure alert rules, and a dashboard event-history panel; deployment and functional testing pending. |
 | 0.4.1 | 29/11/2026 | Deployed and validated the four alert rules and Loki state history with a controlled exporter outage/recovery test; restored the previous dashboard layout after reviewing the table experiment. |
 | 0.5.0 | 29/11/2026 | Defined the local Infrastructure Notifier architecture and created the initial WPF/.NET 10 MVP scaffold on a feature branch. |
-| 0.6.0 | 29/11/2026 | Rebranded the project as IT-Notifier; recorded Windows 11 restore/build, WPF startup, Prometheus/Grafana connectivity and initial Healthy state. Alert lifecycle and native notification tests remain pending. |
+| 0.6.0 | 29/11/2026 | Rebranded the repository/project as IT-Notifier; recorded Windows 11 restore/build, WPF startup, Prometheus/Grafana connectivity and initial Healthy state. Alert lifecycle and native notification tests remain pending. |
+| 0.7.0 | 29/11/2026 | Standardised the product name as Infrastructure Notifier, updated the WPF visible branding and replaced the legacy Infrastructure Monitor wording in current project documentation. |
