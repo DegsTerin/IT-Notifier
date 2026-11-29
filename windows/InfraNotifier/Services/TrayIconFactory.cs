@@ -4,6 +4,10 @@ using System.Runtime.InteropServices;
 
 namespace InfraNotifier.Services;
 
+/// <summary>
+/// Creates the IT-Notifier product mark: a compact infrastructure rack, notification bell and semantic health signal.
+/// Geometry is drawn in code so the tray icon has no dependency on external symbol fonts or image files.
+/// </summary>
 internal static class TrayIconFactory
 {
     [DllImport("user32.dll", SetLastError = true)]
@@ -11,41 +15,33 @@ internal static class TrayIconFactory
 
     public static Icon Create(Color statusColour)
     {
-        using var bitmap = new Bitmap(32, 32);
+        const int canvasSize = 128;
+        using var bitmap = new Bitmap(canvasSize, canvasSize);
         using (var graphics = Graphics.FromImage(bitmap))
         {
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.CompositingQuality = CompositingQuality.HighQuality;
+            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
             graphics.Clear(Color.Transparent);
 
-            using var backgroundPath = RoundedRectangle(3, 3, 26, 26, 7);
-            using var background = new LinearGradientBrush(
-                new Rectangle(3, 3, 26, 26),
-                Color.FromArgb(48, 91, 156),
-                Color.FromArgb(25, 48, 83),
+            using var tilePath = RoundedRectangle(7, 7, 114, 114, 24);
+            using var tileBrush = new LinearGradientBrush(
+                new Rectangle(7, 7, 114, 114),
+                Color.FromArgb(24, 58, 82),
+                Color.FromArgb(10, 31, 49),
                 LinearGradientMode.ForwardDiagonal);
-            graphics.FillPath(background, backgroundPath);
+            graphics.FillPath(tileBrush, tilePath);
 
-            using var outline = new Pen(Color.FromArgb(190, 224, 235, 255), 1.1f);
-            graphics.DrawPath(outline, backgroundPath);
+            using var tileOutline = new Pen(Color.FromArgb(170, 116, 157, 190), 2.5f);
+            graphics.DrawPath(tileOutline, tilePath);
 
-            using var serverFill = new SolidBrush(Color.FromArgb(238, 248, 255));
-            using var serverPathTop = RoundedRectangle(7, 7, 17, 7, 2);
-            using var serverPathBottom = RoundedRectangle(7, 17, 17, 7, 2);
-            graphics.FillPath(serverFill, serverPathTop);
-            graphics.FillPath(serverFill, serverPathBottom);
+            DrawServerRack(graphics);
+            DrawNotificationBell(graphics);
 
-            using var ledBrush = new SolidBrush(Color.FromArgb(32, 65, 104));
-            graphics.FillEllipse(ledBrush, 9, 9, 2, 2);
-            graphics.FillEllipse(ledBrush, 9, 19, 2, 2);
-
-            using var detailPen = new Pen(Color.FromArgb(75, 103, 137), 1.1f);
-            graphics.DrawLine(detailPen, 13, 10, 21, 10);
-            graphics.DrawLine(detailPen, 13, 20, 21, 20);
-
-            using var statusFill = new SolidBrush(statusColour);
-            using var statusOutline = new Pen(Color.FromArgb(255, 15, 28, 45), 1.5f);
-            graphics.FillEllipse(statusFill, 19, 19, 10, 10);
-            graphics.DrawEllipse(statusOutline, 19, 19, 10, 10);
+            using var statusOutline = new Pen(Color.FromArgb(255, 10, 28, 43), 5f);
+            using var statusBrush = new SolidBrush(statusColour);
+            graphics.FillEllipse(statusBrush, 91, 91, 27, 27);
+            graphics.DrawEllipse(statusOutline, 91, 91, 27, 27);
         }
 
         var handle = bitmap.GetHicon();
@@ -58,6 +54,47 @@ internal static class TrayIconFactory
         {
             DestroyIcon(handle);
         }
+    }
+
+    private static void DrawServerRack(Graphics graphics)
+    {
+        using var serverFill = new SolidBrush(Color.FromArgb(245, 244, 249, 253));
+        using var serverOutline = new Pen(Color.FromArgb(255, 99, 179, 237), 3.4f);
+        using var ledBlue = new SolidBrush(Color.FromArgb(255, 11, 92, 173));
+        using var ledGreen = new SolidBrush(Color.FromArgb(255, 76, 203, 131));
+        using var detailPen = new Pen(Color.FromArgb(255, 80, 115, 145), 2.4f);
+
+        foreach (var y in new[] { 24f, 51f, 78f })
+        {
+            using var server = RoundedRectangle(18, y, 66, 21, 5);
+            graphics.FillPath(serverFill, server);
+            graphics.DrawPath(serverOutline, server);
+            graphics.FillEllipse(ledBlue, 25, y + 7, 7, 7);
+            graphics.DrawLine(detailPen, 41, y + 10.5f, 73, y + 10.5f);
+        }
+
+        graphics.FillEllipse(ledGreen, 76, 84, 5, 5);
+    }
+
+    private static void DrawNotificationBell(Graphics graphics)
+    {
+        using var bell = new GraphicsPath();
+        bell.StartFigure();
+        bell.AddBezier(76, 72, 76, 61, 81, 54, 90, 52);
+        bell.AddBezier(99, 50, 107, 58, 107, 69);
+        bell.LineTo(107, 78);
+        bell.AddLine(107, 78, 113, 85);
+        bell.AddLine(113, 85, 69, 85);
+        bell.AddLine(69, 85, 76, 78);
+        bell.CloseFigure();
+
+        using var bellFill = new SolidBrush(Color.FromArgb(255, 199, 211, 222));
+        using var bellOutline = new Pen(Color.FromArgb(255, 10, 31, 49), 3f);
+        graphics.FillPath(bellFill, bell);
+        graphics.DrawPath(bellOutline, bell);
+
+        using var clapper = new SolidBrush(Color.FromArgb(255, 199, 211, 222));
+        graphics.FillEllipse(clapper, 86, 86, 11, 7);
     }
 
     private static GraphicsPath RoundedRectangle(float x, float y, float width, float height, float radius)
