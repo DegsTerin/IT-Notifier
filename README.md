@@ -23,8 +23,9 @@ The project uses Prometheus, Grafana and Ansible to collect, organise and visual
 Ubuntu Server (Hyper-V) -- Node Exporter -------+
                                                 |
 Ubuntu 24.04 (WSL2) ----- Node Exporter --------+--> Prometheus --> Grafana
-                                                |
-Windows 11 ------------- Windows Exporter ------+
+                                                |                    |
+Windows 11 ------------- Windows Exporter ------+                    v
+                                                        Loki (alert state history)
 
 Prometheus and Grafana run on Ubuntu 24.04 under WSL2.
 Ansible manages the installation and configuration of Linux components.
@@ -62,6 +63,7 @@ The planned architecture does not mean that every integration has already been i
 |---|---|---|
 | Prometheus | Metrics collection and storage | Implemented |
 | Grafana OSS | Dashboards and visualisation | Implemented |
+| Grafana Loki | Grafana-managed alert state history | Provisioned, pending validation |
 | Ansible | Configuration automation | Implemented, evolving |
 | Node Exporter | Linux metrics | Implemented |
 | Windows Exporter | Windows metrics | Implemented |
