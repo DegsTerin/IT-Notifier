@@ -14,10 +14,10 @@ Infrastructure Notifier is a local Windows system-tray companion for the Prometh
 | Prometheus API connectivity | Connected; zero active alerts during the smoke test |
 | Grafana API connectivity and service-account credential | Connected; zero active alerts during the smoke test |
 | Overall application state | Healthy during the smoke test |
-| Alert firing, escalation and recovery | Pending end-to-end validation |
-| Native Windows toast and sound delivery | Pending end-to-end validation |
+| Controlled Windows Exporter firing and recovery | Manually validated on Windows 11; Firing/Resolved history and final Healthy state observed |
+| Native notification and alert sound | User-reported working during the controlled exporter test |
 
-The detailed evidence and remaining checks are recorded in [the Windows 11 validation log](../../docs/validation/windows-11-mvp-2026-11-29.md).
+The controlled Windows Exporter outage/recovery test has now been exercised manually. The user observed the Critical alert in Active alerts, Firing/Resolved history, notification and sound, and a final Healthy state after the service was restored. The detailed evidence and remaining checks are recorded in [the Windows 11 validation log](../../docs/validation/windows-11-mvp-2026-11-29.md).
 
 ## Architecture decisions
 
@@ -153,7 +153,7 @@ The MVP opens no inbound listener and requires no Windows Firewall rule for aler
 
 Local app notifications use Windows App SDK `AppNotificationManager`. Sounds are Windows system sounds and can be switched on/off globally or selected independently for critical and warning events. Recovery sound is optional and disabled by default.
 
-The app registers with Windows App SDK during startup. Successful delivery of toast notifications and sound playback has not yet been demonstrated in the target Windows 11 environment. A tray balloon is used only as a fallback if native notification delivery fails, to avoid duplicate notifications.
+The app registers with Windows App SDK during startup. Native notification and sound delivery were reported working during the controlled Windows Exporter alert test on the target Windows 11 environment. This is user-observed evidence; OS-level notification logs have not been collected. A tray balloon is used only as a fallback if native notification delivery fails, to avoid duplicate notifications.
 
 ## Security
 
