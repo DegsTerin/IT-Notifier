@@ -37,7 +37,7 @@ public partial class App : System.Windows.Application
         {
             System.Windows.MessageBox.Show(
                 "Windows notifications could not be registered. Tray notifications will still be available.\n\n" + ex.Message,
-                "Infrastructure Notifier",
+                "IT-Notifier",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
@@ -67,8 +67,8 @@ public partial class App : System.Windows.Application
         catch (Exception ex)
         {
             System.Windows.MessageBox.Show(
-                "Infrastructure Notifier could not start.\n\n" + ex.Message,
-                "Infrastructure Notifier",
+                "IT-Notifier could not start.\n\n" + ex.Message,
+                "IT-Notifier",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown();
@@ -96,7 +96,7 @@ public partial class App : System.Windows.Application
         menu.Items.Add(_prometheusMenuItem);
         menu.Items.Add(_grafanaMenuItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Open Infrastructure Notifier", null, (_, _) => ShowWindow());
+        menu.Items.Add("Open IT-Notifier", null, (_, _) => ShowWindow());
         menu.Items.Add("Open Grafana dashboard", null, (_, _) => OpenUrl(dashboardUrl));
         menu.Items.Add("Refresh now", null, async (_, _) => await RefreshAsync());
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -106,7 +106,7 @@ public partial class App : System.Windows.Application
         _trayIcon = new Forms.NotifyIcon
         {
             Icon = _currentIcon,
-            Text = "Infrastructure Notifier · Unknown",
+            Text = "IT-Notifier · Unknown",
             ContextMenuStrip = menu,
             Visible = true
         };
@@ -193,7 +193,7 @@ public partial class App : System.Windows.Application
         _trayIcon.Icon = icon;
         previousIcon?.Dispose();
 
-        var tooltip = "Infrastructure Notifier · " + overallStatus +
+        var tooltip = "IT-Notifier · " + overallStatus +
                       " · " + activeAlerts.Count + " active";
         _trayIcon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
     }
