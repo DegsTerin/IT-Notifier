@@ -72,10 +72,12 @@
 
   <!-- The foreground bell has a transparent clearance on every side. -->
   <!-- Static SVG preview shows Healthy; the WPF/ICO renderer switches masks by status. -->
-  <g transform="translate(35.52 34.144) scale(0.656)">
-    <use xlink:href="#bell-body" fill="#188A4B" stroke="#0D5C32"
-         stroke-width="3.95" stroke-linejoin="round" mask="url(#healthy-glyph-mask)"/>
-    <use xlink:href="#bell-clapper" fill="#188A4B" stroke="#0D5C32"
-         stroke-width="3.35"/>
+  <g mask="url(#healthy-glyph-mask)">
+    <g transform="translate(35.52 34.144) scale(0.656)">
+      <use xlink:href="#bell-body" fill="#188A4B" stroke="#0D5C32"
+           stroke-width="3.95" stroke-linejoin="round"/>
+      <use xlink:href="#bell-clapper" fill="#188A4B" stroke="#0D5C32"
+           stroke-width="3.35"/>
+    </g>
   </g>
 </svg>
