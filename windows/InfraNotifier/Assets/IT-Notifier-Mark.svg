@@ -14,7 +14,7 @@
     <circle cx="59" cy="52" r="3" fill="#5CBEEB" stroke="none"/>
     <circle cx="59" cy="76" r="3" fill="#5CBEEB" stroke="none"/>
   </g>
-  <path d="M68 91c1-5 3-8 3-15v-7c0-12 7-20 18-24v-5c0-6 4-10 9-10s9 4 9 10v5c11 4 17 13 17 25v14c0 7 3 11 4 16H59c4-4 8-7 9-9z"
+  <path d="M68 91c1-5 3-8 3-15v-7c0-12 7-20 18-24v-5c0-6 4-10 9-10s9 4 9 10v5c11 4 17 13 17 25v14c0 7 1 11 2 16H59c4-4 8-7 9-9z"
         fill="#20D65B" opacity=".42" filter="url(#bell-glow)"/>
   <path d="M68 91c1-5 3-8 3-15v-7c0-12 7-20 18-24v-5c0-6 4-10 9-10s9 4 9 10v5c11 4 17 13 17 25v14c0 7 3 11 4 16H59c4-4 8-7 9-9z"
         fill="#20D65B" stroke="#076F36" stroke-width="2.2" stroke-linejoin="round"/>
