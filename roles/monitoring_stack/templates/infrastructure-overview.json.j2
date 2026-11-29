@@ -591,19 +591,70 @@
         "type": "loki",
         "uid": "{{ grafana_loki_datasource_uid }}"
       },
-      "description": "Historical Grafana-managed alert state transitions, including firing and recovery events. Expand a log entry to inspect the stored event payload.",
+      "description": "Tabular history of Grafana-managed alert state transitions. Each event is a row with timestamp, alert identity, state transition, severity, host, source and diagnostic details.",
       "fieldConfig": {
         "defaults": {
-          "custom": {
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            }
+          "color": {
+            "mode": "thresholds"
           },
-          "mappings": []
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": true
+            },
+            "filterable": true,
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Details"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 360
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Host"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 210
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Target"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 12,
@@ -613,14 +664,21 @@
       },
       "id": 9,
       "options": {
-        "dedupStrategy": "none",
-        "enableLogDetails": true,
-        "prettifyLogMessage": false,
-        "showCommonLabels": false,
-        "showLabels": false,
-        "showTime": true,
-        "sortOrder": "Descending",
-        "wrapLogMessage": true
+        "cellHeight": "md",
+        "showHeader": true,
+        "footer": {
+          "show": true,
+          "countRows": true,
+          "enablePagination": true,
+          "fields": "",
+          "reducer": []
+        },
+        "sortBy": [
+          {
+            "displayName": "Date / time",
+            "desc": true
+          }
+        ]
       },
       "targets": [
         {
@@ -629,7 +687,7 @@
             "uid": "{{ grafana_loki_datasource_uid }}"
           },
           "editorMode": "code",
-          "expr": "{from=\"state-history\"} | json | line_format \"{% raw %}{{.ruleTitle}} | ID={{.ruleID}} | UID={{.ruleUID}} | {{.previous}} -> {{.current}} | Severity={{.labels_severity}} | Type={{.labels_alert_type}} | Host={{.labels_monitor_host}} | Origin={{.labels_origin}} | Source={{.labels_source}} | Job={{.labels_job}} | Target={{.labels_instance}} | Resource={{.labels_resource}} | Detail={{.labels_details}}{% endraw %}\"",
+          "expr": "{from=\"state-history\"}",
           "maxLines": 500,
           "queryType": "range",
           "refId": "A"
@@ -637,7 +695,103 @@
       ],
       "timeFrom": "30d",
       "title": "Alert and incident history",
-      "type": "logs"
+      "type": "table",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "Line",
+            "format": "json",
+            "jsonPaths": [
+              {
+                "path": "ruleTitle",
+                "alias": "Alert"
+              },
+              {
+                "path": "ruleID",
+                "alias": "Alert ID"
+              },
+              {
+                "path": "ruleUID",
+                "alias": "Rule UID"
+              },
+              {
+                "path": "previous",
+                "alias": "Previous state"
+              },
+              {
+                "path": "current",
+                "alias": "Current state"
+              },
+              {
+                "path": "labels.severity",
+                "alias": "Severity"
+              },
+              {
+                "path": "labels.alert_type",
+                "alias": "Type"
+              },
+              {
+                "path": "labels.monitor_host",
+                "alias": "Host"
+              },
+              {
+                "path": "labels.origin",
+                "alias": "Origin"
+              },
+              {
+                "path": "labels.source",
+                "alias": "Source"
+              },
+              {
+                "path": "labels.job",
+                "alias": "Job"
+              },
+              {
+                "path": "labels.instance",
+                "alias": "Target"
+              },
+              {
+                "path": "labels.resource",
+                "alias": "Resource"
+              },
+              {
+                "path": "labels.details",
+                "alias": "Details"
+              }
+            ],
+            "replace": true,
+            "keepTime": true
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "includeByName": {},
+            "indexByName": {
+              "Date / time": 0,
+              "Alert": 1,
+              "Alert ID": 2,
+              "Rule UID": 3,
+              "Previous state": 4,
+              "Current state": 5,
+              "Severity": 6,
+              "Type": 7,
+              "Host": 8,
+              "Origin": 9,
+              "Source": 10,
+              "Job": 11,
+              "Target": 12,
+              "Resource": 13,
+              "Details": 14
+            },
+            "renameByName": {
+              "Time": "Date / time"
+            }
+          }
+        }
+      ]
     }
   ],
   "refresh": "30s",
@@ -665,5 +819,5 @@
   "timezone": "browser",
   "title": "Infrastructure Overview",
   "uid": "infrastructure-overview",
-  "version": 6
+  "version": 7
 }
