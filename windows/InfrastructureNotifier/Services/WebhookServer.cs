@@ -19,16 +19,16 @@ public sealed class WebhookServer : IAsyncDisposable
 
     public WebhookServer(string token, AlertStore store)
     {
-        if (string.IsNullOrWhiteSpace(token) || token.Length < 32)
-            throw new InvalidOperationException(
-                "Set INFRA_NOTIFIER_WEBHOOK_TOKEN to a random secret of at least 32 characters.");
-
         _token = token;
         _store = store;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(_token) || _token.Length < 32)
+            throw new InvalidOperationException(
+                "Set INFRA_NOTIFIER_WEBHOOK_TOKEN to a random secret of at least 32 characters.");
+
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://0.0.0.0:8765");
         _app = builder.Build();
@@ -45,11 +45,12 @@ public sealed class WebhookServer : IAsyncDisposable
         if (!IsAuthorised(context.Request.Headers.Authorization.ToString()))
             return Results.Unauthorized();
 
-        if (!context.Request.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) ?? true)
-            return Results.BadRequest(new { error = "Content-Type must be application/json." });
-
         if (context.Request.ContentLength is > 1_048_576)
             return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+
+        if (context.Request.ContentType is null ||
+            !context.Request.ContentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+            return Results.BadRequest(new { error = "Content-Type must be application/json." });
 
         try
         {
@@ -122,7 +123,7 @@ public sealed class WebhookServer : IAsyncDisposable
             startsAt = parsed;
 
         var receivedAt = DateTimeOffset.UtcNow;
-        var eventKey = $"{source}:{fingerprint}:{state}:{GetString(item, "endsAt") ?? string.Empty}";
+        var eventKey = $"{source}:{fingerprint}:{state}:{startsAt:O}";
         return new AlertEvent(eventKey, source, fingerprint, title, severity,
             state, host, summary, startsAt, receivedAt);
     }
