@@ -57,12 +57,29 @@
                         <ComboBox x:Name="ThemeSelector" Width="132"
                                   SelectedValuePath="Tag"
                                   SelectionChanged="OnThemeSelectionChanged"
-                                  Background="{DynamicResource ColourChromeSurfaceBrush}"
-                                  Foreground="{DynamicResource ColourChromeForegroundBrush}"
+                                  Background="{DynamicResource ComponentInputBackgroundBrush}"
+                                  Foreground="{DynamicResource ComponentInputForegroundBrush}"
                                   BorderBrush="{DynamicResource ColourChromeBorderBrush}">
                             <ComboBoxItem Content="Follow Windows" Tag="System" />
                             <ComboBoxItem Content="Light" Tag="Light" />
                             <ComboBoxItem Content="Dark" Tag="Dark" />
+                            <ComboBox.ItemContainerStyle>
+                                <Style TargetType="{x:Type ComboBoxItem}">
+                                    <Setter Property="Foreground" Value="{DynamicResource ComponentInputForegroundBrush}" />
+                                    <Setter Property="Background" Value="{DynamicResource ComponentInputBackgroundBrush}" />
+                                    <Setter Property="Padding" Value="8,5" />
+                                    <Style.Triggers>
+                                        <Trigger Property="IsHighlighted" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource ColourSelectionBackgroundBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource ColourSelectionForegroundBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource ColourSelectionBackgroundBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource ColourSelectionForegroundBrush}" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ComboBox.ItemContainerStyle>
                         </ComboBox>
                     </StackPanel>
                     <Button x:Name="RefreshButton" Click="OnRefreshClick"
@@ -197,15 +214,48 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="PageTitle" Text="Infrastructure overview" FontSize="28"
                                    FontWeight="SemiBold" Foreground="{DynamicResource ColourTextPrimaryBrush}" />
+                        <Border x:Name="OverallBadge" CornerRadius="16" Padding="12,6"
+                                Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
+                                VerticalAlignment="Center" Margin="15,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="OverallGlyph" Text="?" FontSize="13"
+                                           FontWeight="Bold" Margin="0,0,7,0"
+                                           Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
+                                <TextBlock x:Name="OverallStatus" Text="UNKNOWN" FontSize="10"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1" Margin="0,6,0,0">
+                        <StackPanel x:Name="OverviewStatusHeader">
+                            <TextBlock x:Name="OverallHeadline" Text="Monitoring is starting"
+                                       FontSize="14" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ColourTextPrimaryBrush}" />
+                            <TextBlock x:Name="OverallDescription"
+                                       Text="Waiting for the first successful monitoring poll."
+                                       FontSize="11" Foreground="{DynamicResource ColourTextSecondaryBrush}"
+                                       Margin="0,3,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
                         <TextBlock x:Name="PageSubtitle"
                                    Text="Operational health across your monitored environment."
-                                   FontSize="14" Foreground="{DynamicResource ColourTextSecondaryBrush}" Margin="0,6,0,0" />
+                                   FontSize="14" Foreground="{DynamicResource ColourTextSecondaryBrush}" />
                     </StackPanel>
-                    <TextBlock x:Name="LastRefresh" Grid.Column="1" Text="Last checked: waiting for first poll"
-                               VerticalAlignment="Center" Foreground="{DynamicResource ColourTextMutedBrush}" FontSize="10" />
+
+                    <TextBlock x:Name="LastRefresh" Grid.Column="1" Grid.RowSpan="2"
+                               Text="Last checked: waiting for first poll"
+                               VerticalAlignment="Center" HorizontalAlignment="Right"
+                               Foreground="{DynamicResource ColourTextMutedBrush}" FontSize="10"
+                               Margin="20,0,0,0" />
                 </Grid>
 
                 <Grid Grid.Row="1">
@@ -213,60 +263,6 @@
                     <ScrollViewer x:Name="OverviewPage" VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
-                            <Border Background="{DynamicResource ColourChromeBackgroundBrush}"
-                                    BorderBrush="{DynamicResource ColourChromeBorderBrush}" BorderThickness="1"
-                                    CornerRadius="10" Padding="21" Margin="0,0,0,16">
-                                <Grid Height="132" ClipToBounds="True">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="150" />
-                                        <ColumnDefinition Width="1" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Canvas Grid.ColumnSpan="4" Width="360" HorizontalAlignment="Right"
-                                            VerticalAlignment="Stretch" IsHitTestVisible="False" Opacity="0.14">
-                                        <Path Data="M0,104 H64 L105,63 H166 L208,21 H342 M42,137 H110 L150,97 H228 L268,57 H360 M170,21 H202"
-                                              Stroke="{DynamicResource ColourActionPrimaryBackgroundBrush}"
-                                              StrokeThickness="2" Fill="Transparent" />
-                                        <Ellipse Canvas.Left="58" Canvas.Top="98" Width="9" Height="9"
-                                                 Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
-                                        <Ellipse Canvas.Left="158" Canvas.Top="57" Width="9" Height="9"
-                                                 Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
-                                        <Ellipse Canvas.Left="334" Canvas.Top="16" Width="9" Height="9"
-                                                 Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
-                                    </Canvas>
-                                    <Image x:Name="OverallMarkImage" Grid.Column="0" Width="124" Height="124"
-                                           Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center"
-                                           SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="HighQuality" />
-                                    <Border Grid.Column="1" Width="1" Height="94" VerticalAlignment="Center"
-                                            Background="{DynamicResource ColourChromeBorderBrush}" />
-                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="28,0,18,0">
-                                        <TextBlock Text="OVERALL INFRASTRUCTURE HEALTH" FontSize="10" FontWeight="Bold"
-                                                   Foreground="{DynamicResource ColourChromeMutedBrush}" />
-                                        <TextBlock x:Name="OverallHeadline" Text="Monitoring is starting"
-                                                   FontSize="23" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource ColourChromeForegroundBrush}" Margin="0,7,0,0" />
-                                        <TextBlock x:Name="OverallDescription"
-                                                   Text="Waiting for the first successful monitoring poll."
-                                                   FontSize="13" Foreground="{DynamicResource ColourChromeMutedBrush}"
-                                                   Margin="0,6,0,0" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <Border x:Name="OverallBadge" Grid.Column="3" CornerRadius="16"
-                                            Padding="14,8" Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
-                                            VerticalAlignment="Center" Margin="16,0,4,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock x:Name="OverallGlyph" Text="?" FontSize="15"
-                                                       FontWeight="Bold" Margin="0,0,8,0"
-                                                       Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
-                                            <TextBlock x:Name="OverallStatus" Text="UNKNOWN" FontSize="12"
-                                                       FontWeight="Bold"
-                                                       Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
-                                        </StackPanel>
-                                    </Border>
-                                    <Border x:Name="OverallIconSurface" Visibility="Collapsed" />
-                                </Grid>
-                            </Border>
-
                             <UniformGrid Columns="4" Margin="0,0,0,20">
                                 <Border Background="{DynamicResource ComponentCardBackgroundBrush}"
                                         BorderBrush="{DynamicResource ComponentCardBorderBrush}" BorderThickness="1"
