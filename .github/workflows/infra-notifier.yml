@@ -1,13 +1,12 @@
 name: IT-Notifier Windows build and tests
 
 concurrency:
-  group: it-notifier-windows-${{ github.ref }}
+  group: it-notifier-windows-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
 
 on:
   push:
     branches:
-      - feature/infra-notifier-local-mvp
       - main
     paths:
       - "windows/InfraNotifier/**"
