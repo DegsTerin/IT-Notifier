@@ -273,12 +273,12 @@ public partial class MainWindow : Window
 
         (PageTitle.Text, PageSubtitle.Text) = page switch
         {
-            "Overview" => ("Infrastructure overview", "A clear view of monitored systems, sources and incidents."),
+            "Overview" => ("Operations overview", "Live health, active incidents and source availability across your environment."),
             "Alerts" => ("Active alerts", "Current incidents that require monitoring or action."),
             "History" => ("Incident history", "A local timeline of firing, escalation and recovery events."),
             "Sources" => ("Monitoring sources", "Connectivity and status of the read-only monitoring APIs."),
             "Settings" => ("Preferences", "Appearance and local incident-history information."),
-            _ => ("Infrastructure overview", "A clear view of monitored systems, sources and incidents.")
+            _ => ("Operations overview", "Live health, active incidents and source availability across your environment.")
         };
 
         var activeStyle = (Style)FindResource("NavigationButtonActiveStyle");
