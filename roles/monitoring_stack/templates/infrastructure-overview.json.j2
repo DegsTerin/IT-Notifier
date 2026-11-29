@@ -387,7 +387,7 @@
           "editorMode": "code",
           "expr": "min by (monitor_host) (up{monitor_host!=\"\"})",
           "instant": true,
-          "legendFormat": "{{monitor_host}}",
+          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %}",
           "refId": "A",
           "range": false
         }
@@ -502,13 +502,13 @@
         {
           "editorMode": "code",
           "expr": "clamp_max(clamp_min(100 * (1 - avg by (monitor_host) (rate(node_cpu_seconds_total{mode=\"idle\",monitor_host!=\"\"}[5m]))), 0), 100)",
-          "legendFormat": "{{monitor_host}} · Linux",
+          "legendFormat": "{% raw %}{{monitor_host}} · Linux{% endraw %}",
           "refId": "A"
         },
         {
           "editorMode": "code",
           "expr": "clamp_max(clamp_min(100 * (1 - avg by (monitor_host) (rate(windows_cpu_time_seconds_total{mode=\"idle\",core!=\"_Total\",monitor_host!=\"\"}[5m]))), 0), 100)",
-          "legendFormat": "{{monitor_host}} · Windows",
+          "legendFormat": "{% raw %}{{monitor_host}} · Windows{% endraw %}",
           "refId": "B"
         }
       ],
@@ -608,13 +608,13 @@
         {
           "editorMode": "code",
           "expr": "clamp_max(clamp_min(100 * (1 - (node_memory_MemAvailable_bytes{monitor_host!=\"\"} / node_memory_MemTotal_bytes{monitor_host!=\"\"})), 0), 100)",
-          "legendFormat": "{{monitor_host}} · Linux",
+          "legendFormat": "{% raw %}{{monitor_host}} · Linux{% endraw %}",
           "refId": "A"
         },
         {
           "editorMode": "code",
           "expr": "clamp_max(clamp_min(100 * (1 - (windows_memory_available_bytes{monitor_host!=\"\"} / windows_memory_physical_total_bytes{monitor_host!=\"\"})), 0), 100)",
-          "legendFormat": "{{monitor_host}} · Windows",
+          "legendFormat": "{% raw %}{{monitor_host}} · Windows{% endraw %}",
           "refId": "B"
         }
       ],
