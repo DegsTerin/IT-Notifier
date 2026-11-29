@@ -16,10 +16,13 @@ public sealed class NotificationService
 
     public void Notify(AlertEvent alert)
     {
-        if (!_options.NotificationsEnabled || alert.Transition == "Pending")
+        if (alert.Transition == "Pending")
             return;
 
         PlaySound(alert);
+
+        if (!_options.NotificationsEnabled)
+            return;
 
         var title = alert.Transition switch
         {
