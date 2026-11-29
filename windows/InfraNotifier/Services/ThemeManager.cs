@@ -99,7 +99,7 @@ internal static class ThemeManager
 
     private static void Apply()
     {
-        var application = Application.Current;
+        var application = System.Windows.Application.Current;
         if (application is null)
             return;
 
