@@ -171,7 +171,7 @@ groups:
               summary: >-
                 {% raw %}High CPU utilisation on {{ $labels.monitor_host }}{% endraw %}
               description: >-
-                {% raw %}CPU utilisation is {{ $values.B.Value }}%, above the configured {{ monitor_alert_cpu_warning_pct }}% warning threshold on {{ $labels.monitor_host }}. Source job={{ $labels.job }}, target={{ $labels.instance }}.{% endraw %}
+                {% raw %}CPU utilisation is {{ $values.B.Value }}%, above the warning threshold on {{ $labels.monitor_host }}. Source job={{ $labels.job }}, target={{ $labels.instance }}.{% endraw %}
           - uid: infra-memory-high
             title: Infrastructure memory utilisation high
             condition: C
@@ -255,7 +255,7 @@ groups:
               summary: >-
                 {% raw %}High memory utilisation on {{ $labels.monitor_host }}{% endraw %}
               description: >-
-                {% raw %}Memory utilisation is {{ $values.B.Value }}%, above the configured {{ monitor_alert_memory_warning_pct }}% warning threshold on {{ $labels.monitor_host }}. Source job={{ $labels.job }}, target={{ $labels.instance }}.{% endraw %}
+                {% raw %}Memory utilisation is {{ $values.B.Value }}%, above the warning threshold on {{ $labels.monitor_host }}. Source job={{ $labels.job }}, target={{ $labels.instance }}.{% endraw %}
           - uid: infra-disk-high
             title: Infrastructure disk utilisation high
             condition: C
@@ -339,4 +339,4 @@ groups:
               summary: >-
                 {% raw %}High disk utilisation on {{ $labels.monitor_host }}{% endraw %}
               description: >-
-                {% raw %}Disk utilisation is {{ $values.B.Value }}%, above the configured {{ monitor_alert_disk_warning_pct }}% warning threshold on {{ $labels.monitor_host }}. Job={{ $labels.job }}, target={{ $labels.instance }}, mountpoint={{ $labels.mountpoint }}, volume={{ $labels.volume }}.{% endraw %}
+                {% raw %}Disk utilisation is {{ $values.B.Value }}%, above the warning threshold on {{ $labels.monitor_host }}. Job={{ $labels.job }}, target={{ $labels.instance }}, mountpoint={{ $labels.mountpoint }}, volume={{ $labels.volume }}.{% endraw %}
