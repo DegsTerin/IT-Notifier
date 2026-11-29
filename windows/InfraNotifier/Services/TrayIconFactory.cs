@@ -11,7 +11,7 @@ namespace InfraNotifier.Services;
 /// <summary>
 /// Single source of truth for the IT-Notifier mark. The rack fills most of the
 /// canvas and the status-coloured bell is rendered in front, separated by transparency.
-/// Geometry and line widths are tuned for legibility in small ICO frames; the bell is reduced and positioned lower-right.
+/// Geometry, transparent status pictograms and line widths are tuned for small ICO frames.
 /// </summary>
 internal static class TrayIconFactory
 {
@@ -290,6 +290,66 @@ internal static class TrayIconFactory
         graphics.DrawPath(bellOutline, bell);
         graphics.FillPath(clapperFill, clapper);
         graphics.DrawPath(clapperOutline, clapper);
+
+        // Carve the status pictogram out of the filled bell. The transparent
+        // pixels reveal the actual surface behind the icon, not the rack.
+        using var statusGlyph = CreateStatusGlyph(statusColour);
+        if (statusGlyph is not null)
+        {
+            statusGlyph.Transform(placementMatrix);
+
+            var previousMode = graphics.CompositingMode;
+            try
+            {
+                graphics.CompositingMode = CompositingMode.SourceCopy;
+                using var glyphCutout = new Pen(
+                    Color.FromArgb(0, 0, 0, 0),
+                    Math.Max(2.8f, 1.1f / scale))
+                {
+                    StartCap = LineCap.Round,
+                    EndCap = LineCap.Round,
+                    LineJoin = LineJoin.Round
+                };
+                graphics.DrawPath(glyphCutout, statusGlyph);
+            }
+            finally
+            {
+                graphics.CompositingMode = previousMode;
+            }
+        }
+    }
+
+    private static GraphicsPath? CreateStatusGlyph(Color statusColour)
+    {
+        var glyph = new GraphicsPath();
+
+        if (statusColour.ToArgb() == GetStatusColor("Healthy").ToArgb())
+        {
+            // Healthy: a compact check mark.
+            glyph.AddLine(67, 76, 77, 86);
+            glyph.AddLine(77, 86, 97, 64);
+            return glyph;
+        }
+
+        if (statusColour.ToArgb() == GetStatusColor("Warning").ToArgb())
+        {
+            // Warning: an exclamation mark with a separate dot.
+            glyph.AddLine(81, 65, 81, 79);
+            glyph.AddEllipse(77.5f, 84f, 7f, 7f);
+            return glyph;
+        }
+
+        if (statusColour.ToArgb() == GetStatusColor("Critical").ToArgb())
+        {
+            // Critical: a clearly recognisable cross.
+            glyph.AddLine(72, 67, 90, 85);
+            glyph.StartFigure();
+            glyph.AddLine(90, 67, 72, 85);
+            return glyph;
+        }
+
+        glyph.Dispose();
+        return null;
     }
 
     private static Color Darken(Color colour, float factor) =>

@@ -27,6 +27,29 @@
              stroke-linecap="round"/>
       </g>
     </mask>
+    <!-- Each status pictogram is a transparent cut-out, not a coloured glyph. -->
+    <mask id="healthy-glyph-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <rect width="128" height="128" fill="white"/>
+      <g transform="translate(35.52 34.144) scale(0.656)">
+        <path d="M67 76 L77 86 L97 64" fill="none" stroke="black" stroke-width="9"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </mask>
+    <mask id="warning-glyph-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <rect width="128" height="128" fill="white"/>
+      <g transform="translate(35.52 34.144) scale(0.656)">
+        <path d="M81 65 V79" fill="none" stroke="black" stroke-width="9"
+              stroke-linecap="round"/>
+        <circle cx="81" cy="87.5" r="3.5" fill="black"/>
+      </g>
+    </mask>
+    <mask id="critical-glyph-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <rect width="128" height="128" fill="white"/>
+      <g transform="translate(35.52 34.144) scale(0.656)">
+        <path d="M72 67 L90 85 M90 67 L72 85" fill="none" stroke="black" stroke-width="9"
+              stroke-linecap="round"/>
+      </g>
+    </mask>
   </defs>
 
   <!-- Three nearly full-canvas rack modules with expanded transparent gaps. -->
@@ -48,9 +71,10 @@
   </g>
 
   <!-- The foreground bell has a transparent clearance on every side. -->
+  <!-- Static SVG preview shows Healthy; the WPF/ICO renderer switches masks by status. -->
   <g transform="translate(35.52 34.144) scale(0.656)">
     <use xlink:href="#bell-body" fill="#188A4B" stroke="#0D5C32"
-         stroke-width="3.95" stroke-linejoin="round"/>
+         stroke-width="3.95" stroke-linejoin="round" mask="url(#healthy-glyph-mask)"/>
     <use xlink:href="#bell-clapper" fill="#188A4B" stroke="#0D5C32"
          stroke-width="3.35"/>
   </g>
