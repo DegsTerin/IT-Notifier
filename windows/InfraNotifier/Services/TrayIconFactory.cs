@@ -5,8 +5,9 @@ using System.Runtime.InteropServices;
 namespace InfraNotifier.Services;
 
 /// <summary>
-/// Creates the shared IT-Notifier product mark: a transparent server rack with
-/// a prominent status-coloured notification bell in the foreground.
+/// Renders the shared IT-Notifier mark: three clean server units with a
+/// foreground notification bell. Only the bell carries the health colour.
+/// The canvas is transparent so the mark works on both light and dark chrome.
 /// </summary>
 internal static class TrayIconFactory
 {
@@ -44,59 +45,65 @@ internal static class TrayIconFactory
 
     private static void DrawServerRack(Graphics graphics)
     {
-        using var frame = RoundedRectangle(8, 7, 82, 112, 8);
-        using var frameOutline = new Pen(Color.FromArgb(255, 91, 179, 237), 4.5f);
-        using var bayFill = new SolidBrush(Color.FromArgb(255, 235, 243, 249));
-        using var bayOutline = new Pen(Color.FromArgb(255, 24, 58, 82), 2.8f);
-        using var detailPen = new Pen(Color.FromArgb(255, 24, 58, 82), 2.5f);
-
-        // Only the rack structure is drawn. The canvas around it remains transparent.
-        graphics.DrawPath(frameOutline, frame);
-
-        foreach (var y in new[] { 14f, 49f, 84f })
+        using var rackPen = new Pen(Color.FromArgb(255, 92, 190, 235), 5.5f)
         {
-            using var bay = RoundedRectangle(14, y, 69, 28, 4);
-            graphics.FillPath(bayFill, bay);
-            graphics.DrawPath(bayOutline, bay);
+            LineJoin = LineJoin.Round
+        };
+        using var detailPen = new Pen(Color.FromArgb(255, 208, 229, 243), 3.4f)
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round
+        };
+        using var ledBrush = new SolidBrush(Color.FromArgb(255, 92, 190, 235));
 
-            graphics.DrawLine(detailPen, 23, y + 8, 23, y + 20);
-            graphics.DrawLine(detailPen, 34, y + 9, 73, y + 9);
-            graphics.DrawLine(detailPen, 34, y + 18, 66, y + 18);
+        // Three independent rack units create a recognisable infrastructure silhouette
+        // without a tile, badge or enclosing background.
+        foreach (var y in new[] { 12f, 44f, 76f })
+        {
+            using var unit = RoundedRectangle(9, y, 75, 27, 5);
+            graphics.DrawPath(rackPen, unit);
+
+            graphics.FillEllipse(ledBrush, 18, y + 10, 6, 6);
+            graphics.DrawLine(detailPen, 33, y + 9, 67, y + 9);
+            graphics.DrawLine(detailPen, 33, y + 18, 59, y + 18);
         }
+
+        // A short side rail ties the three units together while staying legible at 16 px.
+        graphics.DrawLine(rackPen, 14, 7, 14, 108);
     }
 
     private static void DrawNotificationBell(Graphics graphics, Color statusColour)
     {
         using var bell = new GraphicsPath();
         bell.StartFigure();
-        bell.AddBezier(65, 91, 65, 80, 63, 69, 73, 61);
-        bell.AddBezier(73, 61, 81, 54, 88, 51, 96, 51);
-        bell.AddBezier(96, 51, 112, 51, 120, 66, 120, 82);
-        bell.AddLine(120, 82, 120, 91);
-        bell.AddLine(120, 91, 126, 101);
-        bell.AddLine(126, 101, 56, 101);
-        bell.AddLine(56, 101, 65, 91);
+        bell.AddBezier(69, 91, 69, 86, 70, 83, 70, 77);
+        bell.AddBezier(70, 77, 70, 63, 79, 54, 94, 54);
+        bell.AddBezier(94, 54, 109, 54, 118, 64, 118, 78);
+        bell.AddLine(118, 78, 118, 89);
+        bell.AddLine(118, 89, 126, 100);
+        bell.AddLine(126, 100, 60, 100);
+        bell.AddLine(60, 100, 69, 91);
         bell.CloseFigure();
 
-        // A light outer edge and dark inner edge preserve contrast on light and dark taskbars.
-        using var outerOutline = new Pen(Color.FromArgb(255, 247, 250, 252), 7f)
+        // Contrast outlines keep the status-coloured bell visible on light and dark surfaces.
+        using var outerOutline = new Pen(Color.FromArgb(255, 245, 249, 252), 7.5f)
         {
             LineJoin = LineJoin.Round
         };
-        using var innerOutline = new Pen(Color.FromArgb(255, 18, 39, 55), 3.5f)
+        using var innerOutline = new Pen(Color.FromArgb(255, 12, 36, 54), 3.5f)
         {
             LineJoin = LineJoin.Round
         };
         using var bellFill = new SolidBrush(statusColour);
+        using var clapperOutline = new Pen(Color.FromArgb(255, 12, 36, 54), 3f);
         using var clapperFill = new SolidBrush(statusColour);
-        using var clapperOutline = new Pen(Color.FromArgb(255, 18, 39, 55), 2.5f);
 
         graphics.DrawPath(outerOutline, bell);
         graphics.FillPath(bellFill, bell);
         graphics.DrawPath(innerOutline, bell);
 
-        graphics.FillEllipse(clapperFill, 87, 101, 15, 12);
-        graphics.DrawEllipse(clapperOutline, 87, 101, 15, 12);
+        graphics.FillEllipse(clapperFill, 88, 99, 14, 13);
+        graphics.DrawEllipse(clapperOutline, 88, 99, 14, 13);
     }
 
     private static GraphicsPath RoundedRectangle(float x, float y, float width, float height, float radius)
