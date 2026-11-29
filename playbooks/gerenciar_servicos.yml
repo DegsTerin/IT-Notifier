@@ -1,0 +1,18 @@
+---
+- name: Gerenciamento de servicos Linux
+  hosts: linux_lab
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Garantir que SSH esteja ativo e habilitado
+      ansible.builtin.service:
+        name: ssh
+        state: started
+        enabled: true
+
+    - name: Garantir que Cron esteja ativo e habilitado
+      ansible.builtin.service:
+        name: cron
+        state: started
+        enabled: true

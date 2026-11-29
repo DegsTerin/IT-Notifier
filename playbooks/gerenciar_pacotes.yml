@@ -1,0 +1,28 @@
+---
+- name: Gerenciamento de pacotes Linux
+  hosts: linux_lab
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Atualizar cache do APT
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Garantir instalacao de pacotes administrativos
+      ansible.builtin.apt:
+        name:
+          - tree
+          - htop
+          - at
+        state: present
+
+    - name: Garantir ausencia do pacote de teste
+      ansible.builtin.apt:
+        name: cowsay
+        state: absent
+
+    - name: Atualizar pacotes instalados
+      ansible.builtin.apt:
+        upgrade: safe

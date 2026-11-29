@@ -1,0 +1,8 @@
+---
+- name: Gerenciamento de servicos Linux usando Role
+  hosts: linux_lab
+  become: true
+  gather_facts: false
+
+  roles:
+    - gerenciar_servicos

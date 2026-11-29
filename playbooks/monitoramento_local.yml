@@ -1,0 +1,7 @@
+---
+- name: Instalar stack local de monitoramento
+  hosts: localhost
+  connection: local
+  become: true
+  roles:
+    - monitoring_stack

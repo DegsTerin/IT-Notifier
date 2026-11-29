@@ -1,0 +1,4 @@
+---
+- name: Demonstrar execucao do handler
+  ansible.builtin.debug:
+    msg: "Handler executado porque o arquivo foi criado ou alterado."

@@ -1,0 +1,8 @@
+# Inventario de exemplo para ambientes Linux.
+# Copie para hosts.ini e ajuste os parametros conforme seu ambiente.
+
+[local]
+localhost ansible_connection=local
+
+[linux_lab]
+linux-server-01 ansible_host=192.0.2.10 ansible_port=22 ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/id_ed25519

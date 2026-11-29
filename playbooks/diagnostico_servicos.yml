@@ -1,0 +1,43 @@
+---
+- name: Diagnostico de servicos systemd
+  hosts: linux_lab
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Consultar estado do SSH
+      ansible.builtin.command:
+        cmd: systemctl is-active ssh
+      register: ssh_status
+      changed_when: false
+
+    - name: Consultar inicializacao automatica do SSH
+      ansible.builtin.command:
+        cmd: systemctl is-enabled ssh
+      register: ssh_enabled
+      changed_when: false
+
+    - name: Consultar estado do Cron
+      ansible.builtin.command:
+        cmd: systemctl is-active cron
+      register: cron_status
+      changed_when: false
+
+    - name: Consultar inicializacao automatica do Cron
+      ansible.builtin.command:
+        cmd: systemctl is-enabled cron
+      register: cron_enabled
+      changed_when: false
+
+    - name: Consultar unidades com falha
+      ansible.builtin.command:
+        cmd: systemctl --failed --no-legend --plain
+      register: failed_units
+      changed_when: false
+
+    - name: Exibir diagnostico
+      ansible.builtin.debug:
+        msg:
+          - "SSH: {{ ssh_status.stdout }} / {{ ssh_enabled.stdout }}"
+          - "Cron: {{ cron_status.stdout }} / {{ cron_enabled.stdout }}"
+          - "Unidades com falha: {{ failed_units.stdout_lines | default([]) }}"

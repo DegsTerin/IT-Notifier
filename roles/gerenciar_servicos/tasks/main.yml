@@ -1,0 +1,12 @@
+---
+- name: Garantir que SSH esteja ativo e habilitado
+  ansible.builtin.service:
+    name: ssh
+    state: started
+    enabled: true
+
+- name: Garantir que Cron esteja ativo e habilitado
+  ansible.builtin.service:
+    name: cron
+    state: started
+    enabled: true

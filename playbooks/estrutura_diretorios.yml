@@ -1,0 +1,24 @@
+---
+- name: Criar estrutura de diretorios administrativos
+  hosts: linux_lab
+  become: true
+  gather_facts: false
+
+  vars:
+    infrastructure_data_root: /data/infrastructure
+
+  tasks:
+    - name: Criar diretorios administrativos
+      ansible.builtin.file:
+        path: "{{ infrastructure_data_root }}/{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - backup
+        - config
+        - docs
+        - logs
+        - scripts
+        - artifacts

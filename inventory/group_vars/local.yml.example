@@ -1,0 +1,20 @@
+---
+# Exemplo de configuracao dos equipamentos monitorados.
+# Copie este arquivo para local.yml e ajuste os destinos.
+#
+# Os enderecos devem ser acessiveis a partir do servidor Prometheus.
+
+prometheus_additional_scrape_configs:
+  - job_name: linux
+    static_configs:
+      - targets:
+          - "linux-server-01.example.internal:9100"
+        labels:
+          monitor_host: "Linux Server 01"
+
+  - job_name: windows
+    static_configs:
+      - targets:
+          - "windows-host-01.example.internal:9182"
+        labels:
+          monitor_host: "Windows Host 01"

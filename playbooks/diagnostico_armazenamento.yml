@@ -1,0 +1,66 @@
+---
+- name: Diagnostico de armazenamento Linux
+  hosts: linux_lab
+  gather_facts: true
+
+  vars:
+    bytes_per_gib: 1073741824
+    alerta_uso_disco_pct: 80
+
+  tasks:
+    - name: Validar limite de alerta
+      ansible.builtin.assert:
+        that:
+          - (alerta_uso_disco_pct | float) > 0
+          - (alerta_uso_disco_pct | float) <= 100
+        fail_msg: "O limite deve estar entre 1 e 100."
+        success_msg: "Limite de alerta valido: {{ alerta_uso_disco_pct }}%."
+
+    - name: Validar existencia da particao raiz
+      ansible.builtin.assert:
+        that:
+          - (ansible_mounts | selectattr('mount', 'equalto', '/') | list | length) == 1
+        fail_msg: "A particao raiz nao foi encontrada."
+
+    - name: Registrar informacoes dos sistemas de arquivos
+      ansible.builtin.set_fact:
+        filesystem_raiz: "{{ ansible_mounts | selectattr('mount', 'equalto', '/') | list | first }}"
+        filesystem_data: "{{ (ansible_mounts | selectattr('mount', 'equalto', '/data') | list | first) | default({}) }}"
+
+    - name: Calcular percentual de uso da particao raiz
+      ansible.builtin.set_fact:
+        uso_raiz_pct: >-
+          {{ ((filesystem_raiz.size_total - filesystem_raiz.size_available)
+          / filesystem_raiz.size_total * 100) | round(2) }}
+
+    - name: Alertar sobre uso elevado da particao raiz
+      ansible.builtin.debug:
+        msg: "ALERTA: utilizacao da raiz em {{ uso_raiz_pct }}%"
+      when: (uso_raiz_pct | float) >= (alerta_uso_disco_pct | float)
+
+    - name: Informar utilizacao normal da particao raiz
+      ansible.builtin.debug:
+        msg: "OK: utilizacao da raiz em {{ uso_raiz_pct }}%"
+      when: (uso_raiz_pct | float) < (alerta_uso_disco_pct | float)
+
+    - name: Exibir informacoes da raiz
+      ansible.builtin.debug:
+        msg:
+          - "Dispositivo: {{ filesystem_raiz.device }}"
+          - "Tipo: {{ filesystem_raiz.fstype }}"
+          - "Total: {{ (filesystem_raiz.size_total / bytes_per_gib) | round(2) }} GiB"
+          - "Disponivel: {{ (filesystem_raiz.size_available / bytes_per_gib) | round(2) }} GiB"
+
+    - name: Exibir informacoes de /data
+      ansible.builtin.debug:
+        msg:
+          - "Dispositivo: {{ filesystem_data.device }}"
+          - "Tipo: {{ filesystem_data.fstype }}"
+          - "Total: {{ (filesystem_data.size_total / bytes_per_gib) | round(2) }} GiB"
+          - "Disponivel: {{ (filesystem_data.size_available / bytes_per_gib) | round(2) }} GiB"
+      when: filesystem_data | length > 0
+
+    - name: Informar ausencia de /data
+      ansible.builtin.debug:
+        msg: "O ponto de montagem /data nao foi encontrado."
+      when: filesystem_data | length == 0

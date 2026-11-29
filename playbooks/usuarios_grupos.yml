@@ -1,0 +1,31 @@
+---
+- name: Gerenciar contas locais de infraestrutura
+  hosts: linux_lab
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Garantir grupo de operadores de infraestrutura
+      ansible.builtin.group:
+        name: infraops
+        state: present
+
+    - name: Garantir conta de operador de infraestrutura
+      ansible.builtin.user:
+        name: infraops
+        comment: "Operador de infraestrutura"
+        group: infraops
+        home: /home/infraops
+        create_home: true
+        shell: /bin/bash
+        state: present
+
+    - name: Consultar conta criada
+      ansible.builtin.command:
+        cmd: id infraops
+      register: resultado_usuario
+      changed_when: false
+
+    - name: Exibir resultado
+      ansible.builtin.debug:
+        var: resultado_usuario.stdout

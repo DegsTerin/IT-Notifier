@@ -1,0 +1,7 @@
+---
+- name: Demonstracao de Handlers Ansible
+  hosts: linux_lab
+  gather_facts: false
+
+  roles:
+    - demo_handlers

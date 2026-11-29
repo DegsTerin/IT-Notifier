@@ -1,0 +1,3 @@
+---
+alerta_uso_disco_pct: 80
+bytes_per_gib: 1073741824

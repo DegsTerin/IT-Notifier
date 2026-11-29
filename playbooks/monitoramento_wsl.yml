@@ -1,0 +1,6 @@
+---
+- name: Configurar monitoramento do WSL2
+  hosts: local
+  become: true
+  roles:
+    - node_exporter

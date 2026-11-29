@@ -1,0 +1,48 @@
+# Ansible
+*.retry
+.ansible/
+
+# Inventário específico do laboratório
+inventory/hosts.ini
+inventory/host_vars/
+
+# Credenciais e segredos
+.env
+.env.*
+!.env.example
+secrets/
+**/secrets/
+vault-password*
+.vault_pass
+*.vault-pass
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs e arquivos temporários
+*.log
+*.tmp
+*.swp
+*~
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Configuracoes locais do monitoramento
+inventory/group_vars/local.yml
+
+# Metadados de seguranca do Windows
+*:Zone.Identifier
+*:mshield

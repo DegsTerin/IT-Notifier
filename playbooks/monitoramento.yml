@@ -1,0 +1,6 @@
+---
+- name: Configurar monitoramento do servidor
+  hosts: linux_lab
+  become: true
+  roles:
+    - node_exporter

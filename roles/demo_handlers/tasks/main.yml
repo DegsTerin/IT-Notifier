@@ -1,0 +1,7 @@
+---
+- name: Criar arquivo de demonstracao
+  ansible.builtin.copy:
+    content: "Segunda versao do teste de Handler Ansible\n"
+    dest: /tmp/ansible-handler-demo.txt
+    mode: '0644'
+  notify: Demonstrar execucao do handler
