@@ -24,7 +24,7 @@ The detailed evidence and remaining checks are recorded in [the Windows 11 valid
 | Area | MVP decision |
 |---|---|
 | Execution | Local Windows desktop process in the signed-in user's session |
-| Desktop UI | WPF main window plus Windows Forms system-tray icon |
+| Desktop UI | WPF main window with System/Light/Dark themes plus Windows Forms system tray |
 | Runtime | .NET 10 LTS |
 | Native notifications | Windows App SDK `AppNotificationManager` |
 | Sources | Both Prometheus and Grafana |
@@ -122,6 +122,20 @@ Run the application as the normal signed-in user, not elevated as Administrator.
 
 Closing the main window hides it in the system tray. Use the tray menu's **Exit** command to stop the application.
 
+## Appearance and visual status
+
+The Windows interface uses a compact status dashboard with separate cards for overall health, Prometheus and Grafana. Alert rows are highlighted by severity, and incident history distinguishes recovery and escalation events.
+
+The Appearance selector supports:
+
+- **System:** follows the Windows app theme using the current user's Windows personalisation setting.
+- **Light:** forces the light palette.
+- **Dark:** forces the dark palette.
+
+The preference is stored locally in `%LOCALAPPDATA%\\Infra-Notifier\\preferences.json`. It is separate from the tracked application configuration and does not contain secrets. The tray icon uses a custom server emblem with a status-coloured indicator.
+
+The main-window **Refresh** button requests an immediate poll without waiting for the configured interval.
+
 ## Local networking
 
 The monitoring services run in Ubuntu on WSL2, while Infrastructure Notifier runs in Windows. The application expects Windows to reach WSL2 services through loopback forwarding at `127.0.0.1`. Validate these URLs in PowerShell before starting the application:
@@ -152,7 +166,17 @@ The app registers with Windows App SDK during startup. Successful delivery of to
 
 ## Automated validation
 
-The current GitHub Actions workflow restores and builds the WPF project on a Windows runner. There is not yet a dedicated C# unit-test or integration-test project. Add tests for alert normalisation, deduplication, state transitions, retention and notification decisions before treating the MVP as production-ready.
+A dedicated xUnit project is available at `windows/InfraNotifier.Tests`. It uses an isolated temporary SQLite database and currently covers baseline initialisation, cross-source deduplication, severity escalation, recovery and preservation of last-known alerts while a source is unavailable.
+
+Run the automated tests and build from the repository root:
+
+~~~powershell
+dotnet restore .\\windows\\InfraNotifier.Tests\\InfraNotifier.Tests.csproj
+dotnet test .\\windows\\InfraNotifier.Tests\\InfraNotifier.Tests.csproj --configuration Release
+dotnet build .\\windows\\InfraNotifier\\InfraNotifier.csproj --configuration Release
+~~~
+
+GitHub Actions now runs the unit tests before building the WPF application. The manual Windows 11 acceptance sequence is in [the Windows acceptance test plan](../../docs/validation/windows-acceptance-test-plan.md). Automated test and CI results must be checked before the PR is considered ready. Native toast/sound delivery, theme switching on the target machine and the real exporter outage/recovery workflow still require interactive validation.
 
 ## Independence
 
