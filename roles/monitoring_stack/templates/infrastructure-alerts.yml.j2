@@ -1,0 +1,342 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: infrastructure-monitoring
+    folder: Infrastructure
+    interval: "{{ monitor_alert_evaluation_interval }}"
+    rules:
+          - uid: infra-exporter-down
+            title: Infrastructure exporter unavailable
+            condition: C
+            data:
+              - refId: A
+                queryType: ""
+                relativeTimeRange:
+                  from: 60
+                  to: 0
+                datasourceUid: "{{ grafana_prometheus_datasource_uid }}"
+                model:
+                  datasource:
+                    type: prometheus
+                    uid: "{{ grafana_prometheus_datasource_uid }}"
+                  editorMode: code
+                  expr: |-
+                    up{monitor_host!=""}
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: A
+                  range: false
+              - refId: B
+                queryType: ""
+                relativeTimeRange:
+                  from: 0
+                  to: 0
+                datasourceUid: __expr__
+                model:
+                  conditions: []
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  reducer: last
+                  refId: B
+                  type: reduce
+              - refId: C
+                queryType: ""
+                relativeTimeRange:
+                  from: 0
+                  to: 0
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params: [1]
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params: [C]
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: B
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: NoData
+            execErrState: Error
+            for: {{ monitor_alert_exporter_for }}
+            isPaused: false
+            labels:
+              severity: critical
+              alert_type: availability
+              resource: exporter
+              source: prometheus
+              origin: infrastructure-monitor
+              details: "Prometheus cannot scrape the configured exporter endpoint."
+            annotations:
+              summary: >-
+                {% raw %}Exporter unavailable on {{ $labels.monitor_host }}{% endraw %}
+              description: >-
+                {% raw %}{{ $labels.monitor_host }} is not responding through job {{ $labels.job }} at {{ $labels.instance }}. Check the exporter service, network route and host firewall.{% endraw %}
+          - uid: infra-cpu-high
+            title: Infrastructure CPU utilisation high
+            condition: C
+            data:
+              - refId: A
+                queryType: ""
+                relativeTimeRange:
+                  from: 300
+                  to: 0
+                datasourceUid: "{{ grafana_prometheus_datasource_uid }}"
+                model:
+                  datasource:
+                    type: prometheus
+                    uid: "{{ grafana_prometheus_datasource_uid }}"
+                  editorMode: code
+                  expr: |-
+                    clamp_max(clamp_min(100 * (1 - avg by (monitor_host, job, instance) (rate(node_cpu_seconds_total{mode="idle",monitor_host!=""}[5m]))), 0), 100)
+                    or
+                    clamp_max(clamp_min(100 * (1 - avg by (monitor_host, job, instance) (rate(windows_cpu_time_seconds_total{mode="idle",core!="_Total",monitor_host!=""}[5m]))), 0), 100)
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: A
+                  range: false
+              - refId: B
+                queryType: ""
+                relativeTimeRange:
+                  from: 0
+                  to: 0
+                datasourceUid: __expr__
+                model:
+                  conditions: []
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  reducer: last
+                  refId: B
+                  type: reduce
+              - refId: C
+                queryType: ""
+                relativeTimeRange:
+                  from: 0
+                  to: 0
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params: [{{ monitor_alert_cpu_warning_pct }}]
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: [C]
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: B
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: NoData
+            execErrState: Error
+            for: {{ monitor_alert_resource_for }}
+            isPaused: false
+            labels:
+              severity: warning
+              alert_type: performance
+              resource: cpu
+              source: prometheus
+              origin: infrastructure-monitor
+              details: "CPU utilisation exceeded the configured warning threshold."
+            annotations:
+              summary: >-
+                {% raw %}High CPU utilisation on {{ $labels.monitor_host }}{% endraw %}
+              description: >-
+                {% raw %}CPU utilisation is {{ $values.B.Value }}%, above the configured {{ monitor_alert_cpu_warning_pct }}% warning threshold on {{ $labels.monitor_host }}. Source job={{ $labels.job }}, target={{ $labels.instance }}.{% endraw %}
+          - uid: infra-memory-high
+            title: Infrastructure memory utilisation high
+            condition: C
+            data:
+              - refId: A
+                queryType: ""
+                relativeTimeRange:
+                  from: 300
+                  to: 0
+                datasourceUid: "{{ grafana_prometheus_datasource_uid }}"
+                model:
+                  datasource:
+                    type: prometheus
+                    uid: "{{ grafana_prometheus_datasource_uid }}"
+                  editorMode: code
+                  expr: |-
+                    clamp_max(clamp_min(100 * (1 - (node_memory_MemAvailable_bytes{monitor_host!=""} / node_memory_MemTotal_bytes{monitor_host!=""})), 0), 100)
+                    or
+                    clamp_max(clamp_min(100 * (1 - (windows_memory_available_bytes{monitor_host!=""} / windows_memory_physical_total_bytes{monitor_host!=""})), 0), 100)
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: A
+                  range: false
+              - refId: B
+                queryType: ""
+                relativeTimeRange:
+                  from: 0
+                  to: 0
+                datasourceUid: __expr__
+                model:
+                  conditions: []
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  reducer: last
+                  refId: B
+                  type: reduce
+              - refId: C
+                queryType: ""
+                relativeTimeRange:
+                  from: 0
+                  to: 0
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params: [{{ monitor_alert_memory_warning_pct }}]
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: [C]
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: B
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: NoData
+            execErrState: Error
+            for: {{ monitor_alert_resource_for }}
+            isPaused: false
+            labels:
+              severity: warning
+              alert_type: performance
+              resource: memory
+              source: prometheus
+              origin: infrastructure-monitor
+              details: "Physical memory utilisation exceeded the configured warning threshold."
+            annotations:
+              summary: >-
+                {% raw %}High memory utilisation on {{ $labels.monitor_host }}{% endraw %}
+              description: >-
+                {% raw %}Memory utilisation is {{ $values.B.Value }}%, above the configured {{ monitor_alert_memory_warning_pct }}% warning threshold on {{ $labels.monitor_host }}. Source job={{ $labels.job }}, target={{ $labels.instance }}.{% endraw %}
+          - uid: infra-disk-high
+            title: Infrastructure disk utilisation high
+            condition: C
+            data:
+              - refId: A
+                queryType: ""
+                relativeTimeRange:
+                  from: 300
+                  to: 0
+                datasourceUid: "{{ grafana_prometheus_datasource_uid }}"
+                model:
+                  datasource:
+                    type: prometheus
+                    uid: "{{ grafana_prometheus_datasource_uid }}"
+                  editorMode: code
+                  expr: |-
+                    clamp_max(clamp_min(100 * (1 - (node_filesystem_avail_bytes{monitor_host!="",mountpoint=~"^/$|^/data$",fstype!~"tmpfs|squashfs|overlay|ramfs"} / node_filesystem_size_bytes{monitor_host!="",mountpoint=~"^/$|^/data$",fstype!~"tmpfs|squashfs|overlay|ramfs"})), 0), 100)
+                    or
+                    clamp_max(clamp_min(100 * (1 - (windows_logical_disk_free_bytes{monitor_host!="",volume="C:"} / windows_logical_disk_size_bytes{monitor_host!="",volume="C:"})), 0), 100)
+                  instant: true
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: A
+                  range: false
+              - refId: B
+                queryType: ""
+                relativeTimeRange:
+                  from: 0
+                  to: 0
+                datasourceUid: __expr__
+                model:
+                  conditions: []
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  reducer: last
+                  refId: B
+                  type: reduce
+              - refId: C
+                queryType: ""
+                relativeTimeRange:
+                  from: 0
+                  to: 0
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params: [{{ monitor_alert_disk_warning_pct }}]
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: [C]
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: B
+                  intervalMs: 1000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: NoData
+            execErrState: Error
+            for: {{ monitor_alert_resource_for }}
+            isPaused: false
+            labels:
+              severity: warning
+              alert_type: capacity
+              resource: filesystem
+              source: prometheus
+              origin: infrastructure-monitor
+              details: "Filesystem utilisation exceeded the configured warning threshold."
+            annotations:
+              summary: >-
+                {% raw %}High disk utilisation on {{ $labels.monitor_host }}{% endraw %}
+              description: >-
+                {% raw %}Disk utilisation is {{ $values.B.Value }}%, above the configured {{ monitor_alert_disk_warning_pct }}% warning threshold on {{ $labels.monitor_host }}. Job={{ $labels.job }}, target={{ $labels.instance }}, mountpoint={{ $labels.mountpoint }}, volume={{ $labels.volume }}.{% endraw %}
