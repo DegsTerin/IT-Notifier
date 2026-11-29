@@ -35,7 +35,7 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
+            System.Windows.MessageBox.Show(
                 "Windows notifications could not be registered. Tray notifications will still be available.\n\n" + ex.Message,
                 "Infrastructure Notifier",
                 MessageBoxButton.OK,
@@ -66,7 +66,7 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
+            System.Windows.MessageBox.Show(
                 "Infrastructure Notifier could not start.\n\n" + ex.Message,
                 "Infrastructure Notifier",
                 MessageBoxButton.OK,
@@ -254,7 +254,7 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Could not open the dashboard",
+            System.Windows.MessageBox.Show(ex.Message, "Could not open the dashboard",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
