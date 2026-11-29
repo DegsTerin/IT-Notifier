@@ -267,7 +267,7 @@ public partial class MainWindow : Window
 
         (PageTitle.Text, PageSubtitle.Text) = page switch
         {
-            "Overview" => ("Operations overview", "Live health, active incidents and source availability across your environment."),
+            "Overview" => ("Infrastructure overview", "Operational health across your monitored environment."),
             "Alerts" => ("Active alerts", "Current incidents that require monitoring or action."),
             "History" => ("Incident history", "A local timeline of firing, escalation and recovery events."),
             "Sources" => ("Monitoring sources", "Connectivity and status of the read-only monitoring APIs."),
