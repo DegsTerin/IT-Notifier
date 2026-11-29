@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows;
 using InfrastructureNotifier.Models;
 using InfrastructureNotifier.Services;
@@ -31,4 +32,10 @@ public partial class MainWindow : Window
     }
 
     private void UpdateCount() => EventCount.Text = $"{_events.Count} events";
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        e.Cancel = true;
+        Hide();
+    }
 }
