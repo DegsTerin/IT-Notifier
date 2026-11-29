@@ -262,6 +262,7 @@
     owner: root
     group: grafana
     mode: "0640"
+    trim_blocks: false
   notify: Restart Grafana
 
 - name: Validate the provisioned Infrastructure alert rules
@@ -269,7 +270,7 @@
     argv:
       - python3
       - -c
-      - "import sys, yaml; d=yaml.safe_load(open(sys.argv[1], encoding='utf-8')); assert d['apiVersion'] == 1 and len(d['groups']) == 1 and len(d['groups'][0]['rules']) == 4"
+      - "import sys, yaml; d=yaml.safe_load(open(sys.argv[1], encoding='utf-8')); groups=d.get('groups', []); rules=groups[0].get('rules', []) if len(groups) == 1 else []; expected={'infra-exporter-down', 'infra-cpu-high', 'infra-memory-high', 'infra-disk-high'}; actual={rule.get('uid') for rule in rules}; assert d.get('apiVersion') == 1 and len(groups) == 1 and len(rules) == 4 and actual == expected, f'Expected four distinct alert rules {sorted(expected)}, got {sorted(str(uid) for uid in actual)}'"
       - /etc/grafana/provisioning/alerting/infrastructure-alerts.yml
   changed_when: false
 
