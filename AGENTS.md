@@ -4,10 +4,10 @@
 
 **Project:** Infrastructure Monitor  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 0.4.0  
+**Document version:** 0.4.1  
 **Reference date:** 29 November 2026  
 **Language:** English (United Kingdom)  
-**Status:** Working lab; Ansible automation, Prometheus and Grafana are operational. The Infrastructure Overview dashboard version 0.3.4 has been applied and is rendering metrics for all three monitored environments. Four Grafana-managed alert rules, a local Loki state-history backend and a dashboard event-history panel are [CREATED] in Ansible provisioning and await deployment and functional validation. Contact points and Infrastructure Notifier remain under development. The repository has been published on GitHub.
+**Status:** Working lab; Ansible automation, Prometheus, Grafana and Loki are operational. The Infrastructure Overview dashboard version 0.3.4 is applied and renders metrics for all three monitored environments. Four Grafana-managed alert rules and Loki-backed alert state history are [APPLIED] and functionally validated with a real exporter outage and recovery. The dashboard event-history panel is being changed to a structured table and awaits deployment. Contact points and Infrastructure Notifier remain under development. The repository has been published on GitHub.
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards or the planned Windows application.
 
@@ -628,7 +628,7 @@ It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/
 
 The Ansible role creates that directory with owner/group `grafana` and mode `0750`, then installs the provider at `/etc/grafana/provisioning/dashboards/infrastructure.yml`, with owner `root`, group `grafana` and mode `0640`. The task notifies the `Restart Grafana` handler.
 
-**State:** [APPLIED]. The playbook completed successfully after deploying dashboard version 0.3.4. The user confirmed that the dashboard is visible in Grafana and displays metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. The new alert-history panel and rules are [CREATED] and await deployment.
+**State:** [APPLIED]. The playbook completed successfully after deploying dashboard version 0.3.4. The user confirmed that the dashboard is visible in Grafana and displays metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. The four alert rules and Loki state-history backend are [APPLIED] and functionally validated. A structured table replacement for the event-history panel is [CREATED] and awaits deployment.
 
 The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspected and was commented out, with no active provider.
 
@@ -637,9 +637,9 @@ The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspecte
 1. The dashboard provider and Infrastructure folder have been confirmed in the Grafana UI.
 2. The current dashboard is provisioned through Ansible and displays metrics for all three environments.
 3. Confirm that the balanced dashboard layout remains legible at the target desktop viewport.
-4. Deploy Loki, Grafana state-history configuration, the Loki data source and the four initial alert rules with `playbooks/local_monitoring.yml`.
-5. Confirm that the dashboard history panel loads and that the Grafana Alerting > History page is available.
-6. Re-test exporter failure and recovery; verify both state transitions in the dashboard and Grafana history.
+4. [COMPLETED] Deploy Loki, Grafana state-history configuration, the Loki data source and the four initial alert rules with `playbooks/local_monitoring.yml`.
+5. [COMPLETED] Verify the Loki state-history stream and confirm exporter transitions from Normal to Pending, Alerting and back to Normal.
+6. Deploy and visually validate the structured table replacement for the dashboard event-history panel.
 7. Review CPU, memory and disk thresholds against live workload data.
 
 Recommended panels:
@@ -674,9 +674,9 @@ Thresholds and evaluation durations are Ansible defaults and can be overridden b
 
 Alert labels include severity, alert type, resource, source, origin, and Prometheus series labels such as `monitor_host`, `job`, `instance`, `mountpoint` and `volume`, where applicable. Annotations provide a concise summary and operational detail. Grafana history records rule UID/ID, rule title, previous/current states and alert-instance labels.
 
-The dashboard's final panel queries Loki's `{from="state-history"}` stream and formats each transition with its timestamp, rule identifiers, state change, severity, type, host, source, target and details. Expand a log row to inspect the stored event payload. The panel and the Grafana Alerting > History page provide complementary views.
+The dashboard's final panel queries Loki's `{from="state-history"}` stream. It is configured as a table with one row per state transition and separate columns for event time, alert title, rule ID/UID, previous/current state, severity, type, host, origin, source, job, target, resource and details. The panel uses JSON field extraction and keeps the Loki event timestamp as the first column.
 
-**State:** [CREATED]. Loki configuration, Grafana state-history configuration, the Loki data source, four alert rules and the dashboard history panel have been added to Ansible provisioning. They must be deployed and checked in the live Grafana instance. After deployment, stop and restore an exporter to generate and validate both firing and recovery history events.
+**State:** The Loki configuration, Grafana state-history backend, Loki data source and four alert rules are [APPLIED] and functionally validated. A controlled exporter outage produced Normal → Pending → Alerting → Normal transitions, and the events were confirmed in Loki. The table-based panel update is [CREATED] in the dashboard template and awaits deployment and visual validation.
 
 **Limitations:** alert rules create Grafana alert events, but outbound email/chat notifications are not configured yet. Contact points and notification policies require a separate step. These initial rules are threshold-based and do not perform root-cause diagnosis.
 
@@ -703,7 +703,7 @@ Recommendations:
 - Distinguish `warning` from `critical` severity.
 - Test each alert by creating a controlled condition or temporarily using test rules.
 
-Grafana Alerting rules, Loki state-history configuration and the event-history panel are provisioned from version-controlled files. Contact points and notification policies are still pending. Validate the files against the installed Grafana 13.3.2 release and run end-to-end tests after deployment.
+Grafana Alerting rules and Loki state-history configuration are provisioned from version-controlled files and have passed an exporter outage/recovery test. The dashboard event-history panel is being converted to a table and still requires deployment and visual validation. Contact points and notification policies remain pending.
 
 ---
 
@@ -1024,10 +1024,11 @@ The expected result in this lab is three environments with a value of `1`.
 - [x] Compact 0.3.3 dashboard layout: removed redundant environment-status and oversized section-heading panels.
 - [x] Balanced 0.3.4 dashboard layout deployed; viewport validation pending.
 - [ ] Windows-specific dashboard validated and version-controlled.
-- [CREATED] Four Grafana-managed alert rules for availability, CPU, memory and disk; deployment and functional testing pending.
-- [CREATED] Local Loki alert state-history backend, Loki data source and dashboard event-history panel; deployment and functional testing pending.
+- [x] Four Grafana-managed alert rules for availability, CPU, memory and disk deployed; exporter outage and recovery transitions validated.
+- [x] Local Loki alert state-history backend and Loki data source deployed; event records verified through the Loki API.
+- [CREATED] Structured table version of the dashboard event-history panel; deployment and visual validation pending.
 - [ ] Contact point and notification policy.
-- [ ] Tests for `firing` and `resolved` alerts.
+- [x] Exporter outage and recovery test for `Pending`, `Alerting` and `Normal` transitions.
 - [ ] Windows system-tray application `Infrastructure Notifier`.
 - [ ] Notifier detection of Prometheus/Grafana unavailability.
 - [ ] Database integrations.
@@ -1163,3 +1164,4 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 | 0.3.3 | 29/11/2026 | Removed redundant dashboard status and Markdown heading panels, compacted the panel grid for a single-screen desktop view, and updated deployment/validation status. |
 | 0.3.4 | 29/11/2026 | Increased summary, CPU, memory and storage panel heights to restore visual balance while retaining the seven-panel layout. |
 | 0.4.0 | 29/11/2026 | Added Loki-backed Grafana alert state history, four provisioned infrastructure alert rules, and a dashboard event-history panel; deployment and functional testing pending. |
+| 0.4.1 | 29/11/2026 | Deployed and validated the four alert rules and Loki state history with a controlled exporter outage/recovery test; changed the dashboard event-history panel to a structured table with separate event columns. |
