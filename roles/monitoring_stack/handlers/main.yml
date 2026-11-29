@@ -5,6 +5,11 @@
     daemon_reload: true
     state: restarted
 
+- name: Restart Loki
+  ansible.builtin.systemd_service:
+    name: loki
+    state: restarted
+
 - name: Restart Grafana
   ansible.builtin.systemd_service:
     name: grafana-server
