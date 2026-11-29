@@ -315,7 +315,6 @@
 
                 <Grid Grid.Row="0" Margin="0,0,0,20">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
@@ -325,51 +324,99 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <StackPanel Grid.Row="0" Grid.Column="0"
-                                Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="PageTitle" Text="Infrastructure overview" FontSize="28"
-                                   FontWeight="SemiBold" Foreground="{DynamicResource ColourTextPrimaryBrush}" />
-                        <Border x:Name="OverallBadge" CornerRadius="16" Padding="12,6"
-                                Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
-                                VerticalAlignment="Center" Margin="13,0,0,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="OverallGlyph" Text="?" FontSize="13"
-                                           FontWeight="Bold" Margin="0,0,7,0"
-                                           Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
-                                <TextBlock x:Name="OverallStatus" Text="UNKNOWN" FontSize="10"
-                                           FontWeight="Bold"
-                                           Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
+                    <TextBlock x:Name="PageTitle" Grid.Row="0" Grid.Column="0"
+                               Text="Infrastructure overview" FontSize="28"
+                               FontWeight="SemiBold" Foreground="{DynamicResource ColourTextPrimaryBrush}"
+                               VerticalAlignment="Center" />
 
-                    <StackPanel x:Name="OverviewStatusHeader"
-                                Grid.Row="0" Grid.Column="1"
-                                Margin="22,0,18,0"
-                                VerticalAlignment="Center">
-                        <TextBlock x:Name="OverallHeadline" Text="Monitoring is starting"
-                                   FontSize="13" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource ColourTextPrimaryBrush}"
-                                   TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Name="OverallDescription"
-                                   Text="Waiting for the first successful monitoring poll."
-                                   FontSize="10" Foreground="{DynamicResource ColourTextSecondaryBrush}"
-                                   Margin="0,3,0,0" TextWrapping="Wrap" />
-                    </StackPanel>
-
-                    <TextBlock x:Name="PageSubtitle"
-                               Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                               Text="Operational health across your monitored environment."
-                               FontSize="14" Foreground="{DynamicResource ColourTextSecondaryBrush}"
-                               Margin="0,5,0,0" />
-
-                    <TextBlock x:Name="LastRefresh" Grid.Column="2" Grid.Row="0" Grid.RowSpan="2"
+                    <TextBlock x:Name="LastRefresh" Grid.Row="0" Grid.Column="1"
                                Text="Last checked: waiting for first poll"
                                VerticalAlignment="Center" HorizontalAlignment="Right"
                                Foreground="{DynamicResource ColourTextMutedBrush}" FontSize="10"
                                Margin="16,0,0,0" />
 
-                    <Border Grid.Row="2" Grid.ColumnSpan="3"
+                    <Border x:Name="OverviewStatusHeader"
+                            Grid.Row="1" Grid.ColumnSpan="2"
+                            Background="{DynamicResource ColourChromeBackgroundBrush}"
+                            BorderBrush="{DynamicResource ColourChromeBorderBrush}"
+                            BorderThickness="1" CornerRadius="10"
+                            Padding="21" Margin="0,14,0,0">
+                        <Grid Height="132" ClipToBounds="True">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Canvas Grid.ColumnSpan="4" Width="360"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Stretch"
+                                    IsHitTestVisible="False" Opacity="0.14">
+                                <Path Data="M0,104 H64 L105,63 H166 L208,21 H342 M42,137 H110 L150,97 H228 L268,57 H360 M170,21 H202"
+                                      Stroke="{DynamicResource ColourActionPrimaryBackgroundBrush}"
+                                      StrokeThickness="2" Fill="Transparent" />
+                                <Ellipse Canvas.Left="58" Canvas.Top="98" Width="9" Height="9"
+                                         Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
+                                <Ellipse Canvas.Left="158" Canvas.Top="57" Width="9" Height="9"
+                                         Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
+                                <Ellipse Canvas.Left="334" Canvas.Top="16" Width="9" Height="9"
+                                         Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
+                            </Canvas>
+
+                            <Image x:Name="OverallMarkImage" Grid.Column="0"
+                                   Width="124" Height="124" Stretch="Uniform"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center"
+                                   SnapsToDevicePixels="True"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
+
+                            <Border Grid.Column="1" Width="1" Height="94"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource ColourChromeBorderBrush}" />
+
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center"
+                                        Margin="28,0,18,0">
+                                <TextBlock Text="OVERALL INFRASTRUCTURE HEALTH"
+                                           FontSize="10" FontWeight="Bold"
+                                           Foreground="{DynamicResource ColourChromeMutedBrush}" />
+                                <TextBlock x:Name="OverallHeadline"
+                                           Text="Monitoring is starting"
+                                           FontSize="23" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ColourChromeForegroundBrush}"
+                                           Margin="0,7,0,0" />
+                                <TextBlock x:Name="OverallDescription"
+                                           Text="Waiting for the first successful monitoring poll."
+                                           FontSize="13"
+                                           Foreground="{DynamicResource ColourChromeMutedBrush}"
+                                           Margin="0,6,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <Border x:Name="OverallBadge" Grid.Column="3"
+                                    CornerRadius="16" Padding="14,8"
+                                    Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
+                                    VerticalAlignment="Center" Margin="16,0,4,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="OverallGlyph" Text="?"
+                                               FontSize="15" FontWeight="Bold"
+                                               Margin="0,0,8,0"
+                                               Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
+                                    <TextBlock x:Name="OverallStatus" Text="UNKNOWN"
+                                               FontSize="12" FontWeight="Bold"
+                                               Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border x:Name="OverallIconSurface" Visibility="Collapsed" />
+                        </Grid>
+                    </Border>
+
+                    <TextBlock x:Name="PageSubtitle"
+                               Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                               Text="Operational health across your monitored environment."
+                               FontSize="14" Foreground="{DynamicResource ColourTextSecondaryBrush}"
+                               Margin="0,12,0,0" />
+
+                    <Border Grid.Row="2" Grid.ColumnSpan="2"
                             Height="1" Margin="0,14,0,0"
                             Background="{DynamicResource ColourBorderDefaultBrush}" />
                 </Grid>
