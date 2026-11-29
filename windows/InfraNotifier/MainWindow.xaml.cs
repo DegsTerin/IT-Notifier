@@ -169,6 +169,7 @@ public partial class MainWindow : Window
         OverallStatus.SetResourceReference(TextBlock.ForegroundProperty, foreground);
         OverallBadge.SetResourceReference(Border.BackgroundProperty, background);
         OverallGlyph.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+        OverallIconSurface.SetResourceReference(Border.BackgroundProperty, background);
         OverallGlyph.Text = status switch
         {
             "Healthy" => "✓",
@@ -185,6 +186,7 @@ public partial class MainWindow : Window
         var image = TrayIconFactory.CreateImageSource(colour);
         Icon = image;
         ProductMarkImage.Source = image;
+        OverallMarkImage.Source = image;
     }
 
     private static void SetSourceState(
