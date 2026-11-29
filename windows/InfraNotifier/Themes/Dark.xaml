@@ -19,8 +19,8 @@
     <SolidColorBrush x:Key="ColourSelectionForegroundBrush" Color="#F2F6F8" />
     <SolidColorBrush x:Key="ColourStatusCriticalBackgroundBrush" Color="#32191B" />
     <SolidColorBrush x:Key="ColourStatusCriticalForegroundBrush" Color="#FF9C9C" />
-    <SolidColorBrush x:Key="ColourStatusWarningBackgroundBrush" Color="#2B2412" />
-    <SolidColorBrush x:Key="ColourStatusWarningForegroundBrush" Color="#F3C66D" />
+    <SolidColorBrush x:Key="ColourStatusWarningBackgroundBrush" Color="#3B3308" />
+    <SolidColorBrush x:Key="ColourStatusWarningForegroundBrush" Color="#FFD84D" />
     <SolidColorBrush x:Key="ColourStatusHealthyBackgroundBrush" Color="#0F2A1E" />
     <SolidColorBrush x:Key="ColourStatusHealthyForegroundBrush" Color="#75D69C" />
     <SolidColorBrush x:Key="ColourStatusInformationBackgroundBrush" Color="#102632" />
