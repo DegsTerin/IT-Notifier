@@ -22,7 +22,7 @@
 3. Preserve the current Prometheus collection and Grafana behaviour. Make changes small, idempotent and reversible.
 4. Use Ansible to install and configure Linux components wherever suitable modules are available. Do not replace existing automation with manual commands without a clear reason.
 5. Do not invent metrics, collector names, options, APIs, software versions or compatibility claims. Consult official documentation and validate with real commands before implementing.
-6. Validate YAML, Jinja2 templates and Prometheus configuration before restarting services. Use \`promtool check config\` to validate Prometheus configuration.
+6. Validate YAML, Jinja2 templates and Prometheus configuration before restarting services. Use `promtool check config` to validate Prometheus configuration.
 7. Do not expose metrics services to the entire network. Restrict firewall rules and listening interfaces to the minimum required.
 8. Never commit credentials, passwords, tokens, SSH keys, private certificates, database files, dumps, time-series data or local inventories containing real addresses.
 9. Never place credentials directly in templates, dashboards, C# code or tracked files. Use Ansible Vault, protected environment variables or secure Windows credential storage.
@@ -55,7 +55,7 @@ The goal is to build an infrastructure monitoring platform that can initially ru
 The solution is expected to contain two integrated products:
 
 1. **Central Grafana dashboard:** a consolidated view of availability, CPU, memory, disks, networking, alerts and the history of monitored environments.
-2. **Windows system-tray application, working name \`Infrastructure Notifier\`:** a lightweight interface that shows the overall and individual status of monitored resources and raises native Windows notifications when relevant changes occur.
+2. **Windows system-tray application, working name `Infrastructure Notifier`:** a lightweight interface that shows the overall and individual status of monitored resources and raises native Windows notifications when relevant changes occur.
 
 The Notifier does not replace Prometheus or Grafana. It provides quick status checks and notifications; Grafana remains the interface for detailed analysis.
 
@@ -73,7 +73,7 @@ Proposed behaviour:
 - Optional, user-configurable start-up with Windows.
 - Notification throttling and deduplication to avoid repeated messages.
 
-The application should distinguish at least these states: \`Healthy\`, \`Warning\`, \`Critical\`, \`Unknown\` and \`Recovering\`. The last state may be introduced in a later phase.
+The application should distinguish at least these states: `Healthy`, `Warning`, `Critical`, `Unknown` and `Recovering`. The last state may be introduced in a later phase.
 
 ## 2.2. Future scope
 
@@ -94,7 +94,7 @@ The architecture should allow the following sources to be added without rebuildi
 
 ## 3.1. Validated current architecture
 
-\`\`\`mermaid
+```mermaid
 flowchart TB
     subgraph Sources[Monitored environments]
       VM[Ubuntu Server on Hyper-V VM\nNode Exporter :9100]
@@ -109,7 +109,7 @@ flowchart TB
       GRAF[Grafana OSS 13.3.2\n127.0.0.1:3000]
       PROM --> GRAF
     end
-\`\`\`
+```
 
 Prometheus scrapes targets every 30 seconds. Grafana queries Prometheus as its data source. The three host exporters are:
 
@@ -119,7 +119,7 @@ Prometheus scrapes targets every 30 seconds. Grafana queries Prometheus as its d
 
 ## 3.2. Target architecture
 
-\`\`\`mermaid
+```mermaid
 flowchart TB
     subgraph Targets[Telemetry sources]
       HOSTS[Servers, desktops and laptops]
@@ -143,14 +143,14 @@ flowchart TB
     ALERT --> NOTIFIER
     GRAF --> NOTIFIER
     COL -. future log collection .-> LOGS
-\`\`\`
+```
 
 The target architecture is a proposal and has not been deployed in full. Notifier integration with alerting, authentication and central-service availability still needs to be designed and tested.
 
 ## 3.3. Design principles
 
 - Maintain one central Prometheus metrics source.
-- Use stable labels to identify each resource, especially \`monitor_host\`, \`job\`, \`instance\`, \`environment\`, \`site\` and \`role\`, where appropriate.
+- Use stable labels to identify each resource, especially `monitor_host`, `job`, `instance`, `environment`, `site` and `role`, where appropriate.
 - Use exporters suited to each source type. Do not assume that Node Exporter monitors Windows, databases or network equipment.
 - Keep metrics, logs and traces separate. Prometheus handles metrics; logs may be added later with Loki and Grafana Alloy; traces may be introduced if required.
 - Keep infrastructure reproducible through Ansible and manage dashboards/alerts as code.
@@ -170,46 +170,46 @@ Private IP addresses are intentionally omitted from this document to avoid publi
 - The laptop's commercial model is omitted from this public documentation; hardware details are retained only as sizing references.
 - Hyper-V enabled.
 - PowerShell 7.7.0 observed in the lab.
-- \`iphlpsvc\` service running, used by \`netsh interface portproxy\`.
-- Windows Exporter 0.32.1 installed as the \`windows_exporter\` service.
-- Service confirmed as \`Running\`.
-- TCP port 9182 in \`Listen\` state; observed local address \`::\`.
-- \`http://127.0.0.1:9182/metrics\` returned HTTP 200.
-- Firewall rule created: \`Prometheus Windows Exporter from WSL2\`, inbound TCP 9182, source restricted to the current WSL2 IP address.
+- `iphlpsvc` service running, used by `netsh interface portproxy`.
+- Windows Exporter 0.32.1 installed as the `windows_exporter` service.
+- Service confirmed as `Running`.
+- TCP port 9182 in `Listen` state; observed local address `::`.
+- `http://127.0.0.1:9182/metrics` returned HTTP 200.
+- Firewall rule created: `Prometheus Windows Exporter from WSL2`, inbound TCP 9182, source restricted to the current WSL2 IP address.
 
 **Caution:** the WSL2 IP address may change after a restart. Review or update the fixed-source firewall rule when the address changes. Do not open port 9182 to every source.
 
 ## 4.2. Ubuntu 24.04 on WSL2
 
 - Ubuntu 24.04.5 LTS.
-- Observed kernel: \`6.18.58.1-microsoft-standard-WSL2\`.
+- Observed kernel: `6.18.58.1-microsoft-standard-WSL2`.
 - 4 visible CPUs.
 - Approximately 3.8 GiB visible RAM and 4 GiB swap in the observed configuration.
 - Ansible Core 2.16.3.
 - Python 3.12.3.
 - Git 2.43.0.
-- Prometheus 3.16.0 installed natively, systemd service \`prometheus\`.
-- Grafana OSS 13.3.2, service \`grafana-server\`.
-- Node Exporter installed from the Ubuntu \`prometheus-node-exporter\` package.
-- Prometheus listens on \`127.0.0.1:9090\`.
-- Grafana listens on \`127.0.0.1:3000\`.
-- WSL Node Exporter listens on port 9100; \`/metrics\` returned HTTP 200.
-- Current Ansible project directory: \`~/lab/ansible\`.
+- Prometheus 3.16.0 installed natively, systemd service `prometheus`.
+- Grafana OSS 13.3.2, service `grafana-server`.
+- Node Exporter installed from the Ubuntu `prometheus-node-exporter` package.
+- Prometheus listens on `127.0.0.1:9090`.
+- Grafana listens on `127.0.0.1:3000`.
+- WSL Node Exporter listens on port 9100; `/metrics` returned HTTP 200.
+- Current Ansible project directory: `~/lab/ansible`.
 
-\`systemctl\` may report a \`degraded\` state because of a \`getty@tty1.service\` failure under WSL2. This was considered non-blocking in the lab because the required services work. Reassess it if it affects start-up or operation.
+`systemctl` may report a `degraded` state because of a `getty@tty1.service` failure under WSL2. This was considered non-blocking in the lab because the required services work. Reassess it if it affects start-up or operation.
 
 ## 4.3. Ubuntu Server on the Hyper-V VM
 
 - Ubuntu Server 24.04.5 LTS.
-- Hostname: \`lab-ubuntu-srv01\`.
-- Observed kernel: \`6.8.0-151-generic\`.
+- Hostname: `lab-ubuntu-srv01`.
+- Observed kernel: `6.8.0-151-generic`.
 - 2 vCPUs, approximately 4 GiB RAM and 2 GiB swap.
 - SSH active.
-- Node Exporter installed through the Ansible \`node_exporter\` role.
+- Node Exporter installed through the Ansible `node_exporter` role.
 - Node Exporter listens on port 9100.
 - VM connected to an internal Hyper-V network.
-- WSL2-to-VM communication uses Windows \`netsh interface portproxy\` forwarding. Observed ports: 2222 for SSH and 9100 for metrics.
-- In the Ansible inventory, the remote host uses the alias \`lab-ubuntu-srv01\` and SSH port 2222.
+- WSL2-to-VM communication uses Windows `netsh interface portproxy` forwarding. Observed ports: 2222 for SSH and 9100 for metrics.
+- In the Ansible inventory, the remote host uses the alias `lab-ubuntu-srv01` and SSH port 2222.
 
 Do not assume that the VM, Windows gateway or WSL2 addresses are permanent. Discover current values before reproducing the lab.
 
@@ -228,7 +228,7 @@ Do not assume that the VM, Windows gateway or WSL2 addresses are permanent. Disc
 | Git | 2.43.0 | WSL2 |
 | Prometheus | 3.16.0 | WSL2 service |
 | Grafana OSS | 13.3.2 | WSL2 service |
-| Node Exporter | Ubuntu \`prometheus-node-exporter\` package | WSL2 and VM |
+| Node Exporter | Ubuntu `prometheus-node-exporter` package | WSL2 and VM |
 | Windows Exporter | 0.32.1 | Official MSI, Windows service |
 
 These versions describe the lab at the time of recording. Before rebuilding or publishing releases, check supported versions and update hashes and documentation using official sources.
@@ -237,11 +237,11 @@ These versions describe the lab at the time of recording. Before rebuilding or p
 
 # 6. Ansible project structure
 
-**Project directory on WSL2:** \`~/lab/ansible\`.
+**Project directory on WSL2:** `~/lab/ansible`.
 
 ## 6.1. Current tracked tree
 
-\`\`\`text
+```text
 .
 ├── .gitignore
 ├── AGENTS.md
@@ -290,15 +290,15 @@ These versions describe the lab at the time of recording. Before rebuilding or p
     └── node_exporter/
         ├── defaults/main.yml
         └── tasks/main.yml
-\`\`\`
+```
 
-This is the tracked repository layout. Run \`find . -not -path './.git/*' -type f\` to inspect additional local files that may have been created.
+This is the tracked repository layout. Run `find . -not -path './.git/*' -type f` to inspect additional local files that may have been created.
 
 ## 6.2. Ansible configuration
 
-The current \`ansible.cfg\` is:
+The current `ansible.cfg` is:
 
-\`\`\`ini
+```ini
 [defaults]
 inventory = ./inventory/hosts.ini
 roles_path = ./roles
@@ -309,113 +309,113 @@ timeout = 20
 
 [privilege_escalation]
 become = False
-\`\`\`
+```
 
-The default inventory is local and excluded from Git. The repository provides \`inventory/hosts.ini.example\` as a template.
+The default inventory is local and excluded from Git. The repository provides `inventory/hosts.ini.example` as a template.
 
 ## 6.3. Local inventory and public example
 
 The current generic naming convention is:
 
-- Remote group: \`linux_lab\`.
-- Remote host alias: \`lab-ubuntu-srv01\`.
-- Local group: \`local\`.
-- Local host: \`localhost\`.
+- Remote group: `linux_lab`.
+- Remote host alias: `lab-ubuntu-srv01`.
+- Local group: `local`.
+- Local host: `localhost`.
 
-The real \`inventory/hosts.ini\` contains the Windows gateway address, forwarded SSH port, remote user and private-key path. It is local and must not be published.
+The real `inventory/hosts.ini` contains the Windows gateway address, forwarded SSH port, remote user and private-key path. It is local and must not be published.
 
-The public \`inventory/hosts.ini.example\` uses the documentation-only address \`192.0.2.10\`:
+The public `inventory/hosts.ini.example` uses the documentation-only address `192.0.2.10`:
 
-\`\`\`ini
+```ini
 [local]
 localhost ansible_connection=local
 
 [linux_lab]
 linux-server-01 ansible_host=192.0.2.10 ansible_port=22 ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/id_ed25519
-\`\`\`
+```
 
-\`192.0.2.10\` is reserved for documentation and does not identify the actual host. To rebuild the lab, copy the example to \`inventory/hosts.ini\` and adjust the fields locally.
+`192.0.2.10` is reserved for documentation and does not identify the actual host. To rebuild the lab, copy the example to `inventory/hosts.ini` and adjust the fields locally.
 
 Previously completed checks:
 
-\`\`\`bash
+```bash
 ansible-inventory --graph
 ansible linux_lab -m ping
-\`\`\`
+```
 
-The inventory tree showed \`local/localhost\` and \`linux_lab/lab-ubuntu-srv01\`. The SSH ping returned \`SUCCESS\` and \`pong\` after the group and host alias were standardised.
+The inventory tree showed `local/localhost` and `linux_lab/lab-ubuntu-srv01`. The SSH ping returned `SUCCESS` and `pong` after the group and host alias were standardised.
 
 ## 6.4. Group variables and installation-specific configuration
 
-### \`inventory/group_vars/linux_lab.yml\`
+### `inventory/group_vars/linux_lab.yml`
 
 Current non-secret group variable:
 
-\`\`\`yaml
+```yaml
 ---
 disk_usage_alert_pct: 25
-\`\`\`
+```
 
 It may remain tracked while it is used and documented.
 
-### \`inventory/group_vars/local.yml\`
+### `inventory/group_vars/local.yml`
 
 This file contains configuration specific to the local lab and is excluded from Git. Its ignore rule was checked with:
 
-\`\`\`bash
+```bash
 git check-ignore -v inventory/group_vars/local.yml
-\`\`\`
+```
 
 It contains:
 
-- \`grafana_prometheus_datasource_uid\`, using the UID observed in this installation.
-- \`prometheus_additional_scrape_configs\`, with the \`node\`, \`wsl\` and \`windows\` jobs.
-- Local targets and \`monitor_host\` labels for Ubuntu Server on Hyper-V, Ubuntu WSL2 and Windows 11.
+- `grafana_prometheus_datasource_uid`, using the UID observed in this installation.
+- `prometheus_additional_scrape_configs`, with the `node`, `wsl` and `windows` jobs.
+- Local targets and `monitor_host` labels for Ubuntu Server on Hyper-V, Ubuntu WSL2 and Windows 11.
 
-The real file contains private addresses and installation-specific identifiers, so it must not be published. The repository includes \`inventory/group_vars/local.yml.example\` with illustrative targets. Copy it to \`local.yml\` and enter real values locally.
+The real file contains private addresses and installation-specific identifiers, so it must not be published. The repository includes `inventory/group_vars/local.yml.example` with illustrative targets. Copy it to `local.yml` and enter real values locally.
 
 ## 6.5. Git and repository publication
 
-- \`.gitignore\` excludes the real inventory, local monitoring configuration, credentials and private keys.
-- \`inventory/hosts.ini.example\` and \`inventory/group_vars/local.yml.example\` are tracked templates.
-- Windows download metadata files such as \`AGENTS.md:Zone.Identifier\` and \`AGENTS.md:mshield\` were inspected and removed; the main \`AGENTS.md\` was preserved.
-- The local repository was initialised with \`git init\` and uses the \`main\` branch.
-- The initial commit, \`Initial commit: Infrastructure Monitor\`, was created and pushed to the public GitHub repository.
-- The GitHub remote is \`git@github.com:DegsTerin/infrastructure-monitor.git\`.
-- The local \`main\` branch was configured to track \`origin/main\`.
+- `.gitignore` excludes the real inventory, local monitoring configuration, credentials and private keys.
+- `inventory/hosts.ini.example` and `inventory/group_vars/local.yml.example` are tracked templates.
+- Windows download metadata files such as `AGENTS.md:Zone.Identifier` and `AGENTS.md:mshield` were inspected and removed; the main `AGENTS.md` was preserved.
+- The local repository was initialised with `git init` and uses the `main` branch.
+- The initial commit, `Initial commit: Infrastructure Monitor`, was created and pushed to the public GitHub repository.
+- The GitHub remote is `git@github.com:DegsTerin/infrastructure-monitor.git`.
+- The local `main` branch was configured to track `origin/main`.
 - The GitHub commit author uses the account's noreply email address. Do not add personal email addresses to source files or documentation.
 
-Before every subsequent commit, review \`git status --short --untracked-files=all\`, check ignored local files and scan staged changes for credentials or private infrastructure details.
+Before every subsequent commit, review `git status --short --untracked-files=all`, check ignored local files and scan staged changes for credentials or private infrastructure details.
 
 ## 6.6. Main roles
 
-### \`roles/node_exporter\`
+### `roles/node_exporter`
 
 Defaults:
 
-\`\`\`yaml
+```yaml
 ---
 node_exporter_package: prometheus-node-exporter
 node_exporter_service: prometheus-node-exporter
-\`\`\`
+```
 
 The role installs the Ubuntu package through APT and ensures that the service is started and enabled.
 
-### \`roles/monitoring_stack\`
+### `roles/monitoring_stack`
 
 This role installs and configures Prometheus and Grafana on WSL2. It creates the Prometheus user and group, directories, downloads a release archive with SHA256 verification, installs binaries, writes configuration and a systemd unit, configures the official Grafana APT repository, and provisions the data source and dashboard provider.
 
-The role uses \`prometheus_additional_scrape_configs\` to receive jobs from local configuration. Exporter addresses are not stored in public defaults.
+The role uses `prometheus_additional_scrape_configs` to receive jobs from local configuration. Exporter addresses are not stored in public defaults.
 
-### \`roles/storage_diagnostics\`
+### `roles/storage_diagnostics`
 
-This role validates the disk-usage alert threshold, inspects the root filesystem and the optional \`/data\` mount, calculates root filesystem utilisation and prints capacity information.
+This role validates the disk-usage alert threshold, inspects the root filesystem and the optional `/data` mount, calculates root filesystem utilisation and prints capacity information.
 
-### \`roles/manage_services\`
+### `roles/manage_services`
 
 This role ensures that the SSH and Cron services are started and enabled.
 
-### \`roles/demo_handlers\`
+### `roles/demo_handlers`
 
 This demonstration role creates a temporary file and notifies a handler when the file is created or changed.
 
@@ -423,21 +423,21 @@ This demonstration role creates a temporary file and notifies a handler when the
 
 The main monitoring playbooks are:
 
-- \`playbooks/monitoring.yml\`: applies the \`node_exporter\` role to \`linux_lab\` (the Ubuntu VM).
-- \`playbooks/wsl_monitoring.yml\`: applies the \`node_exporter\` role to the local WSL2 host.
-- \`playbooks/local_monitoring.yml\`: applies the \`monitoring_stack\` role on WSL2.
+- `playbooks/monitoring.yml`: applies the `node_exporter` role to `linux_lab` (the Ubuntu VM).
+- `playbooks/wsl_monitoring.yml`: applies the `node_exporter` role to the local WSL2 host.
+- `playbooks/local_monitoring.yml`: applies the `monitoring_stack` role on WSL2.
 
-The remaining playbooks cover diagnostics, package and service management, directory creation, host identity, local users and handler demonstrations. All 16 playbooks passed \`ansible-playbook <playbook> --syntax-check\` in the latest recorded validation. This checks syntax and structure; it does not execute tasks or prove runtime behaviour.
+The remaining playbooks cover diagnostics, package and service management, directory creation, host identity, local users and handler demonstrations. All 16 playbooks passed `ansible-playbook <playbook> --syntax-check` in the latest recorded validation. This checks syntax and structure; it does not execute tasks or prove runtime behaviour.
 
-The remote connection was tested successfully with \`ansible linux_lab -m ping\`. The inventory structure was:
+The remote connection was tested successfully with `ansible linux_lab -m ping`. The inventory structure was:
 
-\`\`\`text
+```text
 all
 ├── local
 │   └── localhost
 └── linux_lab
     └── lab-ubuntu-srv01
-\`\`\`
+```
 
 ---
 
@@ -445,9 +445,9 @@ all
 
 ## 7.1. Role defaults
 
-The public defaults in \`roles/monitoring_stack/defaults/main.yml\` include:
+The public defaults in `roles/monitoring_stack/defaults/main.yml` include:
 
-\`\`\`yaml
+```yaml
 prometheus_version: "3.16.0"
 prometheus_listen_address: "127.0.0.1:9090"
 prometheus_retention_time: "7d"
@@ -456,17 +456,17 @@ prometheus_additional_scrape_configs: []
 grafana_repository_key: "/etc/apt/keyrings/grafana.asc"
 grafana_http_addr: "127.0.0.1"
 grafana_prometheus_datasource_uid: "PBFA97CFB590B2093"
-\`\`\`
+```
 
 The UID is the value observed and adopted by the current installation. It is not a secret, but a public project should allow it to be overridden per installation. The local configuration also declares it to preserve the data source identity in this instance.
 
-The defaults do not contain lab IP addresses or separate \`prometheus_node_exporter_target\`/\`prometheus_windows_exporter_target\` variables. Additional jobs are supplied by the Git-ignored \`inventory/group_vars/local.yml\`.
+The defaults do not contain lab IP addresses or separate `prometheus_node_exporter_target`/`prometheus_windows_exporter_target` variables. Additional jobs are supplied by the Git-ignored `inventory/group_vars/local.yml`.
 
 ## 7.2. Dynamic template
 
-The current \`roles/monitoring_stack/templates/prometheus.yml.j2\` contains:
+The current `roles/monitoring_stack/templates/prometheus.yml.j2` contains:
 
-\`\`\`jinja2
+```jinja2
 global:
   scrape_interval: {{ prometheus_scrape_interval }}
   evaluation_interval: {{ prometheus_scrape_interval }}
@@ -480,33 +480,33 @@ scrape_configs:
 {% if prometheus_additional_scrape_configs | length > 0 %}
 {{ prometheus_additional_scrape_configs | to_nice_yaml(indent=2) | indent(2, true) }}
 {% endif %}
-\`\`\`
+```
 
-When recreating this template, ensure that the first \`global:\` line has no leading spaces. The tracked template is the source of truth.
+When recreating this template, ensure that the first `global:` line has no leading spaces. The tracked template is the source of truth.
 
-The \`prometheus_additional_scrape_configs\` list receives installation-specific jobs. In the current lab it generates \`node\`, \`wsl\` and \`windows\`, each with a \`monitor_host\` label:
+The `prometheus_additional_scrape_configs` list receives installation-specific jobs. In the current lab it generates `node`, `wsl` and `windows`, each with a `monitor_host` label:
 
-- \`Ubuntu Server - Hyper-V\`
-- \`Ubuntu 24.04 - WSL2\`
-- \`Windows 11 - Laptop\`
+- `Ubuntu Server - Hyper-V`
+- `Ubuntu 24.04 - WSL2`
+- `Windows 11 - Laptop`
 
-The \`prometheus\` job monitors \`127.0.0.1:9090\` and has no \`monitor_host\` label, so it is not counted as a monitored endpoint in the overview dashboard.
+The `prometheus` job monitors `127.0.0.1:9090` and has no `monitor_host` label, so it is not counted as a monitored endpoint in the overview dashboard.
 
 ## 7.3. Rendering and validation
 
-An initial ad-hoc render using \`-e @roles/monitoring_stack/defaults/main.yml\` produced only the Prometheus job because the empty \`prometheus_additional_scrape_configs\` extra variable took precedence over the inventory variable. Do not use that procedure to test local jobs.
+An initial ad-hoc render using `-e @roles/monitoring_stack/defaults/main.yml` produced only the Prometheus job because the empty `prometheus_additional_scrape_configs` extra variable took precedence over the inventory variable. Do not use that procedure to test local jobs.
 
-The validated test supplied only \`prometheus_scrape_interval=30s\`, allowing Ansible to load \`inventory/group_vars/local.yml\` automatically:
+The validated test supplied only `prometheus_scrape_interval=30s`, allowing Ansible to load `inventory/group_vars/local.yml` automatically:
 
-\`\`\`bash
+```bash
 ansible localhost -m ansible.builtin.template \
   -e "prometheus_scrape_interval=30s" \
   -a "src=roles/monitoring_stack/templates/prometheus.yml.j2 dest=/tmp/prometheus-validation.yml"
 
 /usr/local/bin/promtool check config /tmp/prometheus-validation.yml
-\`\`\`
+```
 
-The rendered configuration contained the four expected jobs (\`prometheus\`, \`node\`, \`wsl\`, \`windows\`) and \`promtool\` returned \`SUCCESS\`.
+The rendered configuration contained the four expected jobs (`prometheus`, `node`, `wsl`, `windows`) and `promtool` returned `SUCCESS`.
 
 ## 7.4. Targets after refactoring and restart
 
@@ -514,69 +514,69 @@ After applying the refactored role and restarting services, the check returned:
 
 | Job | Environment | Observed state |
 |---|---|---|
-| \`prometheus\` | Prometheus | \`up\` |
-| \`node\` | Ubuntu Server - Hyper-V | \`up\` |
-| \`wsl\` | Ubuntu 24.04 - WSL2 | \`up\` |
-| \`windows\` | Windows 11 - Laptop | \`up\` |
+| `prometheus` | Prometheus | `up` |
+| `node` | Ubuntu Server - Hyper-V | `up` |
+| `wsl` | Ubuntu 24.04 - WSL2 | `up` |
+| `windows` | Windows 11 - Laptop | `up` |
 
-All targets were \`up\`, with no \`lastError\`.
+All targets were `up`, with no `lastError`.
 
-The query \`up{monitor_host!=""}\` returned exactly the three monitored hosts, each with a value of \`1\`.
+The query `up{monitor_host!=""}` returned exactly the three monitored hosts, each with a value of `1`.
 
 ## 7.5. Confirmed metrics
 
 Linux:
 
-- \`node_cpu_seconds_total\`
-- \`node_memory_MemAvailable_bytes\`
-- \`node_memory_MemTotal_bytes\`
-- \`node_filesystem_avail_bytes\`
-- \`node_filesystem_size_bytes\`
+- `node_cpu_seconds_total`
+- `node_memory_MemAvailable_bytes`
+- `node_memory_MemTotal_bytes`
+- `node_filesystem_avail_bytes`
+- `node_filesystem_size_bytes`
 
 Windows:
 
-- \`windows_cpu_time_seconds_total\`
-- \`windows_memory_physical_free_bytes\`
-- \`windows_memory_physical_total_bytes\`
-- \`windows_logical_disk_free_bytes\`
-- \`windows_logical_disk_size_bytes\`
-- \`windows_os_info\`
+- `windows_cpu_time_seconds_total`
+- `windows_memory_physical_free_bytes`
+- `windows_memory_physical_total_bytes`
+- `windows_logical_disk_free_bytes`
+- `windows_logical_disk_size_bytes`
+- `windows_os_info`
 
-Windows Exporter exposed eight logical processors, with series by \`core\` and \`mode\`. Observed volumes were \`C:\`, \`HarddiskVolume1\` and \`HarddiskVolume4\`. For the initial overview, \`C:\` was selected as the primary volume.
+Windows Exporter exposed eight logical processors, with series by `core` and `mode`. Observed volumes were `C:`, `HarddiskVolume1` and `HarddiskVolume4`. For the initial overview, `C:` was selected as the primary volume.
 
-The Ubuntu Server had mount points \`/\`, \`/boot\`, \`/boot/efi\` and \`/data\`. WSL2 has virtual filesystems and special mounts. The initial dashboard should explicitly filter relevant filesystems and avoid treating \`tmpfs\`, \`overlay\`, \`9p\`, \`rootfs\` and kernel mounts as ordinary physical disks.
+The Ubuntu Server had mount points `/`, `/boot`, `/boot/efi` and `/data`. WSL2 has virtual filesystems and special mounts. The initial dashboard should explicitly filter relevant filesystems and avoid treating `tmpfs`, `overlay`, `9p`, `rootfs` and kernel mounts as ordinary physical disks.
 
 ## 7.6. Tested PromQL queries
 
 ### Availability
 
-\`\`\`promql
+```promql
 up{monitor_host!=""}
-\`\`\`
+```
 
 ### CPU utilisation percentage
 
-\`\`\`promql
+```promql
 100 * (1 - avg by (monitor_host, instance) (rate(node_cpu_seconds_total{monitor_host!="",mode="idle"}[5m])))
 or
 100 * (1 - avg by (monitor_host, instance) (rate(windows_cpu_time_seconds_total{monitor_host!="",mode="idle"}[5m])))
-\`\`\`
+```
 
 ### Memory utilisation percentage
 
-\`\`\`promql
+```promql
 100 * (1 - node_memory_MemAvailable_bytes{monitor_host!=""} / node_memory_MemTotal_bytes{monitor_host!=""})
 or
 100 * (1 - windows_memory_physical_free_bytes{monitor_host!=""} / windows_memory_physical_total_bytes{monitor_host!=""})
-\`\`\`
+```
 
 ### Disk utilisation: Linux root and Windows C:
 
-\`\`\`promql
+```promql
 100 * (1 - node_filesystem_avail_bytes{monitor_host!="",mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{monitor_host!="",mountpoint="/",fstype!~"tmpfs|overlay"})
 or
 100 * (1 - windows_logical_disk_free_bytes{monitor_host!="",volume="C:"} / windows_logical_disk_size_bytes{monitor_host!="",volume="C:"})
-\`\`\`
+```
 
 All three queries were executed and returned data for the three environments.
 
@@ -586,9 +586,9 @@ These are readings from a single query, not targets or a permanent baseline:
 
 | Environment | CPU | Memory used | Selected disk |
 |---|---:|---:|---:|
-| Ubuntu Server - Hyper-V | 0.37% | 11.41% | 29.16% (\`/\`) |
-| Ubuntu 24.04 - WSL2 | 3.42% | 22.10% | 5.65% (\`/\`) |
-| Windows 11 - Laptop | 3.65% | 86.19% | 46.78% (\`C:\`) |
+| Ubuntu Server - Hyper-V | 0.37% | 11.41% | 29.16% (`/`) |
+| Ubuntu 24.04 - WSL2 | 3.42% | 22.10% | 5.65% (`/`) |
+| Windows 11 - Laptop | 3.65% | 86.19% | 46.78% (`C:`) |
 
 Windows memory usage was 86.19% in this sample. This is a point-in-time observation; review the trend before defining alerts.
 
@@ -600,13 +600,13 @@ Windows memory usage was 86.19% in this sample. This is a point-in-time observat
 
 Provisioned data source:
 
-- Name: \`Prometheus\`.
-- Type: \`prometheus\`.
-- URL: \`http://127.0.0.1:9090\`.
+- Name: `Prometheus`.
+- Type: `prometheus`.
+- URL: `http://127.0.0.1:9090`.
 - Set as the default data source.
-- Current installation UID: \`PBFA97CFB590B2093\`.
+- Current installation UID: `PBFA97CFB590B2093`.
 
-The template \`roles/monitoring_stack/templates/prometheus-datasource.yml.j2\` uses the variable \`grafana_prometheus_datasource_uid\`. Its rendering was validated and returned the UID \`PBFA97CFB590B2093\`.
+The template `roles/monitoring_stack/templates/prometheus-datasource.yml.j2` uses the variable `grafana_prometheus_datasource_uid`. Its rendering was validated and returned the UID `PBFA97CFB590B2093`.
 
 ## 8.2. Known dashboards
 
@@ -618,22 +618,22 @@ The template \`roles/monitoring_stack/templates/prometheus-datasource.yml.j2\` u
 
 Template:
 
-\`roles/monitoring_stack/templates/grafana-dashboards-provider.yml.j2\`
+`roles/monitoring_stack/templates/grafana-dashboards-provider.yml.j2`
 
-It defines the \`Infrastructure\` folder and reads dashboard files from \`/var/lib/grafana/dashboards/infrastructure\`.
+It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/grafana/dashboards/infrastructure`.
 
-The Ansible role creates that directory with owner/group \`grafana\` and mode \`0750\`, then installs the provider at \`/etc/grafana/provisioning/dashboards/infrastructure.yml\`, with owner \`root\`, group \`grafana\` and mode \`0640\`. The task notifies the \`Restart Grafana\` handler.
+The Ansible role creates that directory with owner/group `grafana` and mode `0750`, then installs the provider at `/etc/grafana/provisioning/dashboards/infrastructure.yml`, with owner `root`, group `grafana` and mode `0640`. The task notifies the `Restart Grafana` handler.
 
-**State:** [APPLIED]. The playbook ran after these changes, the directory and provider tasks returned \`changed\`, and the \`Restart Grafana\` handler completed successfully. Services remained \`active\`. The provider/folder still needs confirmation through the Grafana API or UI, and a dashboard JSON must be provisioned.
+**State:** [APPLIED]. The playbook ran after these changes, the directory and provider tasks returned `changed`, and the `Restart Grafana` handler completed successfully. Services remained `active`. The provider/folder still needs confirmation through the Grafana API or UI, and a dashboard JSON must be provisioned.
 
-The default \`/etc/grafana/provisioning/dashboards/sample.yaml\` file was inspected and was commented out, with no active provider.
+The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspected and was commented out, with no active provider.
 
 ## 8.4. Next Grafana steps
 
-1. Confirm that \`/etc/grafana/provisioning/dashboards/infrastructure.yml\` exists and that Grafana logs contain no provisioning errors.
-2. Create the central dashboard JSON under \`/var/lib/grafana/dashboards/infrastructure/\`, using the correct data source UID.
+1. Confirm that `/etc/grafana/provisioning/dashboards/infrastructure.yml` exists and that Grafana logs contain no provisioning errors.
+2. Create the central dashboard JSON under `/var/lib/grafana/dashboards/infrastructure/`, using the correct data source UID.
 3. Version the JSON in the repository and provision it through Ansible.
-4. Confirm that Grafana has imported the dashboard into the \`Infrastructure\` folder.
+4. Confirm that Grafana has imported the dashboard into the `Infrastructure` folder.
 5. Validate every panel against real metrics.
 6. Provision alert rules separately, after validating queries, conditions, durations and labels.
 
@@ -656,7 +656,7 @@ The thresholds below are initial suggestions. They are not deployed rules and mu
 
 | Rule | Suggested initial condition | Duration | Severity |
 |---|---|---:|---|
-| Host/exporter unavailable | \`up == 0\` | 2 min | Critical |
+| Host/exporter unavailable | `up == 0` | 2 min | Critical |
 | High CPU | Above 90% | 10 min | Warning |
 | High memory | Above 90% | 10 min | Warning |
 | Disk usage | Above 85% | 5 min | Warning |
@@ -666,10 +666,10 @@ Recommendations:
 
 - Apply common thresholds carefully because Windows, WSL2 and the VM have different usage profiles.
 - Create disk alerts per filesystem/volume, not just per computer.
-- Handle missing metrics as \`Unknown\` or \`No data\` explicitly.
+- Handle missing metrics as `Unknown` or `No data` explicitly.
 - Define grouping, deduplication, silence windows and recovery policies.
 - Avoid notifications on every evaluation; notify on state changes and recovery.
-- Distinguish \`warning\` from \`critical\` severity.
+- Distinguish `warning` from `critical` severity.
 - Test each alert by creating a controlled condition or temporarily using test rules.
 
 Grafana Alerting can provision rules, contact points and policies through files. When implementing it, validate the provisioning format for the installed Grafana 13.3.2 version and run an end-to-end test.
@@ -712,11 +712,11 @@ Evaluate these options before coding:
 2. **Webhook:** Grafana sends events to a small endpoint on Windows. This requires a receiver service, port/firewall configuration and signature/authentication checks. Do not expose that port indiscriminately.
 3. **Hybrid model:** polling for state/health and webhooks for events. This can be more complete but increases complexity.
 
-Do not assume that WSL2's \`127.0.0.1\` is automatically reachable from a Windows application in every configuration. Explicitly test Windows-to-WSL2 access to the Prometheus and Grafana APIs in PowerShell. If WSL2 is stopped or Prometheus does not respond, the Notifier must report \`Unknown\`/monitoring unavailable, not falsely mark every host as \`Down\`.
+Do not assume that WSL2's `127.0.0.1` is automatically reachable from a Windows application in every configuration. Explicitly test Windows-to-WSL2 access to the Prometheus and Grafana APIs in PowerShell. If WSL2 is stopped or Prometheus does not respond, the Notifier must report `Unknown`/monitoring unavailable, not falsely mark every host as `Down`.
 
 ## 10.4. Implementation technology
 
-**Proposal:** C#/.NET using a Windows technology suited to a system-tray application, for example WinForms \`NotifyIcon\` or another suitable desktop interface. The .NET version, distribution model, signing and installer still need to be selected and validated when implementation begins.
+**Proposal:** C#/.NET using a Windows technology suited to a system-tray application, for example WinForms `NotifyIcon` or another suitable desktop interface. The .NET version, distribution model, signing and installer still need to be selected and validated when implementation begins.
 
 Do not start the application before the dashboard is complete and the data/alert contract has been defined. The application must consume a stable, documented contract.
 
@@ -726,7 +726,7 @@ Do not start the application before the dashboard is complete and the data/alert
 
 ## 11.1. Network and exporters
 
-- Prometheus and Grafana listen on the WSL2 loopback interface (\`127.0.0.1\`).
+- Prometheus and Grafana listen on the WSL2 loopback interface (`127.0.0.1`).
 - Windows Exporter listens on port 9182; the firewall rule restricts the source to the current WSL2 IP address.
 - The VM Node Exporter is reached through Windows port forwarding. Keep firewall access restricted to the required source.
 - The firewall rule that depends on the WSL2 IP must be updated if the address changes.
@@ -735,7 +735,7 @@ Do not start the application before the dashboard is complete and the data/alert
 
 ## 11.2. Credentials
 
-- The private SSH key \`~/.ssh/id_ed25519\` is local and must never be committed.
+- The private SSH key `~/.ssh/id_ed25519` is local and must never be committed.
 - Never store become passwords, Grafana passwords, database credentials, API tokens or SNMPv3 community strings in plain text.
 - Use Ansible Vault for automation secrets.
 - For the Notifier, use Windows Credential Manager, DPAPI or an equivalent secure mechanism. Never include tokens in the repository.
@@ -745,7 +745,7 @@ Do not start the application before the dashboard is complete and the data/alert
 
 At a minimum, review and ignore:
 
-\`\`\`gitignore
+```gitignore
 # Local Ansible files and secrets
 inventory/hosts.ini
 inventory/hosts.local.ini
@@ -785,9 +785,9 @@ artifacts/
 .idea/
 .DS_Store
 Thumbs.db
-\`\`\`
+```
 
-Review the repository's actual \`.gitignore\` and adapt the example to the final layout. Also check Git history before publishing changes.
+Review the repository's actual `.gitignore` and adapt the example to the final layout. Also check Git history before publishing changes.
 
 ---
 
@@ -800,7 +800,7 @@ This section records the known sequence. It is a rebuild runbook, but the initia
 1. Confirm that hardware virtualisation is enabled in firmware and Windows.
 2. Enable and validate Hyper-V and WSL2 on Windows 11.
 3. Install Ubuntu 24.04 LTS on WSL2.
-4. Configure WSL to start \`systemd\` and confirm that \`systemctl\` works.
+4. Configure WSL to start `systemd` and confirm that `systemctl` works.
 5. Create the Ubuntu Server 24.04 VM in Hyper-V, using an internal network and a locally reserved/documented IP address.
 6. Update both Ubuntu systems and install the SSH server on the VM.
 7. Create a dedicated administrative Ansible user and configure an SSH key.
@@ -810,7 +810,7 @@ This section records the known sequence. It is a rebuild runbook, but the initia
 
 In PowerShell as Administrator, configure SSH and Node Exporter forwarding using the VM's actual address:
 
-\`\`\`powershell
+```powershell
 Set-Service iphlpsvc -StartupType Automatic
 Start-Service iphlpsvc
 
@@ -819,37 +819,37 @@ netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=2222 conne
 netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=9100 connectaddress=<VM_IP> connectport=9100
 
 netsh interface portproxy show all
-\`\`\`
+```
 
-Create suitable firewall rules, limiting TCP 2222 and 9100 to the required source. Confirm connectivity with \`Test-NetConnection\` and HTTP \`/metrics\`. Do not create unrestricted rules without a reason.
+Create suitable firewall rules, limiting TCP 2222 and 9100 to the required source. Confirm connectivity with `Test-NetConnection` and HTTP `/metrics`. Do not create unrestricted rules without a reason.
 
 ## Phase 2 — Prepare Ansible on WSL2
 
 1. Install Ansible, Python and Git.
 2. Clone or copy the repository.
 3. Create an SSH key for the Ansible user and install the public key on the VM.
-4. Create local \`inventory/hosts.ini\` from the example.
+4. Create local `inventory/hosts.ini` from the example.
 5. Confirm connectivity:
 
-\`\`\`bash
+```bash
 ansible -i inventory/hosts.ini linux_lab -m ping
-\`\`\`
+```
 
-6. Check \`ansible.cfg\`, \`roles_path\`, user, port and key path.
+6. Check `ansible.cfg`, `roles_path`, user, port and key path.
 
 ## Phase 3 — Install Node Exporter
 
 On the Ubuntu VM:
 
-\`\`\`bash
+```bash
 ansible-playbook playbooks/monitoring.yml --ask-become-pass
-\`\`\`
+```
 
 On WSL2:
 
-\`\`\`bash
+```bash
 ansible-playbook playbooks/wsl_monitoring.yml --ask-become-pass
-\`\`\`
+```
 
 Validate the service and endpoint in each environment. For the VM, the endpoint must be reachable through the address forwarded by Windows.
 
@@ -857,72 +857,72 @@ Validate the service and endpoint in each environment. For the VM, the endpoint 
 
 In PowerShell 7 as Administrator, the lab used the official Windows Exporter 0.32.1 MSI:
 
-\`\`\`powershell
+```powershell
 $Url = "https://github.com/prometheus-community/windows_exporter/releases/download/v0.32.1/windows_exporter-0.32.1-amd64.msi"
 $Installer = "$env:TEMP\windows_exporter-0.32.1-amd64.msi"
 
 Invoke-WebRequest -Uri $Url -OutFile $Installer
-Start-Process msiexec.exe -ArgumentList "/i \`"$Installer\`" /passive" -Wait
-\`\`\`
+Start-Process msiexec.exe -ArgumentList "/i `"$Installer`" /passive" -Wait
+```
 
 Validate:
 
-\`\`\`powershell
+```powershell
 Get-Service windows_exporter
 Get-NetTCPConnection -LocalPort 9182 -State Listen
 Invoke-WebRequest http://127.0.0.1:9182/metrics -TimeoutSec 5 | Select-Object -ExpandProperty StatusCode
-\`\`\`
+```
 
-Discover the current WSL2 IP address with \`hostname -I\` and create a TCP 9182 firewall rule with \`-RemoteAddress\` restricted to that address. Then test \`/metrics\` from WSL2 using the current Windows gateway address.
+Discover the current WSL2 IP address with `hostname -I` and create a TCP 9182 firewall rule with `-RemoteAddress` restricted to that address. Then test `/metrics` from WSL2 using the current Windows gateway address.
 
 ## Phase 5 — Install Prometheus and Grafana
 
 On WSL2:
 
-\`\`\`bash
+```bash
 ansible-playbook playbooks/local_monitoring.yml --ask-become-pass
-\`\`\`
+```
 
 The playbook installs Prometheus, validates its configuration, installs Grafana OSS from the official APT repository, and configures the data source and services.
 
 Confirm:
 
-\`\`\`bash
+```bash
 systemctl status prometheus --no-pager
 systemctl status grafana-server --no-pager
 curl -fsS http://127.0.0.1:9090/-/healthy
 curl -fsS http://127.0.0.1:3000/api/health
-\`\`\`
+```
 
 ## Phase 6 — Configure scrape jobs and labels
 
-1. Create \`inventory/group_vars/local.yml\` from the tracked example.
-2. Set \`grafana_prometheus_datasource_uid\` and \`prometheus_additional_scrape_configs\` with local targets and labels.
-3. Keep the \`prometheus\`, \`node\`, \`wsl\` and \`windows\` jobs as this lab's configuration only; the public role accepts a dynamic list of jobs.
-4. Do not publish \`local.yml\`, as it contains private IP addresses and installation-specific identifiers.
+1. Create `inventory/group_vars/local.yml` from the tracked example.
+2. Set `grafana_prometheus_datasource_uid` and `prometheus_additional_scrape_configs` with local targets and labels.
+3. Keep the `prometheus`, `node`, `wsl` and `windows` jobs as this lab's configuration only; the public role accepts a dynamic list of jobs.
+4. Do not publish `local.yml`, as it contains private IP addresses and installation-specific identifiers.
 
 Validate the rendered file before applying:
 
-\`\`\`bash
+```bash
 ansible localhost -m ansible.builtin.template \
   -e "prometheus_scrape_interval=30s" \
   -a "src=roles/monitoring_stack/templates/prometheus.yml.j2 dest=/tmp/prometheus-validation.yml"
 /usr/local/bin/promtool check config /tmp/prometheus-validation.yml
 ansible-playbook playbooks/local_monitoring.yml --ask-become-pass
-\`\`\`
+```
 
 Wait for at least one scrape interval and query:
 
-\`\`\`bash
+```bash
 curl -sG 'http://127.0.0.1:9090/api/v1/query' \
   --data-urlencode 'query=up{monitor_host!=""}'
-\`\`\`
+```
 
-The expected result in this lab is three environments with a value of \`1\`.
+The expected result in this lab is three environments with a value of `1`.
 
 ## Phase 7 — Grafana and dashboards
 
-1. Open \`http://localhost:3000\`.
+1. Open `http://localhost:3000`.
 2. Change the initial password if the default credential is still in use.
 3. Confirm the Prometheus data source.
 4. Import Node Exporter Full (ID 1860), or use a validated version-controlled JSON file.
@@ -932,7 +932,7 @@ The expected result in this lab is three environments with a value of \`1\`.
 
 1. Define thresholds and severities.
 2. Create Grafana alert rules and provision them with Ansible.
-3. Test \`firing\` and \`resolved\` states.
+3. Test `firing` and `resolved` states.
 4. Choose an internal or external contact point.
 5. Define the contract/API consumed by the Windows application.
 6. Implement and test the Notifier, including the case where WSL2/Prometheus is unavailable.
@@ -946,10 +946,10 @@ The expected result in this lab is three environments with a value of \`1\`.
 - [x] Ubuntu Server 24.04 installed on a Hyper-V VM.
 - [x] Ubuntu 24.04 WSL2 operational.
 - [x] Ansible operational on WSL2.
-- [x] Inventory standardised to group \`linux_lab\` and host \`lab-ubuntu-srv01\`.
+- [x] Inventory standardised to group `linux_lab` and host `lab-ubuntu-srv01`.
 - [x] Ansible SSH connection validated after the naming change.
-- [x] All 16 playbooks passed \`--syntax-check\`.
-- [x] Inventory recognised by \`ansible-inventory --graph\`.
+- [x] All 16 playbooks passed `--syntax-check`.
+- [x] Inventory recognised by `ansible-inventory --graph`.
 - [x] SSH/port proxy configured for VM administration.
 - [x] Node Exporter installed on the Ubuntu VM.
 - [x] Node Exporter installed on WSL2.
@@ -959,43 +959,43 @@ The expected result in this lab is three environments with a value of \`1\`.
 - [x] Grafana OSS 13.3.2 installed on WSL2.
 - [x] Prometheus data source provisioned with an explicit UID.
 - [x] Dynamic scrape jobs configured from a local variable.
-- [x] Dynamic configuration rendering tested and validated with \`promtool\`.
-- [x] Scrape jobs for all three environments reached \`UP\` after refactoring.
-- [x] \`monitor_host\` labels applied to all three environments.
+- [x] Dynamic configuration rendering tested and validated with `promtool`.
+- [x] Scrape jobs for all three environments reached `UP` after refactoring.
+- [x] `monitor_host` labels applied to all three environments.
 - [x] CPU, memory and disk queries tested for all three environments.
 - [x] Node Exporter Full dashboard imported manually.
 - [x] Ubuntu Server and Windows 11 fully restarted; WSL2 restarted and validated afterwards.
-- [x] After the full restart, Prometheus, Grafana and WSL Node Exporter services were \`active\`; all four targets (\`prometheus\`, \`node\`, \`wsl\`, \`windows\`) were \`up\`.
+- [x] After the full restart, Prometheus, Grafana and WSL Node Exporter services were `active`; all four targets (`prometheus`, `node`, `wsl`, `windows`) were `up`.
 - [x] The initial repository commit was created and pushed to the public GitHub repository.
 
 ## 13.2. Applied, with functional validation outstanding
 
-- [x] Dashboard provider installed by Ansible at \`/etc/grafana/provisioning/dashboards/infrastructure.yml\`.
-- [x] Dashboard directory created by Ansible at \`/var/lib/grafana/dashboards/infrastructure\`.
+- [x] Dashboard provider installed by Ansible at `/etc/grafana/provisioning/dashboards/infrastructure.yml`.
+- [x] Dashboard directory created by Ansible at `/var/lib/grafana/dashboards/infrastructure`.
 - [ ] Confirm through the Grafana API/UI that the provider and folder loaded without errors.
 - [ ] Add the central dashboard JSON and validate its panels.
 
 ## 13.3. Repository and documentation
 
-- [x] \`.gitignore\` created to protect the real inventory, local configuration and credentials/keys.
-- [x] \`inventory/hosts.ini.example\` created with a documentation-only IP address.
-- [x] \`inventory/group_vars/local.yml\` confirmed as Git-ignored.
+- [x] `.gitignore` created to protect the real inventory, local configuration and credentials/keys.
+- [x] `inventory/hosts.ini.example` created with a documentation-only IP address.
+- [x] `inventory/group_vars/local.yml` confirmed as Git-ignored.
 - [x] Group/host names and playbook names standardised.
-- [x] \`inventory/group_vars/local.yml.example\` created without real addresses.
+- [x] `inventory/group_vars/local.yml.example` created without real addresses.
 - [x] Initial commit created and pushed to GitHub.
 - [x] Public GitHub remote configured over SSH.
 - [ ] Run a fresh full audit after the English (UK) translation and path renaming.
 - [ ] Re-run all Ansible syntax checks after the translation.
-- [ ] Confirm that the local working tree is clean and synchronised with \`origin/main\`.
+- [ ] Confirm that the local working tree is clean and synchronised with `origin/main`.
 
 ## 13.4. Pending implementation
 
-- [ ] Central \`Infrastructure\` dashboard provisioned by Ansible.
+- [ ] Central `Infrastructure` dashboard provisioned by Ansible.
 - [ ] Windows-specific dashboard validated and version-controlled.
 - [ ] Alert rules for availability, CPU, memory and disk.
 - [ ] Contact point and notification policy.
-- [ ] Tests for \`firing\` and \`resolved\` alerts.
-- [ ] Windows system-tray application \`Infrastructure Notifier\`.
+- [ ] Tests for `firing` and `resolved` alerts.
+- [ ] Windows system-tray application `Infrastructure Notifier`.
 - [ ] Notifier detection of Prometheus/Grafana unavailability.
 - [ ] Database integrations.
 - [ ] SNMP integration for switches, routers and other IP devices.
@@ -1016,7 +1016,7 @@ The current repository remains a root-level Ansible project. Do not move files i
 
 A future expansion may introduce:
 
-\`\`\`text
+```text
 infrastructure-monitor/
 ├── AGENTS.md
 ├── README.md
@@ -1044,7 +1044,7 @@ infrastructure-monitor/
 │   └── integrations.md
 └── .github/
     └── workflows/
-\`\`\`
+```
 
 Only introduce these directories when their contents are implemented and validated.
 
@@ -1054,7 +1054,7 @@ Only introduce these directories when their contents are implemented and validat
 2. Complete alert rules and tests.
 3. Develop the Notifier MVP and document its integration contract.
 4. Keep the README aligned with the implemented architecture, prerequisites, installation steps and limitations.
-5. Choose a \`LICENSE\` only after confirming that all dependencies permit the intended use.
+5. Choose a `LICENSE` only after confirming that all dependencies permit the intended use.
 6. Keep example inventories free of private values.
 7. Scan tracked files and Git history for secrets.
 8. Validate a clean installation by following the rebuild guide.
@@ -1063,7 +1063,7 @@ Only introduce these directories when their contents are implemented and validat
 
 ## 14.3. Naming and intellectual property
 
-\`Infrastructure Notifier\` is a working name and may be changed before release.
+`Infrastructure Notifier` is a working name and may be changed before release.
 
 The project may take inspiration from the user experience of a system-tray notifier, but it must have:
 
@@ -1084,12 +1084,12 @@ Perform these in order, without skipping validation:
 1. [ ] Review all translated files and confirm that human-readable content uses English (UK).
 2. [ ] Run a final scan for Portuguese text, excluding third-party identifiers and values that must remain unchanged.
 3. [ ] Re-run the Ansible syntax check for all playbooks.
-4. [ ] Run \`git diff --check\` and inspect all renamed paths and references.
-5. [ ] Confirm that \`inventory/hosts.ini\` and \`inventory/group_vars/local.yml\` remain ignored by Git.
-6. [ ] Confirm through the Grafana API/UI and logs that the \`Infrastructure\` provider has loaded.
+4. [ ] Run `git diff --check` and inspect all renamed paths and references.
+5. [ ] Confirm that `inventory/hosts.ini` and `inventory/group_vars/local.yml` remain ignored by Git.
+6. [ ] Confirm through the Grafana API/UI and logs that the `Infrastructure` provider has loaded.
 7. [ ] Create the central dashboard JSON using the configured data source UID.
 8. [ ] Validate dashboard panels against real metrics.
-9. [ ] Provision alert rules and test \`firing\` and \`resolved\` states.
+9. [ ] Provision alert rules and test `firing` and `resolved` states.
 10. [ ] Define the Notifier integration contract and start the Windows MVP.
 11. [ ] Run a full clean rebuild before preparing a tagged release.
 
@@ -1120,5 +1120,5 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 |---|---|---|
 | 0.1.0 | 28/11/2026 | Initial record of the validated lab, current/target architecture, Ansible/Prometheus/Grafana configuration, provider status, tested metrics, Notifier plan and release outline. |
 | 0.1.1 | 28/11/2026 | Standardised generic naming in the documentation; removed product-specific references from application examples; introduced generic inventory group, host and variable names. |
-| 0.1.2 | 28/11/2026 | Recorded the inventory refactor to \`linux_lab\`/\`lab-ubuntu-srv01\`, generic playbooks, public inventory example, local-only scrape configuration, dynamic Prometheus template, parameterised data source UID, dashboard provider and post-restart target validation. |
+| 0.1.2 | 28/11/2026 | Recorded the inventory refactor to `linux_lab`/`lab-ubuntu-srv01`, generic playbooks, public inventory example, local-only scrape configuration, dynamic Prometheus template, parameterised data source UID, dashboard provider and post-restart target validation. |
 | 0.2.0 | 29/11/2026 | Translated the dossier into English (UK), updated repository publication status, standardised playbook/role names and variables, and aligned documented paths with the repository. |
