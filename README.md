@@ -4,7 +4,7 @@ A modular and extensible platform for IT infrastructure monitoring and configura
 
 The project uses Prometheus, Grafana and Ansible to collect, organise and visualise system and service metrics. Its architecture is designed to support integrations with servers, computers, databases, applications and network equipment.
 
-> **Project status:** a working lab monitors Ubuntu Server, Ubuntu on WSL2 and Windows 11. Infrastructure Overview dashboard version 0.3.4 has been provisioned. Four Grafana-managed alert rules, a local Loki state-history backend and a dashboard incident-history panel have been added to Ansible provisioning; deployment and functional validation are pending. Contact points and the Infrastructure Notifier remain under development.
+> **Project status:** a working lab monitors Ubuntu Server, Ubuntu on WSL2 and Windows 11. The four Grafana-managed alert rules and local Loki state-history backend have been deployed and functionally validated with a real exporter outage and recovery. The dashboard incident-history panel is being changed from a log list to a structured table. Contact points and the Infrastructure Notifier remain under development.
 
 ## Objectives
 
@@ -63,7 +63,7 @@ The planned architecture does not mean that every integration has already been i
 |---|---|---|
 | Prometheus | Metrics collection and storage | Implemented |
 | Grafana OSS | Dashboards and visualisation | Implemented |
-| Grafana Loki | Grafana-managed alert state history | Provisioned, pending validation |
+| Grafana Loki | Grafana-managed alert state history | Implemented and functionally validated |
 | Ansible | Configuration automation | Implemented, evolving |
 | Node Exporter | Linux metrics | Implemented |
 | Windows Exporter | Windows metrics | Implemented |
@@ -241,11 +241,11 @@ Grafana is available at http://localhost:3000, subject to the local configuratio
 
 ## Dashboards and alerting
 
-Grafana has provisioned Prometheus and Loki data sources, a dashboard provider, four Grafana-managed infrastructure alert rules and a version-controlled Infrastructure Overview dashboard. Loki stores Grafana alert state transitions for 30 days. The dashboard includes an event-history panel showing the time, rule identifiers, previous/current state, severity, type, host, origin, source, target and details. Live deployment and functional validation of the alert rules and history backend are still pending.
+Grafana has provisioned Prometheus and Loki data sources, a dashboard provider, four Grafana-managed infrastructure alert rules and a version-controlled Infrastructure Overview dashboard. Loki stores Grafana alert state transitions for 30 days. A real exporter outage and recovery were detected and recorded in Loki. The event-history panel is being updated to a table with one row per transition and columns for date/time, alert, ID, UID, previous/current state, severity, type, host, origin, source, job, target, resource and details. Deployment of this table layout is pending.
 
 The following work is still outstanding:
 
-- Live validation of the four alert rules and the dashboard event-history panel.
+- Deploy and visually validate the new table layout for the dashboard event-history panel.
 - Review the initial thresholds against the lab workload, especially Windows memory utilisation.
 - Contact points and notification policies for outbound notifications.
 - A version-controlled Windows-specific dashboard.
@@ -277,7 +277,7 @@ Read it before changing the infrastructure or automation.
 | 2 | Prometheus and Grafana | Complete |
 | 3 | Ansible automation | In progress |
 | 4 | Infrastructure Overview dashboard | Provisioned; viewport and panel validation in progress |
-| 5 | Grafana alert rules and event history | Provisioning created; live validation pending |
+| 5 | Grafana alert rules and event history | Alert transitions validated; table layout pending deployment |
 | 6 | Infrastructure Notifier for Windows | Planned |
 | 7 | Database integrations | Planned |
 | 8 | SNMP network monitoring | Planned |
