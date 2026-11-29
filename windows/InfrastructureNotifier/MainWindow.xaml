@@ -6,7 +6,8 @@
         Width="1000"
         MinHeight="420"
         MinWidth="720"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        Closing="OnClosing">
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
             <TextBlock FontSize="24" FontWeight="SemiBold" Text="Infrastructure Notifier" />
