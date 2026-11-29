@@ -12,7 +12,7 @@ The direction shares broad design principles with the user's DB-Notifier project
 
 ## Product mark
 
-The original IT-Notifier mark depicts three infrastructure server units with a notification bell and a separate health indicator. The source SVG is `windows/InfraNotifier/Assets/IT-Notifier-Mark.svg`; the Windows tray icon is rendered from the corresponding geometry in `TrayIconFactory`.
+The IT-Notifier mark depicts three open server units with a prominent notification bell in the foreground. The rack remains cyan-blue and the bell itself changes colour for Healthy, Warning, Critical or Unknown. The source SVG is `windows/InfraNotifier/Assets/IT-Notifier-Mark.svg`; the Windows header, window icon and tray icon share the geometry rendered by `TrayIconFactory`.
 
 The symbol deliberately differs from DB-Notifier's database-cylinder mark:
 
@@ -21,7 +21,7 @@ The symbol deliberately differs from DB-Notifier's database-cylinder mark:
 - The bell communicates notifications; the small state indicator changes with Healthy, Warning, Critical or Unknown.
 - The blue identity remains constant. The semantic state colour must not recolour the whole product mark.
 
-The same symbol should eventually be supplied in multi-resolution ICO form for the executable, window/taskbar, tray and notification surfaces. Status variants must retain a neutral/unknown fallback.
+The same symbol is used in the WPF header, window icon and system tray. It should eventually be supplied in multi-resolution ICO form for packaged executable and notification surfaces. Status variants must retain a neutral/unknown fallback.
 
 ## Visual tokens
 
