@@ -625,7 +625,7 @@ It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/
 
 The Ansible role creates that directory with owner/group `grafana` and mode `0750`, then installs the provider at `/etc/grafana/provisioning/dashboards/infrastructure.yml`, with owner `root`, group `grafana` and mode `0640`. The task notifies the `Restart Grafana` handler.
 
-**State:** [APPLIED]. The playbook ran after these changes, the directory and provider tasks returned `changed`, and the `Restart Grafana` handler completed successfully. Services remained `active`. The provider/folder still needs confirmation through the Grafana API or UI, and a dashboard JSON must be provisioned.
+**State:** [APPLIED]. The playbook ran after these changes, the directory and provider tasks returned `changed`, and the `Restart Grafana` handler completed successfully. Services remained `active`. The provider/folder still needs confirmation through the Grafana API or UI. The Infrastructure Overview dashboard JSON template and Ansible deployment task are [CREATED]; deployment and panel validation remain pending.
 
 The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspected and was commented out, with no active provider.
 
