@@ -16,10 +16,25 @@ internal static class TrayIconFactory
 {
     private static readonly int[] IconSizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 
+    public static Color GetStatusColor(string status) =>
+        status switch
+        {
+            "Healthy" => Color.FromArgb(32, 214, 91),
+            "Warning" => Color.FromArgb(242, 163, 59),
+            "Critical" => Color.FromArgb(239, 68, 68),
+            _ => Color.FromArgb(148, 166, 178)
+        };
+
     public static Icon Create(Color statusColour)
     {
         using var iconStream = CreateIconStream(statusColour);
-        using var sourceIcon = new Icon(iconStream);
+        var requestedSize = System.Windows.Forms.SystemInformation.SmallIconSize;
+        if (requestedSize.Width <= 0 || requestedSize.Height <= 0)
+            requestedSize = new Size(16, 16);
+
+        // Icon(Stream) chooses the smallest entry. Request the current Windows
+        // small-icon metric so 125%/150% scaling does not enlarge a 16px frame.
+        using var sourceIcon = new Icon(iconStream, requestedSize);
         return (Icon)sourceIcon.Clone();
     }
 
