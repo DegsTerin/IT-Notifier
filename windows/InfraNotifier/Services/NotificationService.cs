@@ -48,13 +48,24 @@ public sealed class NotificationService
         if (alert.Transition == "Resolved")
         {
             if (_options.RecoverySoundEnabled)
-                SystemSounds.Asterisk.Play();
+                ResolveSound(_options.RecoverySound, SystemSounds.Asterisk).Play();
             return;
         }
 
         if (alert.Severity.Equals("Critical", StringComparison.OrdinalIgnoreCase))
-            SystemSounds.Hand.Play();
+            ResolveSound(_options.CriticalSound, SystemSounds.Hand).Play();
         else
-            SystemSounds.Exclamation.Play();
+            ResolveSound(_options.WarningSound, SystemSounds.Exclamation).Play();
     }
+
+    private static SystemSound ResolveSound(string? name, SystemSound fallback) =>
+        name?.Trim().ToLowerInvariant() switch
+        {
+            "asterisk" => SystemSounds.Asterisk,
+            "beep" => SystemSounds.Beep,
+            "exclamation" => SystemSounds.Exclamation,
+            "hand" => SystemSounds.Hand,
+            "question" => SystemSounds.Question,
+            _ => fallback
+        };
 }
