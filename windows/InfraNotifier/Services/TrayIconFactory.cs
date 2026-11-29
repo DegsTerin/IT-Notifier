@@ -11,7 +11,7 @@ namespace InfraNotifier.Services;
 /// <summary>
 /// Single source of truth for the IT-Notifier mark. The rack fills most of the
 /// canvas and the status-coloured bell is rendered in front, separated by transparency.
-/// Geometry and line widths are tuned for legibility in small ICO frames; the bell is slightly reduced.
+/// Geometry and line widths are tuned for legibility in small ICO frames; the bell is reduced and positioned lower-right.
 /// </summary>
 internal static class TrayIconFactory
 {
@@ -230,23 +230,25 @@ internal static class TrayIconFactory
             clapperSize,
             clapperSize);
 
-        // Reduce the bell by 18%, keeping its centre and foreground position.
-        // The rack remains full-size and more visible around the smaller bell.
-        const float bellScale = 0.82f;
+        // Reduce the current bell by a further 20% (0.82 x 0.80)
+        // and place it in the lower-right quadrant. The rack stays full-size.
+        const float bellScale = 0.656f;
         const float bellPivotX = 80f;
         const float bellPivotY = 76f;
-        using var shrinkMatrix = new Matrix(
+        const float bellOffsetX = 8f;
+        const float bellOffsetY = 8f;
+        using var placementMatrix = new Matrix(
             bellScale,
             0,
             0,
             bellScale,
-            bellPivotX * (1 - bellScale),
-            bellPivotY * (1 - bellScale));
-        bell.Transform(shrinkMatrix);
+            bellPivotX * (1 - bellScale) + bellOffsetX,
+            bellPivotY * (1 - bellScale) + bellOffsetY);
+        bell.Transform(placementMatrix);
 
         using var clapper = new GraphicsPath();
         clapper.AddEllipse(clapperBounds);
-        clapper.Transform(shrinkMatrix);
+        clapper.Transform(placementMatrix);
 
         // The transparent moat follows the reduced bell and clapper.
         // The underlying light or dark surface remains visible through it.
