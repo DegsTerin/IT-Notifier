@@ -4,7 +4,7 @@ A modular and extensible platform for IT infrastructure monitoring and configura
 
 The project uses Prometheus, Grafana and Ansible to collect, organise and visualise system and service metrics. Its architecture is designed to support integrations with servers, computers, databases, applications and network equipment.
 
-> **Project status:** a working lab monitors Ubuntu Server, Ubuntu on WSL2 and Windows 11. The Infrastructure Overview dashboard has been provisioned and is displaying metrics from all three environments. A balanced layout revision is being prepared to improve chart and storage-panel readability while preserving the simplified dashboard. Alerting rules and the Infrastructure Notifier application remain under development.
+> **Project status:** a working lab monitors Ubuntu Server, Ubuntu on WSL2 and Windows 11. Infrastructure Overview dashboard version 0.3.4 has been provisioned. Four Grafana-managed alert rules, a local Loki state-history backend and a dashboard incident-history panel have been added to Ansible provisioning; deployment and functional validation are pending. Contact points and the Infrastructure Notifier remain under development.
 
 ## Objectives
 
@@ -208,7 +208,7 @@ Use this step when WSL2 is also to be monitored and Ansible is running inside th
 ansible-playbook playbooks/local_monitoring.yml --ask-become-pass
 ```
 
-The monitoring_stack role installs and configures Prometheus and Grafana, provisions the Prometheus data source and dashboard provider, and deploys the version-controlled Infrastructure Overview dashboard. Additional scrape configuration is loaded from inventory/group_vars/local.yml.
+The monitoring_stack role installs and configures Prometheus, Grafana and a local Loki instance for Grafana-managed alert state history. It provisions Prometheus and Loki data sources, four infrastructure alert rules, the dashboard provider and the version-controlled Infrastructure Overview dashboard. Additional scrape configuration is loaded from inventory/group_vars/local.yml.
 
 ### 8. Install Windows Exporter
 
@@ -239,15 +239,15 @@ Grafana is available at http://localhost:3000, subject to the local configuratio
 
 ## Dashboards and alerting
 
-Grafana has a provisioned Prometheus data source and a configured dashboard provider. The Node Exporter Full dashboard was imported manually while building the lab. The Ansible role now provisions a version-controlled Infrastructure Overview dashboard with endpoint health and cross-platform CPU, memory and filesystem panels. It has been created but still requires deployment and validation against live data.
+Grafana has provisioned Prometheus and Loki data sources, a dashboard provider, four Grafana-managed infrastructure alert rules and a version-controlled Infrastructure Overview dashboard. Loki stores Grafana alert state transitions for 30 days. The dashboard includes an event-history panel showing the time, rule identifiers, previous/current state, severity, type, host, origin, source, target and details. Live deployment and functional validation of the alert rules and history backend are still pending.
 
 The following work is still outstanding:
 
-- Live validation of the refined Infrastructure Overview dashboard, its status indicators and resource panels.
+- Live validation of the four alert rules and the dashboard event-history panel.
+- Review the initial thresholds against the lab workload, especially Windows memory utilisation.
+- Contact points and notification policies for outbound notifications.
 - A version-controlled Windows-specific dashboard.
-- Alerting rules for availability, CPU, memory and disk usage.
-- Contact points and notification policies.
-- Documented tests for firing, resolved and notification states.
+- Documented tests for firing, recovery and notification delivery.
 
 ## Security
 
@@ -255,7 +255,7 @@ The following work is still outstanding:
 - Keep local inventories and configuration files out of Git.
 - Use Ansible Vault for automation secrets.
 - Restrict exporter ports by firewall and source address.
-- Do not expose Prometheus or Grafana directly to the Internet.
+- Do not expose Prometheus, Grafana or Loki directly to the Internet. Loki is configured for loopback access only and has no built-in authentication in this local setup.
 - Use accounts with the least privileges required.
 - Review files and Git history before publishing changes.
 
@@ -274,8 +274,8 @@ Read it before changing the infrastructure or automation.
 | 1 | Linux and Windows lab | Complete |
 | 2 | Prometheus and Grafana | Complete |
 | 3 | Ansible automation | In progress |
-| 4 | Infrastructure Overview dashboard | Created, pending live validation |
-| 5 | Alerting rules and notifications | Pending |
+| 4 | Infrastructure Overview dashboard | Provisioned; viewport and panel validation in progress |
+| 5 | Grafana alert rules and event history | Provisioning created; live validation pending |
 | 6 | Infrastructure Notifier for Windows | Planned |
 | 7 | Database integrations | Planned |
 | 8 | SNMP network monitoring | Planned |
