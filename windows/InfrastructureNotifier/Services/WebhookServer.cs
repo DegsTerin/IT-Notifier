@@ -99,9 +99,15 @@ public sealed class WebhookServer : IAsyncDisposable
         var labels = GetObject(item, "labels");
         var annotations = GetObject(item, "annotations");
 
-        var fingerprint = GetString(item, "fingerprint")
-            ?? GetString(labels, "alertname")
-            ?? Guid.NewGuid().ToString("N");
+        var fingerprint = GetString(item, "fingerprint");
+        if (string.IsNullOrWhiteSpace(fingerprint))
+        {
+            var fingerprintInput = labels.ValueKind == JsonValueKind.Object
+                ? labels.GetRawText()
+                : item.GetRawText();
+            fingerprint = Convert.ToHexString(
+                SHA256.HashData(Encoding.UTF8.GetBytes(fingerprintInput)));
+        }
         var title = GetString(labels, "alertname") ?? "Infrastructure alert";
         var severity = (GetString(labels, "severity") ?? "warning").ToLowerInvariant();
         var state = (GetString(item, "status") ?? "firing").ToLowerInvariant();
