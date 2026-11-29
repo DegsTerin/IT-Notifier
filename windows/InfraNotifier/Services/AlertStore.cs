@@ -73,10 +73,21 @@ public sealed class AlertStore
         using var connection = OpenConnection();
         using var transaction = connection.BeginTransaction();
 
-        var previous = Aggregate(ReadSourceAlerts(connection, transaction));
+        var previousRows = ReadSourceAlerts(connection, transaction);
+        var previousTracked = Aggregate(previousRows.Where(alert =>
+            ReadMeta(connection, transaction, BaselineMetaKey(alert.Source)) == "true"));
+
+        var newlyBaselinedSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var snapshot in snapshots.Where(item => item.IsAvailable))
         {
+            var baselineKey = BaselineMetaKey(snapshot.Name);
+            if (ReadMeta(connection, transaction, baselineKey) != "true")
+            {
+                newlyBaselinedSources.Add(snapshot.Name);
+                WriteMeta(connection, transaction, baselineKey, "true");
+            }
+
             using (var delete = connection.CreateCommand())
             {
                 delete.Transaction = transaction;
@@ -107,43 +118,39 @@ public sealed class AlertStore
             }
         }
 
-        var current = Aggregate(ReadSourceAlerts(connection, transaction));
+        var currentRows = ReadSourceAlerts(connection, transaction);
+        var current = Aggregate(currentRows);
+        var trackedCurrent = Aggregate(currentRows.Where(alert =>
+            !newlyBaselinedSources.Contains(alert.Source) &&
+            ReadMeta(connection, transaction, BaselineMetaKey(alert.Source)) == "true"));
+
         var changes = new List<AlertEvent>();
-        var baselineInitialised = ReadMeta(connection, transaction, "baseline_initialised") == "true";
+        var now = DateTimeOffset.UtcNow;
 
-        if (!baselineInitialised && snapshots.Any(item => item.IsAvailable))
+        foreach (var pair in trackedCurrent)
         {
-            WriteMeta(connection, transaction, "baseline_initialised", "true");
-        }
-        else if (baselineInitialised)
-        {
-            var now = DateTimeOffset.UtcNow;
-
-            foreach (var pair in current)
+            if (!previousTracked.TryGetValue(pair.Key, out var oldAlert))
             {
-                if (!previous.TryGetValue(pair.Key, out var oldAlert))
-                {
-                    var transition = pair.Value.State == "Pending" ? "Pending" : "Firing";
-                    if (!pair.Value.IsSuppressed)
-                        changes.Add(CreateEvent(pair.Value, transition, now));
-                    continue;
-                }
-
-                if (SeverityRank(pair.Value.Severity) > SeverityRank(oldAlert.Severity))
-                    changes.Add(CreateEvent(pair.Value, "Escalated", now));
-                else if (oldAlert.State == "Pending" && pair.Value.State == "Firing")
-                    changes.Add(CreateEvent(pair.Value, "Firing", now));
+                var transition = pair.Value.State == "Pending" ? "Pending" : "Firing";
+                if (!pair.Value.IsSuppressed)
+                    changes.Add(CreateEvent(pair.Value, transition, now));
+                continue;
             }
 
-            foreach (var pair in previous)
-            {
-                if (!current.ContainsKey(pair.Key))
-                    changes.Add(CreateEvent(pair.Value, "Resolved", now));
-            }
-
-            foreach (var change in changes)
-                InsertEvent(connection, transaction, change);
+            if (SeverityRank(pair.Value.Severity) > SeverityRank(oldAlert.Severity))
+                changes.Add(CreateEvent(pair.Value, "Escalated", now));
+            else if (oldAlert.State == "Pending" && pair.Value.State == "Firing")
+                changes.Add(CreateEvent(pair.Value, "Firing", now));
         }
+
+        foreach (var pair in previousTracked)
+        {
+            if (!trackedCurrent.ContainsKey(pair.Key))
+                changes.Add(CreateEvent(pair.Value, "Resolved", now));
+        }
+
+        foreach (var change in changes)
+            InsertEvent(connection, transaction, change);
 
         var cutoff = DateTimeOffset.UtcNow.AddDays(-_retentionDays);
         using (var prune = connection.CreateCommand())
@@ -301,6 +308,9 @@ public sealed class AlertStore
         command.Parameters.AddWithValue("$occurred", alert.OccurredAt.ToString("O", CultureInfo.InvariantCulture));
         command.ExecuteNonQuery();
     }
+
+    private static string BaselineMetaKey(string source) =>
+        "baseline_initialised:" + source.Trim().ToLowerInvariant();
 
     private static string? ReadMeta(SqliteConnection connection, SqliteTransaction transaction, string key)
     {
