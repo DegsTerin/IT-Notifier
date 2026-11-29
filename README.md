@@ -68,7 +68,7 @@ The planned architecture does not mean that every integration has already been i
 | Node Exporter | Linux metrics | Implemented |
 | Windows Exporter | Windows metrics | Implemented |
 | Hyper-V | Lab virtualisation | In use in the lab |
-| C# / .NET | Infrastructure Notifier application | Planned |
+| C# / .NET 10 | Infrastructure Notifier Windows application | MVP scaffold created; build validation pending |
 
 ## Currently monitored environments
 
@@ -116,7 +116,7 @@ Infrastructure Notifier is the working name for a Windows application inspired b
 - Shortcut to open the Grafana dashboard.
 - Optional automatic start-up with Windows.
 
-The application is planned in C#/.NET and has not yet been developed. It will be an independent implementation, with no copied code or proprietary resources from third-party products and no product affiliation.
+An initial WPF/.NET 10 project scaffold has been created under `windows/InfrastructureNotifier`. The first implementation includes an embedded ASP.NET Core webhook receiver, Grafana and Alertmanager routes, a shared alert event model, SQLite event persistence, a system-tray icon, and initial balloon/sound feedback. It has not yet been built or run on Windows. Native Windows toast notifications, full source payload validation, secure settings, installer and end-to-end integration remain outstanding. The application is an independent implementation, with no copied code or proprietary resources from third-party products and no product affiliation.
 
 ## Repository structure
 
