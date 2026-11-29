@@ -111,7 +111,7 @@ internal static class ThemeManager
 
             var dictionaries = application.Resources.MergedDictionaries;
             var existing = dictionaries.FirstOrDefault(dictionary =>
-                dictionary.Source?.OriginalString.StartsWith("Themes/", StringComparison.OrdinalIgnoreCase) == true);
+                dictionary.Contains("WindowBackgroundBrush"));
 
             if (existing is not null &&
                 string.Equals(existing.Source?.OriginalString, source, StringComparison.OrdinalIgnoreCase))
@@ -120,12 +120,16 @@ internal static class ThemeManager
             }
 
             if (existing is not null)
-                dictionaries.Remove(existing);
-
-            dictionaries.Insert(0, new ResourceDictionary
             {
-                Source = new Uri(source, UriKind.Relative)
-            });
+                existing.Source = new Uri(source, UriKind.Relative);
+            }
+            else
+            {
+                dictionaries.Insert(0, new ResourceDictionary
+                {
+                    Source = new Uri(source, UriKind.Relative)
+                });
+            }
         }
 
         if (application.Dispatcher.CheckAccess())
