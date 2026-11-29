@@ -4,7 +4,7 @@ A modular and extensible platform for IT infrastructure monitoring and configura
 
 The project uses Prometheus, Grafana and Ansible to collect, organise and visualise system and service metrics. Its architecture is designed to support integrations with servers, computers, databases, applications and network equipment.
 
-> **Project status:** a working lab monitors Ubuntu Server, Ubuntu on WSL2 and Windows 11. The Infrastructure Overview dashboard has been provisioned and is displaying metrics from all three environments. A compact single-screen layout revision is being prepared for deployment. Alerting rules and the Infrastructure Notifier application remain under development.
+> **Project status:** a working lab monitors Ubuntu Server, Ubuntu on WSL2 and Windows 11. The Infrastructure Overview dashboard has been provisioned and is displaying metrics from all three environments. A balanced layout revision is being prepared to improve chart and storage-panel readability while preserving the simplified dashboard. Alerting rules and the Infrastructure Notifier application remain under development.
 
 ## Objectives
 
