@@ -13,15 +13,24 @@ public sealed class AlertStore
 
     public string DatabasePath { get; }
 
-    public AlertStore(int retentionDays)
+    public AlertStore(int retentionDays, string? databasePath = null)
     {
         _retentionDays = Math.Clamp(retentionDays, 1, 3650);
-        var directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Infra-Notifier");
-
-        Directory.CreateDirectory(directory);
-        DatabasePath = Path.Combine(directory, "events.db");
+        if (string.IsNullOrWhiteSpace(databasePath))
+        {
+            var directory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Infra-Notifier");
+            Directory.CreateDirectory(directory);
+            DatabasePath = Path.Combine(directory, "events.db");
+        }
+        else
+        {
+            DatabasePath = Path.GetFullPath(databasePath);
+            var directory = Path.GetDirectoryName(DatabasePath)
+                ?? throw new ArgumentException("The database path must include a directory.", nameof(databasePath));
+            Directory.CreateDirectory(directory);
+        }
         _connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = DatabasePath,
