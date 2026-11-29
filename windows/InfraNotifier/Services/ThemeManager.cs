@@ -9,7 +9,7 @@ internal static class ThemeManager
 {
     private const int SettingsSchemaVersion = 2;
     private const string ThemeRegistryPath =
-        @"HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+        @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
     private static readonly string SettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Infra-Notifier",
