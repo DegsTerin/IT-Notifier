@@ -182,6 +182,13 @@ public partial class App : System.Windows.Application
             }
 
             menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 5, 8, 5) });
+            menu.Items.Add(new Forms.ToolStripMenuItem("Exit demo mode and restart normally", null,
+                (_, _) => RestartWithoutDemoMode())
+            {
+                Padding = new Forms.Padding(12, 8, 12, 8),
+                Font = new Font("Segoe UI Semibold", 9f)
+            });
+            menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 5, 8, 5) });
         }
 
         menu.Items.Add(new Forms.ToolStripMenuItem("Open Infrastructure Notifier", null, (_, _) => ShowWindow())
@@ -283,6 +290,32 @@ public partial class App : System.Windows.Application
         finally
         {
             _isRefreshing = false;
+        }
+    }
+
+    private void RestartWithoutDemoMode()
+    {
+        try
+        {
+            var executablePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(executablePath))
+                throw new InvalidOperationException("The application executable path could not be determined.");
+
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = executablePath,
+                UseShellExecute = true
+            });
+
+            Shutdown();
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(
+                "The application could not restart without demo mode. Close it and launch it again without the --demo argument.\n\n" + ex.Message,
+                "Exit demo mode",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
     }
 
