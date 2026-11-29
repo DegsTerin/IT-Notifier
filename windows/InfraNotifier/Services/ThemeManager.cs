@@ -7,8 +7,9 @@ namespace InfraNotifier.Services;
 
 internal static class ThemeManager
 {
+    private const int SettingsSchemaVersion = 2;
     private const string ThemeRegistryPath =
-        @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+        @"HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
     private static readonly string SettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Infra-Notifier",
@@ -28,18 +29,33 @@ internal static class ThemeManager
             if (File.Exists(SettingsPath))
             {
                 using var document = JsonDocument.Parse(File.ReadAllText(SettingsPath));
-                if (document.RootElement.TryGetProperty("Theme", out var themeElement) &&
+                var root = document.RootElement;
+                var hasCurrentSchema =
+                    root.TryGetProperty("Version", out var versionElement) &&
+                    versionElement.ValueKind == JsonValueKind.Number &&
+                    versionElement.GetInt32() == SettingsSchemaVersion;
+
+                if (hasCurrentSchema &&
+                    root.TryGetProperty("Theme", out var themeElement) &&
                     themeElement.ValueKind == JsonValueKind.String)
                 {
                     var saved = themeElement.GetString();
                     if (IsValidPreference(saved))
                         Preference = saved!;
                 }
+                else
+                {
+                    // Older builds persisted "Light" as the initial preference.
+                    // Migrate that legacy value to the requested Windows-following default once.
+                    Preference = "System";
+                    SavePreference();
+                }
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             Preference = "System";
+            System.Diagnostics.Debug.WriteLine("Could not read theme preference: " + ex.Message);
         }
 
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
@@ -53,7 +69,12 @@ internal static class ThemeManager
             throw new ArgumentException("Theme must be System, Light or Dark.", nameof(preference));
 
         Preference = preference;
+        SavePreference();
+        Apply();
+    }
 
+    private static void SavePreference()
+    {
         try
         {
             var directory = Path.GetDirectoryName(SettingsPath)!;
@@ -61,7 +82,11 @@ internal static class ThemeManager
             var temporaryPath = SettingsPath + ".tmp";
             File.WriteAllText(
                 temporaryPath,
-                JsonSerializer.Serialize(new { Theme = Preference }, new JsonSerializerOptions
+                JsonSerializer.Serialize(new
+                {
+                    Version = SettingsSchemaVersion,
+                    Theme = Preference
+                }, new JsonSerializerOptions
                 {
                     WriteIndented = true
                 }));
@@ -71,8 +96,6 @@ internal static class ThemeManager
         {
             System.Diagnostics.Debug.WriteLine("Could not save theme preference: " + ex.Message);
         }
-
-        Apply();
     }
 
     private static bool IsValidPreference(string? value) =>
@@ -85,8 +108,9 @@ internal static class ThemeManager
             return Registry.GetValue(ThemeRegistryPath, "AppsUseLightTheme", 1) is not int value ||
                    value != 0;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine("Could not read Windows app theme: " + ex.Message);
             return true;
         }
     }
@@ -110,26 +134,24 @@ internal static class ThemeManager
             var source = isDark ? "Themes/Dark.xaml" : "Themes/Light.xaml";
 
             var dictionaries = application.Resources.MergedDictionaries;
-            var existing = dictionaries.FirstOrDefault(dictionary =>
-                dictionary.Contains("WindowBackgroundBrush"));
 
-            if (existing is not null &&
-                string.Equals(existing.Source?.OriginalString, source, StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
+            // Both current theme dictionaries define ColourCanvasBrush. The old
+            // WindowBackgroundBrush lookup never matched, leaving Light.xaml in
+            // the collection and allowing it to override the newly inserted theme.
+            var existing = dictionaries.FirstOrDefault(dictionary =>
+                dictionary.Contains("ColourCanvasBrush"));
 
             if (existing is not null)
             {
-                existing.Source = new Uri(source, UriKind.Relative);
+                if (!string.Equals(existing.Source?.OriginalString, source, StringComparison.OrdinalIgnoreCase))
+                    existing.Source = new Uri(source, UriKind.Relative);
+                return;
             }
-            else
+
+            dictionaries.Add(new ResourceDictionary
             {
-                dictionaries.Insert(0, new ResourceDictionary
-                {
-                    Source = new Uri(source, UriKind.Relative)
-                });
-            }
+                Source = new Uri(source, UriKind.Relative)
+            });
         }
 
         if (application.Dispatcher.CheckAccess())
