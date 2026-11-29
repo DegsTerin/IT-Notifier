@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Infrastructure Notifier"
-        Width="1320"
-        Height="840"
-        MinWidth="1060"
-        MinHeight="700"
+        Width="1480"
+        Height="920"
+        MinWidth="1180"
+        MinHeight="760"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource ColourCanvasBrush}"
         Foreground="{DynamicResource ColourTextPrimaryBrush}"
@@ -13,22 +13,22 @@
         Closing="OnClosing">
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="72" />
+            <RowDefinition Height="86" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="30" />
+            <RowDefinition Height="42" />
         </Grid.RowDefinitions>
 
         <!-- Product chrome -->
         <Border Grid.Row="0" Background="{DynamicResource ColourChromeBackgroundBrush}"
                 BorderBrush="{DynamicResource ColourChromeBorderBrush}" BorderThickness="0,0,0,1">
-            <Grid Margin="28,0">
+            <Grid Margin="30,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="56" Height="56" Background="Transparent" Margin="0,0,14,0">
-                        <Image x:Name="ProductMarkImage" Width="56" Height="56"
+                    <Border Width="64" Height="64" Background="Transparent" Margin="0,0,16,0">
+                        <Image x:Name="ProductMarkImage" Width="64" Height="64"
                                Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -68,13 +68,13 @@
         <!-- Application shell -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="242" />
+                <ColumnDefinition Width="264" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
             <Border Grid.Column="0" Background="{DynamicResource ColourSurfaceDefaultBrush}"
                     BorderBrush="{DynamicResource ColourBorderDefaultBrush}" BorderThickness="0,0,1,0">
-                <Grid Margin="18,24,18,18">
+                <Grid Margin="20,26,20,20">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
@@ -171,23 +171,23 @@
             </Border>
 
             <!-- Main content pages -->
-            <Grid Grid.Column="1" Margin="32,26,32,22">
+            <Grid Grid.Column="1" Margin="34,28,34,24">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" Margin="0,0,0,22">
+                <Grid Grid.Row="0" Margin="0,0,0,24">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock x:Name="PageTitle" Text="Operations overview" FontSize="26"
+                        <TextBlock x:Name="PageTitle" Text="Operations overview" FontSize="28"
                                    FontWeight="SemiBold" Foreground="{DynamicResource ColourTextPrimaryBrush}" />
                         <TextBlock x:Name="PageSubtitle"
                                    Text="Live health, alert state and source availability across your environment."
-                                   FontSize="13" Foreground="{DynamicResource ColourTextSecondaryBrush}" Margin="0,5,0,0" />
+                                   FontSize="14" Foreground="{DynamicResource ColourTextSecondaryBrush}" Margin="0,6,0,0" />
                     </StackPanel>
                     <TextBlock x:Name="LastRefresh" Grid.Column="1" Text="Last checked: waiting for first poll"
                                VerticalAlignment="Center" Foreground="{DynamicResource ColourTextMutedBrush}" FontSize="10" />
@@ -201,48 +201,54 @@
                             <Border Background="{DynamicResource ColourChromeBackgroundBrush}"
                                     BorderBrush="{DynamicResource ColourChromeBorderBrush}" BorderThickness="1"
                                     CornerRadius="10" Padding="21" Margin="0,0,0,16">
-                                <Grid>
-                                    <Canvas Grid.ColumnSpan="3" Width="300" HorizontalAlignment="Right"
-                                            VerticalAlignment="Stretch" IsHitTestVisible="False" Opacity="0.14">
-                                        <Path Data="M0,93 H54 L88,59 H145 L180,24 H286 M38,128 H98 L128,98 H194 L224,68 H300 M142,24 H170"
-                                              Stroke="{DynamicResource ColourActionPrimaryBackgroundBrush}"
-                                              StrokeThickness="2" Fill="Transparent" />
-                                        <Ellipse Canvas.Left="48" Canvas.Top="87" Width="9" Height="9"
-                                                 Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
-                                        <Ellipse Canvas.Left="137" Canvas.Top="53" Width="9" Height="9"
-                                                 Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
-                                        <Ellipse Canvas.Left="278" Canvas.Top="19" Width="9" Height="9"
-                                                 Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
-                                    </Canvas>
+                                <Grid Height="132" ClipToBounds="True">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="56" />
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="1" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Border x:Name="OverallIconSurface" Width="44" Height="44" CornerRadius="9"
-                                            Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
-                                            VerticalAlignment="Center">
-                                        <TextBlock x:Name="OverallGlyph" Text="?" FontSize="24"
-                                                   Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0">
-                                        <TextBlock Text="OVERALL INFRASTRUCTURE HEALTH" FontSize="9" FontWeight="Bold"
+                                    <Canvas Grid.ColumnSpan="4" Width="360" HorizontalAlignment="Right"
+                                            VerticalAlignment="Stretch" IsHitTestVisible="False" Opacity="0.14">
+                                        <Path Data="M0,104 H64 L105,63 H166 L208,21 H342 M42,137 H110 L150,97 H228 L268,57 H360 M170,21 H202"
+                                              Stroke="{DynamicResource ColourActionPrimaryBackgroundBrush}"
+                                              StrokeThickness="2" Fill="Transparent" />
+                                        <Ellipse Canvas.Left="58" Canvas.Top="98" Width="9" Height="9"
+                                                 Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
+                                        <Ellipse Canvas.Left="158" Canvas.Top="57" Width="9" Height="9"
+                                                 Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
+                                        <Ellipse Canvas.Left="334" Canvas.Top="16" Width="9" Height="9"
+                                                 Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
+                                    </Canvas>
+                                    <Image x:Name="OverallMarkImage" Grid.Column="0" Width="124" Height="124"
+                                           Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <Border Grid.Column="1" Width="1" Height="94" VerticalAlignment="Center"
+                                            Background="{DynamicResource ColourChromeBorderBrush}" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="28,0,18,0">
+                                        <TextBlock Text="OVERALL INFRASTRUCTURE HEALTH" FontSize="10" FontWeight="Bold"
                                                    Foreground="{DynamicResource ColourChromeMutedBrush}" />
                                         <TextBlock x:Name="OverallHeadline" Text="Monitoring is starting"
-                                                   FontSize="18" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource ColourChromeForegroundBrush}" Margin="0,4,0,0" />
+                                                   FontSize="23" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ColourChromeForegroundBrush}" Margin="0,7,0,0" />
                                         <TextBlock x:Name="OverallDescription"
                                                    Text="Waiting for the first successful monitoring poll."
-                                                   FontSize="11" Foreground="{DynamicResource ColourChromeMutedBrush}"
-                                                   Margin="0,4,0,0" TextWrapping="Wrap" />
+                                                   FontSize="13" Foreground="{DynamicResource ColourChromeMutedBrush}"
+                                                   Margin="0,6,0,0" TextWrapping="Wrap" />
                                     </StackPanel>
-                                    <Border x:Name="OverallBadge" Grid.Column="2" CornerRadius="12"
-                                            Padding="11,5" Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
-                                            VerticalAlignment="Center" Margin="12,0,0,0">
-                                        <TextBlock x:Name="OverallStatus" Text="UNKNOWN" FontSize="10"
-                                                   FontWeight="Bold" Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
+                                    <Border x:Name="OverallBadge" Grid.Column="3" CornerRadius="16"
+                                            Padding="14,8" Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
+                                            VerticalAlignment="Center" Margin="16,0,4,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock x:Name="OverallGlyph" Text="?" FontSize="15"
+                                                       FontWeight="Bold" Margin="0,0,8,0"
+                                                       Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
+                                            <TextBlock x:Name="OverallStatus" Text="UNKNOWN" FontSize="12"
+                                                       FontWeight="Bold"
+                                                       Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
+                                        </StackPanel>
                                     </Border>
+                                    <Border x:Name="OverallIconSurface" Visibility="Collapsed" />
                                 </Grid>
                             </Border>
 
@@ -314,7 +320,7 @@
                                 </Border>
                             </UniformGrid>
 
-                            <Grid Margin="0,0,0,20">
+                            <Grid Margin="0,0,0,22">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
@@ -334,14 +340,13 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <Border Width="30" Height="30" CornerRadius="7"
-                                                    Background="{DynamicResource ColourStatusInformationBackgroundBrush}">
-                                                <TextBlock Text="P" FontSize="14" FontWeight="Bold"
-                                                           Foreground="{DynamicResource ColourStatusInformationForegroundBrush}"
+                                            <Border Width="42" Height="42" CornerRadius="21" Background="#3A211F">
+                                                <TextBlock Text="P" FontSize="20" FontWeight="Bold"
+                                                           Foreground="#F07855"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
-                                                <TextBlock Text="Prometheus" FontWeight="SemiBold" FontSize="13" />
+                                                <TextBlock Text="Prometheus" FontWeight="SemiBold" FontSize="15" />
                                                 <TextBlock Text="Metrics and alert evaluation" FontSize="10"
                                                            Foreground="{DynamicResource ColourTextMutedBrush}" />
                                             </StackPanel>
@@ -386,14 +391,13 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <Border Width="30" Height="30" CornerRadius="7"
-                                                    Background="{DynamicResource ColourStatusInformationBackgroundBrush}">
-                                                <TextBlock Text="G" FontSize="14" FontWeight="Bold"
-                                                           Foreground="{DynamicResource ColourStatusInformationForegroundBrush}"
+                                            <Border Width="42" Height="42" CornerRadius="21" Background="#3A2C18">
+                                                <TextBlock Text="G" FontSize="20" FontWeight="Bold"
+                                                           Foreground="#F2A33B"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
-                                                <TextBlock Text="Grafana" FontWeight="SemiBold" FontSize="13" />
+                                                <TextBlock Text="Grafana" FontWeight="SemiBold" FontSize="15" />
                                                 <TextBlock Text="Alertmanager and incident state" FontSize="10"
                                                            Foreground="{DynamicResource ColourTextMutedBrush}" />
                                             </StackPanel>
@@ -425,61 +429,67 @@
                             </Grid>
 
                             <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1.15*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Background="{DynamicResource ComponentCardBackgroundBrush}"
+                                <StackPanel Visibility="Collapsed">
+                                    <TextBlock x:Name="OverviewAlertsEmpty"
+                                               Text="No active alerts. All monitored sources are currently clear." />
+                                    <DataGrid x:Name="OverviewAlertsGrid" AutoGenerateColumns="False">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" />
+                                            <DataGridTextColumn Header="Alert" Binding="{Binding Title}" />
+                                            <DataGridTextColumn Header="Host" Binding="{Binding Host}" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </StackPanel>
+                                <Border Background="{DynamicResource ComponentCardBackgroundBrush}"
                                         BorderBrush="{DynamicResource ComponentCardBorderBrush}" BorderThickness="1"
-                                        CornerRadius="10" Padding="17" Margin="0,0,8,0">
-                                    <StackPanel>
-                                        <Grid Margin="0,0,0,10">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="Active alerts" FontWeight="SemiBold" FontSize="13" />
-                                            <Button Grid.Column="1" HorizontalAlignment="Right" Tag="Alerts"
-                                                    Click="OnNavigateClick" Style="{StaticResource SecondaryButtonStyle}"
-                                                    Padding="9,4" MinHeight="28">
-                                                <TextBlock Text="View all" FontSize="10" />
-                                            </Button>
-                                        </Grid>
-                                        <TextBlock x:Name="OverviewAlertsEmpty" Text="No active alerts. All monitored sources are currently clear."
-                                                   FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource ColourTextSecondaryBrush}"
-                                                   Margin="2,8,2,8" />
-                                        <DataGrid x:Name="OverviewAlertsGrid" Height="160" Visibility="Collapsed"
-                                                  AutoGenerateColumns="False" RowHeight="35" HeadersVisibility="Column">
-                                            <DataGrid.Columns>
-                                                <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="78" />
-                                                <DataGridTextColumn Header="Alert" Binding="{Binding Title}" Width="*" />
-                                                <DataGridTextColumn Header="Host" Binding="{Binding Host}" Width="140" />
-                                            </DataGrid.Columns>
-                                        </DataGrid>
-                                    </StackPanel>
-                                </Border>
-                                <Border Grid.Column="1" Background="{DynamicResource ComponentCardBackgroundBrush}"
-                                        BorderBrush="{DynamicResource ComponentCardBorderBrush}" BorderThickness="1"
-                                        CornerRadius="10" Padding="17" Margin="8,0,0,0">
-                                    <StackPanel>
-                                        <Grid Margin="0,0,0,10">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                            <TextBlock Text="Recent activity" FontWeight="SemiBold" FontSize="13" />
+                                        CornerRadius="10" Padding="0">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <Grid Margin="20,16,20,13">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="Recent incident activity" FontSize="16"
+                                                           FontWeight="SemiBold" />
+                                                <TextBlock Text="Latest firing, escalation and recovery events"
+                                                           FontSize="11" Margin="0,4,0,0"
+                                                           Foreground="{DynamicResource ColourTextSecondaryBrush}" />
+                                            </StackPanel>
                                             <Button Grid.Column="1" HorizontalAlignment="Right" Tag="History"
                                                     Click="OnNavigateClick" Style="{StaticResource SecondaryButtonStyle}"
-                                                    Padding="9,4" MinHeight="28">
-                                                <TextBlock Text="History" FontSize="10" />
+                                                    Padding="12,6" MinHeight="32">
+                                                <TextBlock Text="View history  →" FontSize="11" />
                                             </Button>
                                         </Grid>
-                                        <TextBlock x:Name="OverviewEventsEmpty" Text="Incident activity will appear here when an alert changes state."
-                                                   FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource ColourTextSecondaryBrush}"
-                                                   Margin="2,8,2,8" />
-                                        <DataGrid x:Name="OverviewEventsGrid" Height="160" Visibility="Collapsed"
-                                                  AutoGenerateColumns="False" RowHeight="35" HeadersVisibility="Column">
-                                            <DataGrid.Columns>
-                                                <DataGridTextColumn Header="Time" Binding="{Binding OccurredAt.LocalDateTime, StringFormat={}{0:HH:mm:ss}}" Width="82" />
-                                                <DataGridTextColumn Header="Event" Binding="{Binding Transition}" Width="82" />
-                                                <DataGridTextColumn Header="Alert" Binding="{Binding Title}" Width="*" />
-                                            </DataGrid.Columns>
-                                        </DataGrid>
-                                    </StackPanel>
+                                        <Grid Grid.Row="1" Margin="10,0,10,12">
+                                            <TextBlock x:Name="OverviewEventsEmpty"
+                                                       Text="Incident activity will appear here when an alert changes state."
+                                                       FontSize="12" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource ColourTextSecondaryBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Margin="12" />
+                                            <DataGrid x:Name="OverviewEventsGrid" Height="222" Visibility="Collapsed"
+                                                      AutoGenerateColumns="False" RowHeight="40"
+                                                      HeadersVisibility="Column" AlternationCount="2">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="TIME"
+                                                        Binding="{Binding OccurredAt.LocalDateTime, StringFormat={}{0:HH:mm:ss}}"
+                                                        Width="128" />
+                                                    <DataGridTextColumn Header="STATE"
+                                                        Binding="{Binding Transition}" Width="142" />
+                                                    <DataGridTextColumn Header="ALERT"
+                                                        Binding="{Binding Title}" Width="*" />
+                                                    <DataGridTextColumn Header="SOURCE"
+                                                        Binding="{Binding Source}" Width="160" />
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                        </Grid>
+                                    </Grid>
                                 </Border>
                             </Grid>
                         </StackPanel>
@@ -678,9 +688,9 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="IT-NOTIFIER · LOCAL WINDOWS CLIENT" FontSize="9" FontWeight="Bold"
+                <TextBlock Text="IT-NOTIFIER  ·  LOCAL WINDOWS CLIENT" FontSize="9" FontWeight="Bold"
                            Foreground="{DynamicResource ColourTextMutedBrush}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Text="Monitoring is read-only. No inbound listener is exposed."
+                <TextBlock Grid.Column="1" Text="READ-ONLY MONITORING  ·  NO INBOUND LISTENER"
                            FontSize="9" Foreground="{DynamicResource ColourTextMutedBrush}" VerticalAlignment="Center" />
             </Grid>
         </Border>
