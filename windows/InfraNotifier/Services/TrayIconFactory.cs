@@ -1,6 +1,9 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace InfraNotifier.Services;
 
@@ -16,21 +19,7 @@ internal static class TrayIconFactory
 
     public static Icon Create(Color statusColour)
     {
-        const int canvasSize = 128;
-        using var bitmap = new Bitmap(canvasSize, canvasSize);
-
-        using (var graphics = Graphics.FromImage(bitmap))
-        {
-            graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            graphics.CompositingQuality = CompositingQuality.HighQuality;
-            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            graphics.Clear(Color.Transparent);
-
-            DrawServerRack(graphics);
-            DrawNotificationBell(graphics, statusColour);
-        }
-
+        using var bitmap = CreateBitmap(128, statusColour);
         var handle = bitmap.GetHicon();
         try
         {
@@ -41,6 +30,63 @@ internal static class TrayIconFactory
         {
             DestroyIcon(handle);
         }
+    }
+
+    /// <summary>
+    /// Creates a high-resolution WPF image from the same drawing used by the
+    /// window and tray icons, avoiding an enlarged 32-pixel HICON in the UI.
+    /// </summary>
+    public static BitmapSource CreateImageSource(Color statusColour)
+    {
+        const int size = 256;
+        using var bitmap = CreateBitmap(size, statusColour);
+        var rectangle = new Rectangle(0, 0, size, size);
+        var bitmapData = bitmap.LockBits(
+            rectangle,
+            ImageLockMode.ReadOnly,
+            PixelFormat.Format32bppArgb);
+
+        try
+        {
+            var stride = Math.Abs(bitmapData.Stride);
+            var pixels = new byte[stride * size];
+            Marshal.Copy(bitmapData.Scan0, pixels, 0, pixels.Length);
+
+            var source = BitmapSource.Create(
+                size,
+                size,
+                96,
+                96,
+                PixelFormats.Bgra32,
+                null,
+                pixels,
+                stride);
+            source.Freeze();
+            return source;
+        }
+        finally
+        {
+            bitmap.UnlockBits(bitmapData);
+        }
+    }
+
+    private static Bitmap CreateBitmap(int size, Color statusColour)
+    {
+        var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.CompositingQuality = CompositingQuality.HighQuality;
+            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            graphics.Clear(Color.Transparent);
+            graphics.ScaleTransform(size / 128f, size / 128f);
+
+            DrawServerRack(graphics);
+            DrawNotificationBell(graphics, statusColour);
+        }
+
+        return bitmap;
     }
 
     private static void DrawServerRack(Graphics graphics)
@@ -56,8 +102,6 @@ internal static class TrayIconFactory
         };
         using var ledBrush = new SolidBrush(Color.FromArgb(255, 92, 190, 235));
 
-        // Three independent rack units create a recognisable infrastructure silhouette
-        // without a tile, badge or enclosing background.
         foreach (var y in new[] { 12f, 44f, 76f })
         {
             using var unit = RoundedRectangle(9, y, 75, 27, 5);
@@ -68,7 +112,6 @@ internal static class TrayIconFactory
             graphics.DrawLine(detailPen, 33, y + 18, 59, y + 18);
         }
 
-        // A short side rail ties the three units together while staying legible at 16 px.
         graphics.DrawLine(rackPen, 14, 7, 14, 108);
     }
 
@@ -85,7 +128,6 @@ internal static class TrayIconFactory
         bell.AddLine(60, 100, 69, 91);
         bell.CloseFigure();
 
-        // Contrast outlines keep the status-coloured bell visible on light and dark surfaces.
         using var outerOutline = new Pen(Color.FromArgb(255, 245, 249, 252), 7.5f)
         {
             LineJoin = LineJoin.Round
