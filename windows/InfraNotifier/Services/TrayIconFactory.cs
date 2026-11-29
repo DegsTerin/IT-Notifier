@@ -311,6 +311,17 @@ internal static class TrayIconFactory
                     LineJoin = LineJoin.Round
                 };
                 graphics.DrawPath(glyphCutout, statusGlyph);
+
+                // The exclamation dot is a filled transparent cut-out, not a hollow ring.
+                if (statusColour.ToArgb() == GetStatusColor("Warning").ToArgb())
+                {
+                    using var warningDot = new GraphicsPath();
+                    warningDot.AddEllipse(77.5f, 84f, 7f, 7f);
+                    warningDot.Transform(placementMatrix);
+
+                    using var transparentBrush = new SolidBrush(Color.FromArgb(0, 0, 0, 0));
+                    graphics.FillPath(transparentBrush, warningDot);
+                }
             }
             finally
             {
@@ -345,6 +356,13 @@ internal static class TrayIconFactory
             glyph.AddLine(72, 67, 90, 85);
             glyph.StartFigure();
             glyph.AddLine(90, 67, 72, 85);
+            return glyph;
+        }
+
+        if (statusColour.ToArgb() == GetStatusColor("Unknown").ToArgb())
+        {
+            // Unknown: a simple horizontal dash, cut out to transparency.
+            glyph.AddLine(71, 76, 91, 76);
             return glyph;
         }
 
