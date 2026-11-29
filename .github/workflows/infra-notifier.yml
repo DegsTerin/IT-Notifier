@@ -1,4 +1,4 @@
-name: Infra-Notifier Windows build
+name: IT-Notifier Windows build
 
 on:
   push:
