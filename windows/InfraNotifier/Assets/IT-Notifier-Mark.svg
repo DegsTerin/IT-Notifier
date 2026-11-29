@@ -1,0 +1,16 @@
+<!-- Original IT-Notifier product mark. Inspired by the database-and-notification concept used in the user's DB-Notifier project; this geometry is independently drawn for infrastructure monitoring. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">IT-Notifier server rack and notification bell</title>
+  <g fill="none" stroke="#63B3ED" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="5.5" y="7" width="37" height="13" rx="3"/>
+    <rect x="5.5" y="25.5" width="37" height="13" rx="3"/>
+    <rect x="5.5" y="44" width="37" height="13" rx="3"/>
+    <path d="M14 13.5h20M14 32h20M14 50.5h20"/>
+    <circle cx="10.5" cy="13.5" r="1.4" fill="#0B5CAD" stroke="none"/>
+    <circle cx="10.5" cy="32" r="1.4" fill="#0B5CAD" stroke="none"/>
+    <circle cx="10.5" cy="50.5" r="1.4" fill="#0B5CAD" stroke="none"/>
+  </g>
+  <path d="M43 28v-5a7 7 0 0 1 14 0v8l3.5 4H39.5l3.5-4z" fill="#94A6B2"/>
+  <circle cx="50" cy="39.5" r="2.3" fill="#94A6B2"/>
+  <circle cx="53.5" cy="53.5" r="6" fill="#17633A" stroke="#0B1218" stroke-width="2.5"/>
+</svg>
