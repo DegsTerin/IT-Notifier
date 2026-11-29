@@ -4,10 +4,10 @@
 
 **Project:** Infrastructure Monitor  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 0.3.4  
+**Document version:** 0.4.0  
 **Reference date:** 29 November 2026  
 **Language:** English (United Kingdom)  
-**Status:** Working lab; Ansible automation, Prometheus and Grafana are operational. The Infrastructure Overview dashboard has been applied and is rendering metrics for all three monitored environments. A balanced layout revision is [CREATED], increasing the height of the resource charts and storage panel while retaining the simplified seven-panel structure; deployment and viewport confirmation are pending. Alerting rules and Infrastructure Notifier are still under development. The repository has been published on GitHub.
+**Status:** Working lab; Ansible automation, Prometheus and Grafana are operational. The Infrastructure Overview dashboard version 0.3.4 has been applied and is rendering metrics for all three monitored environments. Four Grafana-managed alert rules, a local Loki state-history backend and a dashboard event-history panel are [CREATED] in Ansible provisioning and await deployment and functional validation. Contact points and Infrastructure Notifier remain under development. The repository has been published on GitHub.
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards or the planned Windows application.
 
@@ -613,7 +613,7 @@ The template `roles/monitoring_stack/templates/prometheus-datasource.yml.j2` use
 
 - **Node Exporter Full, ID 1860:** imported manually and used for Ubuntu environments. It is not yet provisioned by Ansible.
 - A Windows dashboard was suggested earlier, but there is no confirmation that it was imported or validated. Do not report it as installed.
-- **Central Infrastructure dashboard:** the JSON template is provisioned by Ansible and the dashboard is visible in Grafana. The balanced 0.3.4 layout revision is awaiting deployment and viewport confirmation.
+- **Central Infrastructure dashboard:** the JSON template is provisioned by Ansible and the dashboard is visible in Grafana. Version 0.3.4 has been applied; viewport and panel validation remain outstanding.
 
 ## 8.3. Dashboard provider applied
 
@@ -625,7 +625,7 @@ It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/
 
 The Ansible role creates that directory with owner/group `grafana` and mode `0750`, then installs the provider at `/etc/grafana/provisioning/dashboards/infrastructure.yml`, with owner `root`, group `grafana` and mode `0640`. The task notifies the `Restart Grafana` handler.
 
-**State:** [APPLIED]. The playbook has completed successfully, and the user has confirmed that the dashboard is visible in Grafana with metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. The 0.3.3 compact layout is applied. The 0.3.4 balanced revision increases the resource-chart and storage-panel heights; apply it and confirm the fit at the user's screen resolution. Recheck panel behaviour after deployment.
+**State:** [APPLIED]. The playbook completed successfully after deploying dashboard version 0.3.4. The user confirmed that the dashboard is visible in Grafana and displays metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. The new alert-history panel and rules are [CREATED] and await deployment.
 
 The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspected and was commented out, with no active provider.
 
@@ -633,10 +633,11 @@ The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspecte
 
 1. The dashboard provider and Infrastructure folder have been confirmed in the Grafana UI.
 2. The current dashboard is provisioned through Ansible and displays metrics for all three environments.
-3. Apply the balanced dashboard layout revision 0.3.4 with `playbooks/local_monitoring.yml`.
-4. Confirm that the four summary indicators, CPU, memory and disk panels fit within the intended desktop viewport without vertical scrolling.
-5. Recheck panel values and query behaviour against live metrics.
-6. Provision alert rules separately, after validating queries, conditions, durations and labels.
+3. Confirm that the balanced dashboard layout remains legible at the target desktop viewport.
+4. Deploy Loki, Grafana state-history configuration, the Loki data source and the four initial alert rules with `playbooks/local_monitoring.yml`.
+5. Confirm that the dashboard history panel loads and that the Grafana Alerting > History page is available.
+6. Re-test exporter failure and recovery; verify both state transitions in the dashboard and Grafana history.
+7. Review CPU, memory and disk thresholds against live workload data.
 
 Recommended panels:
 
@@ -649,19 +650,45 @@ Recommended panels:
 - Incident history or state transitions.
 - Links to technology-specific detailed dashboards.
 
+## 8.5. Grafana alert rules and persistent event history
+
+The initial alerting implementation uses Grafana-managed rules provisioned through Ansible and a local Grafana Loki instance as the alert state-history backend.
+
+Loki is installed from the official Grafana APT repository and listens only on loopback. Its filesystem-backed TSDB store uses schema v13 and a 24-hour index period. The Compactor enforces a 30-day retention period. Loki has no built-in authentication in this local configuration; do not expose ports 3100 or 9096 beyond loopback.
+
+Grafana is configured with the `[unified_alerting.state_history]` backend set to `loki`, and a provisioned Loki data source with UID `loki`. Grafana OSS requires Loki state history to enable the Alerting History page and state-history view. Each recorded event represents an alert-instance state transition, including recovery.
+
+The initial provisioned rules are:
+
+| Rule UID | Purpose | Severity | Initial condition |
+|---|---|---|---|
+| `infra-exporter-down` | Exporter availability | Critical | `up < 1` for 1 minute |
+| `infra-cpu-high` | CPU utilisation | Warning | Above 85% for 5 minutes |
+| `infra-memory-high` | Physical memory utilisation | Warning | Above 85% for 5 minutes |
+| `infra-disk-high` | Selected filesystem utilisation | Warning | Above 80% for 5 minutes |
+
+Thresholds and evaluation durations are Ansible defaults and can be overridden by inventory variables. The Windows host recently reported memory utilisation above 90%; the memory rule may therefore enter the Warning state after the configured pending period. This is expected and should be reviewed against the actual workload before changing the threshold.
+
+Alert labels include severity, alert type, resource, source, origin, and Prometheus series labels such as `monitor_host`, `job`, `instance`, `mountpoint` and `volume`, where applicable. Annotations provide a concise summary and operational detail. Grafana history records rule UID/ID, rule title, previous/current states and alert-instance labels.
+
+The dashboard's final panel queries Loki's `{from="state-history"}` stream and formats each transition with its timestamp, rule identifiers, state change, severity, type, host, source, target and details. Expand a log row to inspect the stored event payload. The panel and the Grafana Alerting > History page provide complementary views.
+
+**State:** [CREATED]. Loki configuration, Grafana state-history configuration, the Loki data source, four alert rules and the dashboard history panel have been added to Ansible provisioning. They must be deployed and checked in the live Grafana instance. After deployment, stop and restore an exporter to generate and validate both firing and recovery history events.
+
+**Limitations:** alert rules create Grafana alert events, but outbound email/chat notifications are not configured yet. Contact points and notification policies require a separate step. These initial rules are threshold-based and do not perform root-cause diagnosis.
+
 ---
 
-# 9. Alerting: initial proposal, not yet implemented
+# 9. Alerting: provisioned baseline and operational guidance
 
-The thresholds below are initial suggestions. They are not deployed rules and must be validated against real observations.
+The following initial thresholds are provisioned as Grafana-managed rules. They remain subject to validation against real observations.
 
 | Rule | Suggested initial condition | Duration | Severity |
 |---|---|---:|---|
-| Host/exporter unavailable | `up == 0` | 2 min | Critical |
-| High CPU | Above 90% | 10 min | Warning |
-| High memory | Above 90% | 10 min | Warning |
-| Disk usage | Above 85% | 5 min | Warning |
-| Critical disk usage | Above 95% | 5 min | Critical |
+| Exporter unavailable | `up < 1` | 1 min | Critical |
+| High CPU | Above 85% | 5 min | Warning |
+| High memory | Above 85% | 5 min | Warning |
+| Disk utilisation | Above 80% | 5 min | Warning |
 
 Recommendations:
 
@@ -673,9 +700,7 @@ Recommendations:
 - Distinguish `warning` from `critical` severity.
 - Test each alert by creating a controlled condition or temporarily using test rules.
 
-Grafana Alerting can provision rules, contact points and policies through files. When implementing it, validate the provisioning format for the installed Grafana 13.3.2 version and run an end-to-end test.
-
-No contact point or notification channel had been configured at the last recorded check.
+Grafana Alerting rules, Loki state-history configuration and the event-history panel are provisioned from version-controlled files. Contact points and notification policies are still pending. Validate the files against the installed Grafana 13.3.2 release and run end-to-end tests after deployment.
 
 ---
 
@@ -927,16 +952,17 @@ The expected result in this lab is three environments with a value of `1`.
 2. Change the initial password if the default credential is still in use.
 3. Confirm the Prometheus data source.
 4. Import Node Exporter Full (ID 1860), or use a validated version-controlled JSON file.
-5. Apply the balanced dashboard layout revision, confirm that it remains usable at the desktop viewport, and revalidate values from all three monitored hosts.
+5. Confirm the balanced dashboard layout is legible at the desktop viewport and revalidate values from all three monitored hosts.
 
 ## Phase 8 — Alerting and Notifier
 
-1. Define thresholds and severities.
-2. Create Grafana alert rules and provision them with Ansible.
-3. Test `firing` and `resolved` states.
-4. Choose an internal or external contact point.
-5. Define the contract/API consumed by the Windows application.
-6. Implement and test the Notifier, including the case where WSL2/Prometheus is unavailable.
+1. Deploy Loki, the Grafana state-history backend and the four initial Grafana-managed alert rules.
+2. Confirm that the rules load without provisioning errors and that the Alerting > History page is available.
+3. Test exporter failure and recovery, verifying both transitions in history.
+4. Review CPU, memory and disk thresholds against the live lab workload.
+5. Choose contact points and notification policies for any required outbound notifications.
+6. Define the contract/API consumed by the Windows application.
+7. Implement and test the Notifier, including the case where WSL2/Prometheus is unavailable.
 
 ---
 
@@ -993,9 +1019,10 @@ The expected result in this lab is three environments with a value of `1`.
 ## 13.4. Pending implementation
 
 - [x] Compact 0.3.3 dashboard layout: removed redundant environment-status and oversized section-heading panels.
-- [CREATED] Balanced 0.3.4 dashboard layout: increased summary, CPU, memory and storage panel heights while retaining the seven-panel composition. Deployment and viewport confirmation pending.
+- [x] Balanced 0.3.4 dashboard layout deployed; viewport validation pending.
 - [ ] Windows-specific dashboard validated and version-controlled.
-- [ ] Alert rules for availability, CPU, memory and disk.
+- [CREATED] Four Grafana-managed alert rules for availability, CPU, memory and disk; deployment and functional testing pending.
+- [CREATED] Local Loki alert state-history backend, Loki data source and dashboard event-history panel; deployment and functional testing pending.
 - [ ] Contact point and notification policy.
 - [ ] Tests for `firing` and `resolved` alerts.
 - [ ] Windows system-tray application `Infrastructure Notifier`.
@@ -1004,7 +1031,7 @@ The expected result in this lab is three environments with a value of `1`.
 - [ ] SNMP integration for switches, routers and other IP devices.
 - [ ] Blackbox integration for ping, DNS, HTTP and TCP ports.
 - [ ] Dynamic inventory and resource registration.
-- [ ] Centralised log collection (evaluate Grafana Alloy + Loki).
+- [ ] General-purpose host/application log collection (evaluate Grafana Alloy + Loki). Loki is currently scoped only to Grafana alert state history.
 - [ ] Full clean-rebuild test.
 - [ ] Central dashboard and alerting release.
 - [ ] Notifier MVP and release process.
@@ -1091,9 +1118,10 @@ Perform these in order, without skipping validation:
 5. [ ] Confirm that `inventory/hosts.ini` and `inventory/group_vars/local.yml` remain ignored by Git.
 6. [ ] Confirm through the Grafana API/UI and logs that the `Infrastructure` provider has loaded.
 7. [x] Add and provision the Infrastructure Overview dashboard template.
-8. [ ] Apply the balanced 0.3.4 dashboard layout with Ansible.
-9. [ ] Confirm that all panels are clearly legible at the target viewport and validate their live metrics.
-10. [ ] Provision alert rules and test `firing` and `resolved` states.
+8. [x] Apply the balanced 0.3.4 dashboard layout with Ansible.
+9. [ ] Confirm panel legibility at the target viewport and validate live metrics.
+10. [ ] Deploy Loki, the Grafana state-history backend and the four initial alert rules.
+11. [ ] Simulate exporter failure and recovery; confirm both state transitions appear in Loki and Grafana history.
 11. [ ] Define the Notifier integration contract and start the Windows MVP.
 12. [ ] Run a full clean rebuild before preparing a tagged release.
 
@@ -1131,3 +1159,4 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 | 0.3.2 | 29/11/2026 | Added section hierarchy, a current disk-usage bar gauge, clearer legends and bounded CPU/memory/disk percentage queries. |
 | 0.3.3 | 29/11/2026 | Removed redundant dashboard status and Markdown heading panels, compacted the panel grid for a single-screen desktop view, and updated deployment/validation status. |
 | 0.3.4 | 29/11/2026 | Increased summary, CPU, memory and storage panel heights to restore visual balance while retaining the seven-panel layout. |
+| 0.4.0 | 29/11/2026 | Added Loki-backed Grafana alert state history, four provisioned infrastructure alert rules, and a dashboard event-history panel; deployment and functional testing pending. |
