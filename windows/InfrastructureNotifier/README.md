@@ -8,39 +8,61 @@ A local Windows system-tray application for receiving infrastructure alert event
 - **Webhook receiver:** an embedded ASP.NET Core Minimal API hosted by the desktop process.
 - **Sources:** separate Grafana and Alertmanager webhook endpoints, normalised into one internal event model.
 - **Persistence:** SQLite under the current Windows user's LocalAppData directory.
-- **Notifications:** Windows notification surface and configurable sound, with deduplication and recovery handling.
-- **Dashboard:** open the configured Grafana URL from the tray menu.
+- **Notifications:** initial system-tray balloon notifications and configurable Windows system sounds.
+- **Dashboard:** open the configured Grafana URL from the tray menu (planned).
 
 ## Network topology
 
 Grafana and the future Prometheus Alertmanager run inside WSL2, while the Notifier runs on the Windows host. The receiver therefore needs to listen on a Windows interface reachable from WSL2. It must not be exposed to the public Internet or unrestricted LAN clients.
 
-The MVP uses TCP port **8765**. Configure Windows Firewall to allow inbound traffic on this port only from the current WSL2 source address/subnet. WSL2 addresses can change after restart, so the firewall rule must be reviewed when networking changes.
+The MVP listens on TCP port **8765** on all Windows interfaces. Configure Windows Firewall to allow inbound traffic on this port only from the current WSL2 source address or subnet. WSL2 addresses can change after restart, so review the firewall rule when networking changes.
 
-Both webhook endpoints require a bearer token supplied through the process environment. Do not commit a real token. The receiver must reject requests without a valid token and must enforce a request-size limit.
+Both webhook endpoints require an HTTP bearer token supplied through the `INFRA_NOTIFIER_WEBHOOK_TOKEN` process environment variable. The token must contain at least 32 characters. Do not commit it. The receiver rejects requests without a valid token, limits JSON nesting depth and rejects declared request bodies larger than 1 MiB.
 
-## Webhook endpoints
+## Build and run
+
+Prerequisites: Windows 11 and the .NET 10 SDK.
+
+From PowerShell:
+
+```powershell
+$token = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+[Environment]::SetEnvironmentVariable("INFRA_NOTIFIER_WEBHOOK_TOKEN", $token, "User")
+```
+
+Open a new PowerShell window, then:
+
+```powershell
+cd windows/InfrastructureNotifier
+dotnet restore
+dotnet build
+dotnet run
+```
+
+The application stores its SQLite database at:
+
+```text
+%LOCALAPPDATA%\InfrastructureNotifier\events.db
+```
+
+The receiver health endpoint is `http://127.0.0.1:8765/health`. The webhook endpoints are:
 
 - `POST /api/webhooks/grafana`
 - `POST /api/webhooks/alertmanager`
-- `GET /health`
 
-Grafana and Alertmanager payloads are different. Each adapter must map source-specific payloads to the same internal event structure. Use the source plus alert fingerprint/group key as the deduplication identity. Treat `firing` / `alerting` as active and `resolved` / `normal` as recovery. Preserve the original labels and annotations for troubleshooting.
+Supply the same bearer token in the webhook sender's `Authorization: Bearer <token>` header. Do not place the token in a tracked file or URL.
 
-## Event lifecycle
+## Event normalisation and delivery
 
-1. Receive and authenticate the webhook.
-2. Validate the payload and normalise each alert.
-3. Persist the event and update the current incident state.
-4. Suppress duplicate notifications for repeated deliveries of the same state.
-5. Notify only on a new incident, a meaningful severity change, or recovery.
-6. Retain the event history locally and expose it in the application.
+Grafana and Alertmanager payloads are different. Each adapter maps source-specific payloads to the same internal event structure. The current first-pass parser expects an `alerts` array containing `labels`, `annotations`, `fingerprint`, `status` and `startsAt`.
 
-Webhook delivery is at-least-once. The receiver must be idempotent. A successful HTTP response means the event has been durably accepted, not that a toast was necessarily displayed.
+The event key includes the source, fingerprint, state and start time. Repeated delivery of the same state is ignored; a later firing cycle with a new start time is retained. A firing/resolved transition is recorded as a separate event.
+
+Webhook delivery is at-least-once. A successful HTTP response means the event has been durably accepted, not that a notification was necessarily displayed.
 
 ## Security decisions
 
-- Bind only to the Windows interfaces required for WSL2-to-host delivery.
+- Bind the listener to the Windows interfaces required for WSL2-to-host delivery.
 - Restrict the Windows Firewall rule to WSL2.
 - Require a high-entropy bearer token; store it outside source control.
 - Never include credentials in logs or notification text.
@@ -50,24 +72,30 @@ Webhook delivery is at-least-once. The receiver must be idempotent. A successful
 
 ## Delivery stages
 
-### MVP 1
+### MVP 1 [CREATED, NOT VALIDATED]
 - WPF desktop shell and tray lifecycle.
 - Embedded webhook receiver.
-- Grafana and Alertmanager payload adapters.
+- Grafana and Alertmanager webhook routes.
 - Shared event model and SQLite persistence.
-- New, duplicate and resolved event handling.
-- Basic event list and configurable notification sound.
+- Duplicate delivery suppression and recovery event handling.
+- Initial system-tray balloon and sound feedback.
 
-### MVP 2
+### MVP 2 [PENDING]
 - Native Windows toast notifications and activation actions.
-- Per-severity sound and quiet hours.
+- Per-severity sound, quiet hours and notification preferences.
 - Tray status icon and per-host summary.
 - Settings UI and secure token management.
+- Full Grafana and Alertmanager payload fixture tests.
 
-### MVP 3
+### MVP 3 [PENDING]
 - Installer, automatic start-up, update strategy and diagnostics.
-- Integration tests using captured Grafana and Alertmanager payloads.
+- Integration tests and deployment documentation.
 
-## Current status
+## Known limitations
 
-The architecture and repository location are **proposed**. No Windows application has been built, installed or functionally validated yet.
+- The project has been scaffolded but has **not yet been built or run on Windows**.
+- The initial balloon notification is not the final Windows toast experience.
+- Grafana and Alertmanager are not yet configured to deliver to this receiver.
+- Alertmanager is not currently part of the deployed lab; its installation and Prometheus routing are separate integration work.
+- The first-pass normaliser needs fixture tests against the exact payloads emitted by the installed Grafana and Alertmanager versions.
+- A Windows Firewall rule and WSL2-to-Windows connectivity test are required before remote webhook delivery can work.
