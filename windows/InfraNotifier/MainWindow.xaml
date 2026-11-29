@@ -34,7 +34,7 @@
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Infrastructure Notifier" Foreground="{DynamicResource ColourChromeForegroundBrush}"
                                    FontSize="18" FontWeight="SemiBold" />
-                        <TextBlock Text="MONITORING · INCIDENT RESPONSE" Foreground="{DynamicResource ColourChromeMutedBrush}"
+                        <TextBlock Text="INFRASTRUCTURE OPERATIONS" Foreground="{DynamicResource ColourChromeMutedBrush}"
                                    FontSize="9" FontWeight="Bold" Margin="1,2,0,0" />
                     </StackPanel>
                 </StackPanel>
@@ -82,9 +82,9 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Margin="9,0,0,13">
-                        <TextBlock Text="ENVIRONMENT" FontSize="9" FontWeight="Bold"
+                        <TextBlock Text="WORKSPACE" FontSize="9" FontWeight="Bold"
                                    Foreground="{DynamicResource ColourTextMutedBrush}" />
-                        <TextBlock Text="LOCAL LAB" FontSize="13"
+                        <TextBlock Text="Local monitoring lab" FontSize="13"
                                    Foreground="{DynamicResource ColourTextPrimaryBrush}"
                                    FontWeight="SemiBold" Margin="0,5,0,0" />
                     </StackPanel>
@@ -183,10 +183,10 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock x:Name="PageTitle" Text="Operations overview" FontSize="28"
+                        <TextBlock x:Name="PageTitle" Text="Infrastructure overview" FontSize="28"
                                    FontWeight="SemiBold" Foreground="{DynamicResource ColourTextPrimaryBrush}" />
                         <TextBlock x:Name="PageSubtitle"
-                                   Text="Live health, alert state and source availability across your environment."
+                                   Text="Operational health across your monitored environment."
                                    FontSize="14" Foreground="{DynamicResource ColourTextSecondaryBrush}" Margin="0,6,0,0" />
                     </StackPanel>
                     <TextBlock x:Name="LastRefresh" Grid.Column="1" Text="Last checked: waiting for first poll"
