@@ -113,7 +113,7 @@ dotnet run
 
 ### Configure Grafana access
 
-Create a Grafana service account with read-only access to alert instances and generate a token. In Windows, open **Credential Manager → Windows Credentials → Add a generic credential** and enter:
+Create a Grafana service account with the Viewer role, which grants read access to Grafana alert rules, notification resources and alert instances in Grafana OSS, then generate a token. Do not grant Editor or Admin to this application. In Windows, open **Credential Manager → Windows Credentials → Add a generic credential** and enter:
 
 | Field | Value |
 |---|---|
