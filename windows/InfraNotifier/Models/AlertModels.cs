@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace InfraNotifier.Models;
 
 public sealed record MonitorAlert(
