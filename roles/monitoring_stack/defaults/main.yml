@@ -15,3 +15,20 @@ grafana_http_addr: "127.0.0.1"
 prometheus_additional_scrape_configs: []
 
 grafana_prometheus_datasource_uid: "PBFA97CFB590B2093"
+
+# Local Grafana Loki instance used only for Grafana-managed alert state history.
+loki_http_listen_address: "127.0.0.1"
+loki_http_listen_port: 3100
+loki_grpc_listen_address: "127.0.0.1"
+loki_grpc_listen_port: 9096
+loki_retention_period: "30d"
+
+grafana_loki_datasource_uid: "loki"
+
+# Initial alert thresholds. These are deliberately conservative lab defaults.
+monitor_alert_evaluation_interval: "30s"
+monitor_alert_exporter_for: "1m"
+monitor_alert_resource_for: "5m"
+monitor_alert_cpu_warning_pct: 85
+monitor_alert_memory_warning_pct: 85
+monitor_alert_disk_warning_pct: 80
