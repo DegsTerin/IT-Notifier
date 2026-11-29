@@ -13,6 +13,14 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         Closing="OnClosing">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Assets/BrandIcons.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="86" />
@@ -151,15 +159,19 @@
                         <TextBlock Text="CONNECTED SOURCES" FontSize="9" FontWeight="Bold"
                                    Foreground="{DynamicResource ColourTextMutedBrush}" Margin="9,0,0,10" />
                         <StackPanel Orientation="Horizontal" Margin="9,0,0,9">
+                            <Image Source="{StaticResource BrandPrometheus}" Width="14" Height="14"
+                                   Stretch="Uniform" Margin="0,0,7,0" />
                             <Ellipse x:Name="SidebarPrometheusIndicator" Width="7" Height="7"
-                                     Fill="{DynamicResource ColourStatusNeutralForegroundBrush}" Margin="0,0,9,0" />
+                                     Fill="{DynamicResource ColourStatusNeutralForegroundBrush}" Margin="0,0,8,0" />
                             <TextBlock Text="Prometheus" FontSize="11" Foreground="{DynamicResource ColourTextSecondaryBrush}" />
                             <TextBlock x:Name="SidebarPrometheusStatus" Text="Connecting" FontSize="10"
                                        Foreground="{DynamicResource ColourTextMutedBrush}" Margin="10,0,0,0" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="9,0,0,10">
+                            <Image Source="{StaticResource BrandGrafana}" Width="14" Height="14"
+                                   Stretch="Uniform" Margin="0,0,7,0" />
                             <Ellipse x:Name="SidebarGrafanaIndicator" Width="7" Height="7"
-                                     Fill="{DynamicResource ColourStatusNeutralForegroundBrush}" Margin="0,0,9,0" />
+                                     Fill="{DynamicResource ColourStatusNeutralForegroundBrush}" Margin="0,0,8,0" />
                             <TextBlock Text="Grafana" FontSize="11" Foreground="{DynamicResource ColourTextSecondaryBrush}" />
                             <TextBlock x:Name="SidebarGrafanaStatus" Text="Connecting" FontSize="10"
                                        Foreground="{DynamicResource ColourTextMutedBrush}" Margin="10,0,0,0" />
@@ -343,10 +355,9 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <Border Width="42" Height="42" CornerRadius="21" Background="#3A211F">
-                                                <TextBlock Text="P" FontSize="20" FontWeight="Bold"
-                                                           Foreground="#F07855"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Border Width="42" Height="42" CornerRadius="21" Background="#3A211F"
+                                                    Padding="8">
+                                                <Image Source="{StaticResource BrandPrometheus}" Stretch="Uniform" />
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
                                                 <TextBlock Text="Prometheus" FontWeight="SemiBold" FontSize="15" />
@@ -394,10 +405,9 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <Border Width="42" Height="42" CornerRadius="21" Background="#3A2C18">
-                                                <TextBlock Text="G" FontSize="20" FontWeight="Bold"
-                                                           Foreground="#F2A33B"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Border Width="42" Height="42" CornerRadius="21" Background="#3A2C18"
+                                                    Padding="8">
+                                                <Image Source="{StaticResource BrandGrafana}" Stretch="Uniform" />
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
                                                 <TextBlock Text="Grafana" FontWeight="SemiBold" FontSize="15" />
@@ -430,6 +440,136 @@
                                     </Grid>
                                 </Border>
                             </Grid>
+
+                            <StackPanel Margin="0,0,0,22">
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Infrastructure footprint" FontSize="16"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Text="The three hosts that make up the current monitoring lab"
+                                                   FontSize="11" Margin="0,4,0,0"
+                                                   Foreground="{DynamicResource ColourTextSecondaryBrush}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="LAB TOPOLOGY" FontSize="9"
+                                               FontWeight="Bold" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource ColourTextMutedBrush}" />
+                                </Grid>
+
+                                <UniformGrid Columns="3">
+                                    <Border Background="{DynamicResource ComponentCardBackgroundBrush}"
+                                            BorderBrush="{DynamicResource ComponentCardBorderBrush}" BorderThickness="1"
+                                            CornerRadius="10" Padding="17" Margin="0,0,8,0">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="40" Height="40" CornerRadius="10"
+                                                        Background="#1D3448" Padding="8">
+                                                    <Image Source="{StaticResource BrandHyperV}" Stretch="Uniform" />
+                                                </Border>
+                                                <StackPanel VerticalAlignment="Center" Margin="11,0,0,0">
+                                                    <TextBlock Text="Hyper-V" FontSize="14" FontWeight="SemiBold" />
+                                                    <TextBlock Text="Virtual machine host" FontSize="10"
+                                                               Foreground="{DynamicResource ColourTextMutedBrush}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Border Height="1" Background="{DynamicResource ColourBorderDefaultBrush}"
+                                                    Margin="0,14,0,13" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="{StaticResource BrandUbuntu}" Width="24" Height="24"
+                                                       Stretch="Uniform" Margin="0,0,9,0" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Ubuntu Server 24.04.5" FontSize="11"
+                                                               FontWeight="SemiBold" />
+                                                    <TextBlock Text="Linux node · Node Exporter" FontSize="9"
+                                                               Foreground="{DynamicResource ColourTextSecondaryBrush}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Border Background="#1B3548" CornerRadius="6" Padding="8,5"
+                                                    Margin="0,13,0,0" HorizontalAlignment="Left">
+                                                <TextBlock Text="HYPER-V  /  LINUX VM" FontSize="8"
+                                                           FontWeight="Bold" Foreground="#9BD4F5" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="{DynamicResource ComponentCardBackgroundBrush}"
+                                            BorderBrush="{DynamicResource ComponentCardBorderBrush}" BorderThickness="1"
+                                            CornerRadius="10" Padding="17" Margin="4,0">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="40" Height="40" CornerRadius="10"
+                                                        Background="#153B68" Padding="5">
+                                                    <Image Source="{StaticResource BrandWsl}" Stretch="Uniform" />
+                                                </Border>
+                                                <StackPanel VerticalAlignment="Center" Margin="11,0,0,0">
+                                                    <TextBlock Text="WSL 2" FontSize="14" FontWeight="SemiBold" />
+                                                    <TextBlock Text="Monitoring control plane" FontSize="10"
+                                                               Foreground="{DynamicResource ColourTextMutedBrush}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Border Height="1" Background="{DynamicResource ColourBorderDefaultBrush}"
+                                                    Margin="0,14,0,13" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="{StaticResource BrandUbuntu}" Width="24" Height="24"
+                                                       Stretch="Uniform" Margin="0,0,9,0" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Ubuntu 24.04.5" FontSize="11"
+                                                               FontWeight="SemiBold" />
+                                                    <TextBlock Text="Prometheus · Grafana · Loki" FontSize="9"
+                                                               Foreground="{DynamicResource ColourTextSecondaryBrush}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Border Background="#3D2D23" CornerRadius="6" Padding="8,5"
+                                                    Margin="0,13,0,0" HorizontalAlignment="Left">
+                                                <TextBlock Text="METRICS  /  ALERTING" FontSize="8"
+                                                           FontWeight="Bold" Foreground="#FFC48B" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="{DynamicResource ComponentCardBackgroundBrush}"
+                                            BorderBrush="{DynamicResource ComponentCardBorderBrush}" BorderThickness="1"
+                                            CornerRadius="10" Padding="17" Margin="8,0,0,0">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="40" Height="40" CornerRadius="10"
+                                                        Background="#163D65" Padding="8">
+                                                    <Image Source="{StaticResource BrandWindows}" Stretch="Uniform" />
+                                                </Border>
+                                                <StackPanel VerticalAlignment="Center" Margin="11,0,0,0">
+                                                    <TextBlock Text="Windows 11 Enterprise" FontSize="13"
+                                                               FontWeight="SemiBold" />
+                                                    <TextBlock Text="Physical host" FontSize="10"
+                                                               Foreground="{DynamicResource ColourTextMutedBrush}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Border Height="1" Background="{DynamicResource ColourBorderDefaultBrush}"
+                                                    Margin="0,14,0,13" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="{StaticResource BrandWindows}" Width="22" Height="22"
+                                                       Stretch="Uniform" Margin="0,0,9,0" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Windows Exporter 0.32.1" FontSize="11"
+                                                               FontWeight="SemiBold" />
+                                                    <TextBlock Text="Host metrics · TCP 9182" FontSize="9"
+                                                               Foreground="{DynamicResource ColourTextSecondaryBrush}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Border Background="#183754" CornerRadius="6" Padding="8,5"
+                                                    Margin="0,13,0,0" HorizontalAlignment="Left">
+                                                <TextBlock Text="WINDOWS HOST" FontSize="8"
+                                                           FontWeight="Bold" Foreground="#A7D8FF" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+                                <TextBlock Text="Platform cards describe the configured lab topology. Node availability is evaluated through Prometheus and exporter metrics, not by direct host polling in this client."
+                                           FontSize="9" TextWrapping="Wrap" Margin="2,9,0,0"
+                                           Foreground="{DynamicResource ColourTextMutedBrush}" />
+                            </StackPanel>
 
                             <Grid>
                                 <StackPanel Visibility="Collapsed">
@@ -487,8 +627,27 @@
                                                         Binding="{Binding Transition}" Width="142" />
                                                     <DataGridTextColumn Header="ALERT"
                                                         Binding="{Binding Title}" Width="*" />
-                                                    <DataGridTextColumn Header="SOURCE"
-                                                        Binding="{Binding Source}" Width="160" />
+                                                    <DataGridTemplateColumn Header="Source" Width="160">
+    <DataGridTemplateColumn.CellTemplate>
+        <DataTemplate>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Image Width="16" Height="16" Stretch="Uniform" Margin="0,0,7,0">
+                    <Image.Style>
+                        <Style TargetType="{x:Type Image}">
+                            <Setter Property="Source" Value="{StaticResource BrandPrometheus}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Source}" Value="Grafana">
+                                    <Setter Property="Source" Value="{StaticResource BrandGrafana}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Image.Style>
+                </Image>
+                <TextBlock Text="{Binding Source}" VerticalAlignment="Center" FontSize="10" />
+            </StackPanel>
+        </DataTemplate>
+    </DataGridTemplateColumn.CellTemplate>
+</DataGridTemplateColumn>
                                                 </DataGrid.Columns>
                                             </DataGrid>
                                         </Grid>
@@ -524,7 +683,27 @@
                                             <DataGridTextColumn Header="State" Binding="{Binding State}" Width="92" />
                                             <DataGridTextColumn Header="Alert" Binding="{Binding Title}" Width="2*" />
                                             <DataGridTextColumn Header="Host" Binding="{Binding Host}" Width="170" />
-                                            <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="130" />
+                                            <DataGridTemplateColumn Header="Source" Width="155">
+    <DataGridTemplateColumn.CellTemplate>
+        <DataTemplate>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Image Width="16" Height="16" Stretch="Uniform" Margin="0,0,7,0">
+                    <Image.Style>
+                        <Style TargetType="{x:Type Image}">
+                            <Setter Property="Source" Value="{StaticResource BrandPrometheus}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Source}" Value="Grafana">
+                                    <Setter Property="Source" Value="{StaticResource BrandGrafana}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Image.Style>
+                </Image>
+                <TextBlock Text="{Binding Source}" VerticalAlignment="Center" FontSize="10" />
+            </StackPanel>
+        </DataTemplate>
+    </DataGridTemplateColumn.CellTemplate>
+</DataGridTemplateColumn>
                                             <DataGridTextColumn Header="Details" Binding="{Binding Summary}" Width="2*" />
                                         </DataGrid.Columns>
                                     </DataGrid>
@@ -560,7 +739,27 @@
                                             <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="100" />
                                             <DataGridTextColumn Header="Alert" Binding="{Binding Title}" Width="2*" />
                                             <DataGridTextColumn Header="Host" Binding="{Binding Host}" Width="165" />
-                                            <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="125" />
+                                            <DataGridTemplateColumn Header="Source" Width="145">
+    <DataGridTemplateColumn.CellTemplate>
+        <DataTemplate>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Image Width="16" Height="16" Stretch="Uniform" Margin="0,0,7,0">
+                    <Image.Style>
+                        <Style TargetType="{x:Type Image}">
+                            <Setter Property="Source" Value="{StaticResource BrandPrometheus}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Source}" Value="Grafana">
+                                    <Setter Property="Source" Value="{StaticResource BrandGrafana}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Image.Style>
+                </Image>
+                <TextBlock Text="{Binding Source}" VerticalAlignment="Center" FontSize="10" />
+            </StackPanel>
+        </DataTemplate>
+    </DataGridTemplateColumn.CellTemplate>
+</DataGridTemplateColumn>
                                         </DataGrid.Columns>
                                     </DataGrid>
                                 </Grid>
@@ -580,7 +779,17 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
-                                    <TextBlock Text="Prometheus" FontSize="15" FontWeight="SemiBold" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="34" Height="34" CornerRadius="9" Background="#3A211F"
+                                                Padding="7" Margin="0,0,11,0">
+                                            <Image Source="{StaticResource BrandPrometheus}" Stretch="Uniform" />
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Prometheus" FontSize="15" FontWeight="SemiBold" />
+                                            <TextBlock Text="Metrics and alert evaluation" FontSize="10"
+                                                       Foreground="{DynamicResource ColourTextMutedBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
                                     <TextBlock x:Name="PrometheusEndpointDetail" Grid.Row="1"
                                                Text="http://127.0.0.1:9090/" Margin="0,8,0,0"
                                                Foreground="{DynamicResource ColourTextSecondaryBrush}" FontSize="11" />
@@ -606,7 +815,17 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
-                                    <TextBlock Text="Grafana Alertmanager" FontSize="15" FontWeight="SemiBold" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="34" Height="34" CornerRadius="9" Background="#3A2C18"
+                                                Padding="7" Margin="0,0,11,0">
+                                            <Image Source="{StaticResource BrandGrafana}" Stretch="Uniform" />
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Grafana Alertmanager" FontSize="15" FontWeight="SemiBold" />
+                                            <TextBlock Text="Alert routing and incident state" FontSize="10"
+                                                       Foreground="{DynamicResource ColourTextMutedBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
                                     <TextBlock x:Name="GrafanaEndpointDetail" Grid.Row="1"
                                                Text="http://127.0.0.1:3000/" Margin="0,8,0,0"
                                                Foreground="{DynamicResource ColourTextSecondaryBrush}" FontSize="11" />
