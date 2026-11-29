@@ -107,7 +107,10 @@ flowchart TB
     subgraph WSLHost[Ubuntu 24.04 on WSL2]
       PROM[Prometheus 3.16.0\n127.0.0.1:9090]
       GRAF[Grafana OSS 13.3.2\n127.0.0.1:3000]
+      LOKI[Grafana Loki\n127.0.0.1:3100]
       PROM --> GRAF
+      GRAF -->|Alert state changes| LOKI
+      LOKI -->|Alert history queries| GRAF
     end
 ```
 
