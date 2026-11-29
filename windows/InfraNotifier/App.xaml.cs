@@ -133,6 +133,10 @@ public partial class App : Application
                 try
                 {
                     _notifications?.Notify(alertEvent);
+                }
+                catch (Exception notificationError)
+                {
+                    _window?.SetError("Native notification failed; using tray fallback: " + notificationError.Message);
                     if (alertEvent.Transition != "Pending")
                     {
                         _trayIcon?.ShowBalloonTip(
@@ -143,10 +147,6 @@ public partial class App : Application
                                 ? Forms.ToolTipIcon.Info
                                 : Forms.ToolTipIcon.Warning);
                     }
-                }
-                catch (Exception notificationError)
-                {
-                    _window?.SetError("Notification delivery failed: " + notificationError.Message);
                 }
             }
         }
@@ -210,19 +210,19 @@ public partial class App : Application
         IReadOnlyList<AlertSourceSnapshot> sources,
         IReadOnlyList<MonitorAlert> alerts)
     {
+        if (sources.Count == 0 || sources.All(source => !source.IsAvailable))
+            return "Unknown";
+
         if (alerts.Any(alert => alert.Severity == "Critical"))
             return "Critical";
 
         if (alerts.Any(alert => alert.Severity == "Warning"))
             return "Warning";
 
-        if (sources.Count > 0 && sources.All(source => source.IsAvailable))
-            return "Healthy";
-
-        if (sources.Any(source => source.IsAvailable))
+        if (sources.Any(source => !source.IsAvailable))
             return "Warning";
 
-        return "Unknown";
+        return "Healthy";
     }
 
     private void OnNotificationInvoked(
