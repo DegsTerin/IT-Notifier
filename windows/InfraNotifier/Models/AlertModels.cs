@@ -1,0 +1,89 @@
+namespace InfraNotifier.Models;
+
+public sealed record MonitorAlert(
+    string Fingerprint,
+    string Title,
+    string Severity,
+    string State,
+    string Host,
+    string Summary,
+    DateTimeOffset StartsAt,
+    string Source,
+    bool IsSuppressed);
+
+public sealed record AlertEvent(
+    string EventKey,
+    string Fingerprint,
+    string Source,
+    string Title,
+    string Severity,
+    string Transition,
+    string Host,
+    string Summary,
+    DateTimeOffset StartsAt,
+    DateTimeOffset OccurredAt);
+
+public sealed record AlertSourceSnapshot(
+    string Name,
+    bool IsAvailable,
+    IReadOnlyList<MonitorAlert> Alerts,
+    string? Error);
+
+public sealed record AlertStateSnapshot(
+    IReadOnlyList<MonitorAlert> ActiveAlerts,
+    IReadOnlyList<AlertEvent> Changes);
+
+public sealed class NotifierOptions
+{
+    public string PrometheusBaseUrl { get; init; } = "http://127.0.0.1:9090/";
+    public string GrafanaBaseUrl { get; init; } = "http://127.0.0.1:3000/";
+    public string DashboardUrl { get; init; } = "http://127.0.0.1:3000/";
+    public string GrafanaCredentialTarget { get; init; } = "InfraNotifier/Grafana";
+    public int PollIntervalSeconds { get; init; } = 15;
+    public int HistoryRetentionDays { get; init; } = 90;
+    public bool NotificationsEnabled { get; init; } = true;
+    public bool SoundsEnabled { get; init; } = true;
+    public bool RecoverySoundEnabled { get; init; }
+
+    public static NotifierOptions Load()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
+        if (!File.Exists(path))
+            return new NotifierOptions();
+
+        var options = System.Text.Json.JsonSerializer.Deserialize<NotifierOptions>(
+            File.ReadAllText(path),
+            new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            }) ?? new NotifierOptions();
+
+        ValidateBaseUrl(options.PrometheusBaseUrl, nameof(PrometheusBaseUrl));
+        ValidateBaseUrl(options.GrafanaBaseUrl, nameof(GrafanaBaseUrl));
+        ValidateBaseUrl(options.DashboardUrl, nameof(DashboardUrl));
+
+        if (options.PollIntervalSeconds is < 5 or > 300)
+            throw new InvalidOperationException("PollIntervalSeconds must be between 5 and 300.");
+
+        if (options.HistoryRetentionDays is < 1 or > 3650)
+            throw new InvalidOperationException("HistoryRetentionDays must be between 1 and 3650.");
+
+        return options;
+    }
+
+    private static void ValidateBaseUrl(string value, string settingName)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            uri.Scheme is not ("http" or "https"))
+        {
+            throw new InvalidOperationException(
+                settingName + " must be an absolute HTTP or HTTPS URL.");
+        }
+
+        if (!uri.IsLoopback)
+        {
+            throw new InvalidOperationException(
+                settingName + " must point to a loopback address. Remote endpoints are disabled in this local MVP.");
+        }
+    }
+}
