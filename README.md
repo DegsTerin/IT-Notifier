@@ -1,17 +1,19 @@
-# Infra-Notifier
+# IT-Notifier
 
-**Product:** Infrastructure Notifier  
-**Repository rename:** proposed; the GitHub repository is still named `infrastructure-monitor` until its owner changes it in GitHub Settings.
+**Product and application:** IT-Notifier  
+**GitHub repository slug:** currently `infra-notifier`; intended slug: `it-notifier`  
+**Repository rename:** the code and documentation use IT-Notifier. The GitHub repository slug still needs to be changed by the repository owner in GitHub Settings.
 
-Infra-Notifier is a local-first infrastructure monitoring project. It combines Prometheus, Grafana, Loki and Ansible with a Windows companion application for tray status, native notifications and a local incident journal.
+IT-Notifier is a local-first infrastructure monitoring project. It combines Ansible, Prometheus, Grafana and Loki with a Windows desktop companion that displays monitoring status, active alerts and a local incident history.
 
 ## Product layers
 
-1. **Grafana:** detailed metrics, active alerts and central incident-state history. Loki stores Grafana alert state transitions.
-2. **Windows notifications:** native Windows app notifications and configurable system sounds.
-3. **Infrastructure Notifier:** a local Windows system-tray application with state icons, source health, deduplicated alerts, an active-alert list and a local incident history.
+1. **Monitoring and metrics:** Prometheus collects metrics from Linux and Windows exporters.
+2. **Dashboards and alerting:** Grafana provides the central monitoring interface, managed alert rules and alert-state history.
+3. **Log-backed alert history:** Loki stores Grafana alert state transitions.
+4. **Windows companion:** IT-Notifier aggregates Prometheus and Grafana alert APIs, displays source health and alerts, stores local transitions and can raise native Windows notifications.
 
-Grafana remains the central monitoring interface. The Notifier does not replace Prometheus, Grafana or Loki.
+IT-Notifier complements the monitoring stack. It does not replace Prometheus, Grafana or Loki.
 
 ## Architecture
 
@@ -19,17 +21,17 @@ Grafana remains the central monitoring interface. The Notifier does not replace 
 flowchart TB
   subgraph Linux[Ubuntu 24.04 on WSL2]
     P[Prometheus]
-    G[Grafana Alerting and dashboards]
-    L[Loki state history]
-    G -->|Alert state transitions| L
+    G[Grafana dashboards and alerting]
+    L[Loki alert state history]
+    G -->|State transitions| L
   end
   E[Linux and Windows exporters] --> P
   P --> G
   subgraph Windows[Windows 11 user session]
-    N[Infrastructure Notifier]
+    N[IT-Notifier WPF application]
     DB[(Local SQLite history)]
     TR[System tray and status icons]
-    W[Windows native notifications and sounds]
+    W[Native Windows notifications and sounds]
     N --> DB
     N --> TR
     N --> W
@@ -38,38 +40,19 @@ flowchart TB
   G -->|Local API polling| N
 ~~~
 
-### Local execution decisions
-
-| Concern | MVP decision |
-|---|---|
-| Execution | Local Windows desktop process in the signed-in user's session |
-| Alert sources | Both Prometheus and Grafana |
-| Prometheus API | GET `/api/v1/alerts` |
-| Grafana API | GET `/api/alertmanager/grafana/api/v2/alerts` |
-| Poll interval | 15 seconds by default |
-| Deduplication | Stable alert identity derived from labels shared by both sources |
-| Local history | SQLite in `%LOCALAPPDATA%/Infra-Notifier` |
-| Default retention | 90 days |
-| Native notifications | Windows App SDK `AppNotificationManager` |
-| Sounds | Configurable Windows system sounds by severity and recovery |
-| Inbound ports | None; the application only calls loopback APIs |
-| Grafana token | Read-only service-account token in Windows Credential Manager |
-
-The MVP uses polling rather than webhooks. It does not require a standalone Prometheus Alertmanager service, an inbound listener or an additional Windows Firewall rule. Windows-to-WSL2 loopback access must still be validated on the target machine.
-
 ## Current monitoring lab
 
-| Component | Purpose | Status |
+| Component | Purpose | Current status |
 |---|---|---|
-| Prometheus 3.16.0 | Metrics collection and storage | Applied; history observed before and after host restart |
-| Grafana OSS 13.3.2 | Dashboards and managed alert rules | Applied |
-| Grafana Loki | Grafana alert state history | Applied; readiness and service-restart persistence tested |
-| Ansible | Linux installation and configuration | Applied; Loki systemd group fix automated |
-| Node Exporter | Ubuntu Server and WSL2 metrics | Applied |
-| Windows Exporter 0.32.1 | Windows metrics | Applied |
-| Infrastructure Notifier | Windows companion app | Initial MVP scaffold created; Windows build pending |
+| Prometheus 3.16.0 | Metrics collection and storage | Applied; Windows API readiness check returned HTTP 200 |
+| Grafana OSS 13.3.2 | Dashboards and managed alert rules | Applied; Windows health check returned HTTP 200; authenticated API connected in IT-Notifier |
+| Loki | Grafana alert state history | Applied; service readiness and persistence across a Loki process restart were verified |
+| Ansible | Linux installation and configuration | Applied; Loki systemd group correction is automated |
+| Node Exporter | Ubuntu Server on Hyper-V and Ubuntu on WSL2 | Applied |
+| Windows Exporter 0.32.1 | Windows host metrics | Applied |
+| IT-Notifier | Windows desktop companion | WPF build, application startup and basic Prometheus/Grafana connectivity validated on Windows 11 |
 
-Monitored lab targets:
+Monitored environments:
 
 | Environment | Exporter | Prometheus label |
 |---|---|---|
@@ -77,43 +60,67 @@ Monitored lab targets:
 | Ubuntu 24.04 on WSL2 | Node Exporter | `Ubuntu 24.04 - WSL2` |
 | Windows 11 host | Windows Exporter | `Windows 11 - Notebook` |
 
-## Infrastructure Notifier MVP
+## IT-Notifier Windows application
 
-The initial project is in `windows/InfraNotifier`.
+The WPF/.NET 10 application source is currently in the pull request branch `feature/infra-notifier-local-mvp`, not in `main`. Pull request [#1](https://github.com/DegsTerin/infra-notifier/pull/1) remains open as Draft.
 
-Included in the current scaffold:
+The application project is currently stored at `windows/InfraNotifier`. The directory, project filename and C# namespace retain their original technical identifiers for compatibility with the existing local setup; the visible product name is IT-Notifier.
 
-- WPF window and Windows system-tray icon with Healthy, Warning, Critical and Unknown colours.
-- Independent polling of Prometheus and Grafana active-alert APIs.
-- Normalised alert model and cross-source deduplication.
-- SQLite current-state and incident-transition history.
-- Native Windows app notifications with system-sound selection.
-- Configurable polling interval and history retention.
-- Grafana token access through Windows Credential Manager.
+Implemented in the current branch:
 
-Not yet validated:
+- WPF window with Active alerts and Incident history views.
+- System-tray icon and status menu with Healthy, Warning, Critical and Unknown states.
+- Independent Prometheus and Grafana polling, using `GET /api/v1/alerts` and `GET /api/alertmanager/grafana/api/v2/alerts`.
+- Common alert model and cross-source deduplication.
+- SQLite storage for current alert state and incident transitions.
+- Windows App SDK notification integration and configurable Windows system sounds.
+- Configurable polling, retention and notification preferences.
+- Grafana read-only token retrieval through Windows Credential Manager.
+- Windows GitHub Actions build workflow.
 
-- Windows build and startup.
-- Exact alert response parsing on the installed Prometheus and Grafana versions.
-- Grafana service-account token permissions and Credential Manager integration.
-- Native notification registration and delivery on the target Windows 11 installation.
-- WSL2-to-Windows loopback access.
-- Firing, severity escalation, recovery and full outage test scenarios.
+### Windows 11 validation completed
+
+The following smoke checks were completed on 29 November 2026 with Windows PowerShell 7.7.0 and .NET SDK 10.0.404:
+
+- `dotnet restore` completed successfully.
+- `dotnet build --configuration Release` completed successfully.
+- The WPF application opened successfully.
+- Windows could reach Prometheus at `http://127.0.0.1:9090/-/ready` (HTTP 200).
+- Windows could reach Grafana at `http://127.0.0.1:3000/api/health` (HTTP 200; database reported `ok`; version 13.3.2).
+- Inside IT-Notifier, Prometheus and Grafana both reported `Connected · 0 active`, and the overall status was `Healthy`.
+- The local SQLite database was created under `%LOCALAPPDATA%/Infra-Notifier/events.db`.
+
+This confirms basic startup, API connectivity, authentication and empty-alert response handling. It does **not** yet prove the complete incident lifecycle.
+
+### Still to validate
+
+- A real or controlled alert appearing in IT-Notifier.
+- Severity escalation, incident history insertion and recovery handling.
+- Native Windows toast delivery and sound playback.
+- Source-unavailable behaviour and automatic recovery after WSL2/service downtime.
+- History retention and database restart/recovery behaviour.
+- Startup registration, installer, signing and release packaging.
+
+There is not yet a dedicated C# unit-test or integration-test project. The current Windows CI workflow validates restore/build only.
+
+See [the Windows 11 validation record](docs/validation/windows-11-mvp-2026-11-29.md) and the [application operating guide](windows/InfraNotifier/README.md).
 
 ## Build and run on Windows
 
-Prerequisites: Windows 11 and the .NET 10 SDK. The application uses .NET 10 LTS and Windows App SDK 2.7.0. Run it as the normal signed-in user, not elevated as Administrator; Windows App SDK app notifications are not supported for elevated applications.
+Prerequisites: Windows 11 and the .NET 10 SDK. Restore requires NuGet access on first run. Run IT-Notifier as the normal signed-in user, not elevated as Administrator; Windows App SDK app notifications are not supported for elevated processes.
 
 ~~~powershell
-cd windows/InfraNotifier
+Set-Location .\windows\InfraNotifier
 dotnet restore
 dotnet build --configuration Release
-dotnet run
+dotnet run --configuration Release
 ~~~
 
-### Configure Grafana access
+The main window closing button hides the application in the system tray. Select **Exit** from the tray menu to stop it.
 
-Create a Grafana service account with the Viewer role, which grants read access to Grafana alert rules, notification resources and alert instances in Grafana OSS, then generate a token. Do not grant Editor or Admin to this application. In Windows, open **Credential Manager → Windows Credentials → Add a generic credential** and enter:
+## Grafana credential
+
+The Grafana API uses a read-only service-account token. Create a service account with the Viewer role and store its token in **Windows Credential Manager → Windows Credentials → Add a generic credential**.
 
 | Field | Value |
 |---|---|
@@ -121,78 +128,29 @@ Create a Grafana service account with the Viewer role, which grants read access 
 | User name | `token` |
 | Password | The Grafana service-account token |
 
-Do not put the token in `appsettings.json`, source code, command-line arguments, or Git. Without this credential, Prometheus polling can still work, but the Grafana source will be shown as unavailable.
+The credential target retains its original identifier so the existing local token continues to work after the visible rebrand. Do not put the token in source code, `appsettings.json`, command-line arguments or Git.
 
-### Local settings
+## Local data and compatibility identifiers
 
-Defaults are in `windows/InfraNotifier/appsettings.json`:
+The existing local SQLite database is kept at:
 
-| Setting | Default |
-|---|---|
-| Prometheus URL | `http://127.0.0.1:9090/` |
-| Grafana URL | `http://127.0.0.1:3000/` |
-| Poll interval | 15 seconds |
-| Local history retention | 90 days |
-| Notifications | Enabled |
-| Sounds | Enabled |
-| Critical sound | Hand |
-| Warning sound | Exclamation |
-| Recovery sound | Asterisk, disabled by default |
+~~~text
+%LOCALAPPDATA%\Infra-Notifier\events.db
+~~~
 
-Only loopback HTTP/HTTPS URLs are accepted in this local MVP.
+The folder name and credential target are retained intentionally during this rebrand. This avoids silently creating a second history database or breaking the currently configured Grafana credential. A future storage-path migration must explicitly move the database and preserve its contents.
 
-SQLite database: `%LOCALAPPDATA%/Infra-Notifier/events.db`.
+## Repository structure
 
-Closing the main window hides it in the system tray. Select **Exit** from the tray menu to stop the application.
+- `AGENTS.md`: technical dossier, operating guide, rebuild plan and development instructions.
+- `playbooks/` and `roles/`: Ansible automation for the monitoring stack.
+- `windows/InfraNotifier/`: WPF application source, configuration and operating guide (legacy technical folder name).
+- `.github/workflows/infra-notifier.yml`: Windows restore/build workflow (legacy workflow filename).
 
-## Repository and development
+Project documentation and source comments use English (United Kingdom). Keep local inventories, credentials, tokens, private addresses and runtime database files out of Git.
 
-Human-readable project documentation and source comments use British English. The repository includes:
+## Scope and roadmap
 
-- `AGENTS.md`: technical dossier, operating guide and development rules.
-- `playbooks/` and `roles/`: Ansible automation for the Linux monitoring stack.
-- `windows/InfraNotifier/`: Windows application.
-- `.github/workflows/infra-notifier.yml`: Windows CI build workflow.
+The current milestone is a local Windows MVP. Remote agents, multiple database engines, SNMP, application monitoring, centralised management, quiet hours, automatic startup, installer and production release hardening remain future work.
 
-The application is developed on `feature/infra-notifier-local-mvp`. The MVP has not been merged into `main` and must pass the Windows build before it is treated as validated.
-
-## Database and network expansion
-
-The platform is designed to add database exporters (MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, MongoDB and Redis), application metrics, SNMP devices, Blackbox probes and APIs. A reachable IP address alone does not expose CPU, memory, temperature or interface metrics; those require an exporter, agent, SNMP, an API or a supported protocol.
-
-## Security
-
-- Keep local inventories, private addresses, passwords, tokens, SSH keys and credentials out of Git.
-- Use Ansible Vault for automation secrets.
-- Store the Grafana token in Windows Credential Manager.
-- Keep Prometheus, Grafana and Loki bound to loopback in this lab.
-- Restrict exporter ports by firewall and source address.
-- Do not run the Notifier elevated; do not expose an inbound listener in the polling MVP.
-- Never commit SQLite database files or monitoring data.
-
-## Branding and independence
-
-Infra-Notifier and Infrastructure Notifier are independent project names. MySQL Notifier is referenced only as the high-level product concept that motivated a system-tray notifier. This project does not copy code, artwork, icons, brand assets or proprietary resources and is not affiliated with Oracle or MySQL.
-
-An open-source licence has not yet been selected. Do not assume redistribution rights until a licence is added.
-
-## Roadmap
-
-| Phase | Deliverable | Status |
-|---|---|---|
-| 1 | Windows and Linux monitoring lab | Complete |
-| 2 | Prometheus and Grafana | Applied |
-| 3 | Ansible automation | Applied; evolving |
-| 4 | Infrastructure Overview dashboard | Version 0.3.4 restored and applied |
-| 5 | Grafana alert rules and Loki history | Functionally validated |
-| 6 | Infrastructure Notifier local MVP | Scaffold created; Windows build pending |
-| 7 | Notification settings, quiet hours and installer | Pending |
-| 8 | Database exporters | Planned |
-| 9 | SNMP, application and API monitoring | Planned |
-| 10 | Full clean rebuild and release | Pending |
-
----
-
-**Project:** Infra-Notifier  
-**Product:** Infrastructure Notifier  
-**Technical dossier:** `AGENTS.md`
+No open-source licence has been selected yet. Do not assume redistribution rights until a licence is added.
