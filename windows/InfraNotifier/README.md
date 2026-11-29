@@ -1,6 +1,8 @@
-# IT-Notifier for Windows
+# Infrastructure Notifier for Windows
 
-IT-Notifier is a local Windows system-tray companion for the Prometheus and Grafana monitoring lab.
+**Repository/project:** IT-Notifier
+
+Infrastructure Notifier is a local Windows system-tray companion for the Prometheus and Grafana monitoring lab.
 
 ## Current status
 
@@ -35,7 +37,7 @@ The detailed evidence and remaining checks are recorded in [the Windows 11 valid
 | Secrets | Grafana read-only service-account token in Windows Credential Manager |
 | Network exposure | Outbound loopback requests only; no inbound receiver |
 
-Grafana remains the central metrics and incident-history interface. Loki stores Grafana alert state transitions. IT-Notifier maintains its own local event history for quick review and notification delivery.
+Grafana remains the central metrics and incident-history interface. Loki stores Grafana alert state transitions. Infrastructure Notifier maintains its own local event history for quick review and notification delivery.
 
 ## Sources and event handling
 
@@ -66,7 +68,7 @@ Open **Windows Credential Manager → Windows Credentials → Add a generic cred
 | User name | `token` |
 | Password | Grafana service-account token |
 
-The credential target deliberately retains its original identifier so the existing local credential continues to work after the IT-Notifier rebrand. The token is read at runtime through Windows Credential Manager. It must not be placed in `appsettings.json`, source code, command-line arguments or Git.
+The credential target deliberately retains its original identifier so the existing local credential continues to work after the product rebrand. The token is read at runtime through Windows Credential Manager. It must not be placed in `appsettings.json`, source code, command-line arguments or Git.
 
 ## Configuration
 
@@ -95,7 +97,7 @@ The local SQLite database is deliberately retained at:
 %LOCALAPPDATA%\Infra-Notifier\events.db
 ~~~
 
-The original directory name is retained to preserve the existing local history. A future migration to an IT-Notifier-named directory must move the database safely rather than silently creating a new one.
+The original directory name is retained to preserve the existing local history. A future migration to a product-named directory must move the database safely rather than silently creating a new one.
 
 ## Build and run
 
@@ -114,7 +116,7 @@ dotnet build --configuration Release
 dotnet run --configuration Release
 ~~~
 
-The folder and project file currently retain their original technical names: `windows/InfraNotifier/InfraNotifier.csproj`. The C# namespace and assembly identifier also retain the `InfraNotifier` name. The user-facing application name and product metadata are IT-Notifier.
+The folder and project file currently retain their original technical names: `windows/InfraNotifier/InfraNotifier.csproj`. The C# namespace and assembly identifier also retain the `InfraNotifier` name. The repository/project name is IT-Notifier; the user-facing application name and product metadata are Infrastructure Notifier.
 
 Run the application as the normal signed-in user, not elevated as Administrator. Windows App SDK app notifications are not supported for elevated processes.
 
@@ -122,7 +124,7 @@ Closing the main window hides it in the system tray. Use the tray menu's **Exit*
 
 ## Local networking
 
-The monitoring services run in Ubuntu on WSL2, while IT-Notifier runs in Windows. The application expects Windows to reach WSL2 services through loopback forwarding at `127.0.0.1`. Validate these URLs in PowerShell before starting the application:
+The monitoring services run in Ubuntu on WSL2, while Infrastructure Notifier runs in Windows. The application expects Windows to reach WSL2 services through loopback forwarding at `127.0.0.1`. Validate these URLs in PowerShell before starting the application:
 
 ~~~powershell
 Invoke-WebRequest http://127.0.0.1:9090/-/ready
@@ -154,4 +156,4 @@ The current GitHub Actions workflow restores and builds the WPF project on a Win
 
 ## Independence
 
-IT-Notifier is an independent implementation. It does not copy code, visual identity, icons, artwork or proprietary resources from MySQL Notifier and is not affiliated with Oracle or MySQL.
+Infrastructure Notifier is an independent implementation. It does not copy code, visual identity, icons, artwork or proprietary resources from MySQL Notifier and is not affiliated with Oracle or MySQL.
