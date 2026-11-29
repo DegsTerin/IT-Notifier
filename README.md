@@ -69,7 +69,9 @@ The application project is currently stored at `windows/InfraNotifier`. The dire
 Implemented in the current branch:
 
 - WPF window with Active alerts and Incident history views.
-- System-tray icon and status menu with Healthy, Warning, Critical and Unknown states.
+- Custom system-tray server icon and status menu with Healthy, Warning, Critical and Unknown states.
+- Windows-aware System theme plus selectable Light and Dark appearances.
+- Status cards, severity-aware alert rows, incident history and manual refresh control.
 - Independent Prometheus and Grafana polling, using `GET /api/v1/alerts` and `GET /api/alertmanager/grafana/api/v2/alerts`.
 - Common alert model and cross-source deduplication.
 - SQLite storage for current alert state and incident transitions.
@@ -101,7 +103,7 @@ This confirms basic startup, API connectivity, authentication and empty-alert re
 - History retention and database restart/recovery behaviour.
 - Startup registration, installer, signing and release packaging.
 
-There is not yet a dedicated C# unit-test or integration-test project. The current Windows CI workflow validates restore/build only.
+A dedicated xUnit project now covers alert baseline handling, cross-source deduplication, escalation, recovery and source-unavailability state preservation. GitHub Actions runs these tests before building the WPF application. See the [Windows acceptance test plan](docs/validation/windows-acceptance-test-plan.md) for the manual theme and controlled exporter outage/recovery checks. These new tests must pass before the PR is considered ready.
 
 See [the Windows 11 validation record](docs/validation/windows-11-mvp-2026-11-29.md) and the [application operating guide](windows/InfraNotifier/README.md).
 
