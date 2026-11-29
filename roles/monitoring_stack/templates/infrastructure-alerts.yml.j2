@@ -81,7 +81,7 @@ groups:
           alert_type: availability
           resource: exporter
           source: prometheus
-          origin: infrastructure-monitor
+          origin: infrastructure-notifier
           details: "Prometheus cannot scrape the configured exporter endpoint."
         annotations:
           summary: >-
@@ -165,7 +165,7 @@ groups:
           alert_type: performance
           resource: cpu
           source: prometheus
-          origin: infrastructure-monitor
+          origin: infrastructure-notifier
           details: "CPU utilisation exceeded the configured warning threshold."
         annotations:
           summary: >-
@@ -249,7 +249,7 @@ groups:
           alert_type: performance
           resource: memory
           source: prometheus
-          origin: infrastructure-monitor
+          origin: infrastructure-notifier
           details: "Physical memory utilisation exceeded the configured warning threshold."
         annotations:
           summary: >-
@@ -333,7 +333,7 @@ groups:
           alert_type: capacity
           resource: filesystem
           source: prometheus
-          origin: infrastructure-monitor
+          origin: infrastructure-notifier
           details: "Filesystem utilisation exceeded the configured warning threshold."
         annotations:
           summary: >-
