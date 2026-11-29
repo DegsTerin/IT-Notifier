@@ -11,6 +11,7 @@
       - ca-certificates
       - gnupg
       - wget
+      - python3-yaml
     state: present
     update_cache: true
     cache_valid_time: 3600
@@ -127,11 +128,48 @@
     state: present
     update_cache: true
 
-- name: Install Grafana OSS
+- name: Install Grafana OSS and Loki
   ansible.builtin.apt:
-    name: grafana
+    name:
+      - grafana
+      - loki
     state: present
     update_cache: true
+
+- name: Create Loki storage directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: loki
+    group: loki
+    mode: "0750"
+  loop:
+    - /var/lib/loki
+    - /var/lib/loki/chunks
+    - /var/lib/loki/rules
+    - /var/lib/loki/tsdb-index
+    - /var/lib/loki/tsdb-cache
+    - /var/lib/loki/compactor
+
+- name: Configure local Loki for alert history
+  ansible.builtin.template:
+    src: loki-config.yml.j2
+    dest: /etc/loki/config.yml
+    owner: root
+    group: loki
+    mode: "0640"
+  notify: Restart Loki
+
+- name: Validate the Loki configuration
+  ansible.builtin.command:
+    cmd: /usr/bin/loki -config.file=/etc/loki/config.yml -verify-config
+  changed_when: false
+
+- name: Enable and start Loki
+  ansible.builtin.systemd_service:
+    name: loki
+    state: started
+    enabled: true
 
 - name: Restrict Grafana to local access
   ansible.builtin.ini_file:
@@ -158,6 +196,68 @@
     group: grafana
     mode: "0640"
   notify: Restart Grafana
+
+- name: Configure the Loki data source in Grafana
+  ansible.builtin.template:
+    src: loki-datasource.yml.j2
+    dest: /etc/grafana/provisioning/datasources/loki.yml
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+- name: Enable Grafana alert state history
+  ansible.builtin.ini_file:
+    path: /etc/grafana/grafana.ini
+    section: unified_alerting.state_history
+    option: enabled
+    value: "true"
+    no_extra_spaces: true
+  notify: Restart Grafana
+
+- name: Set Loki as the Grafana alert history backend
+  ansible.builtin.ini_file:
+    path: /etc/grafana/grafana.ini
+    section: unified_alerting.state_history
+    option: backend
+    value: loki
+    no_extra_spaces: true
+  notify: Restart Grafana
+
+- name: Configure the Loki alert history endpoint
+  ansible.builtin.ini_file:
+    path: /etc/grafana/grafana.ini
+    section: unified_alerting.state_history
+    option: loki_remote_url
+    value: "http://127.0.0.1:{{ loki_http_listen_port }}"
+    no_extra_spaces: true
+  notify: Restart Grafana
+
+- name: Create the Grafana alert provisioning directory
+  ansible.builtin.file:
+    path: /etc/grafana/provisioning/alerting
+    state: directory
+    owner: root
+    group: grafana
+    mode: "0750"
+
+- name: Provision Infrastructure alert rules
+  ansible.builtin.template:
+    src: infrastructure-alerts.yml.j2
+    dest: /etc/grafana/provisioning/alerting/infrastructure-alerts.yml
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart Grafana
+
+- name: Validate the provisioned Infrastructure alert rules
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - "import sys, yaml; d=yaml.safe_load(open(sys.argv[1], encoding='utf-8')); assert d['apiVersion'] == 1 and len(d['groups']) == 1 and len(d['groups'][0]['rules']) == 4"
+      - /etc/grafana/provisioning/alerting/infrastructure-alerts.yml
+  changed_when: false
 
 - name: Create the infrastructure dashboard directory
   ansible.builtin.file:
