@@ -148,7 +148,7 @@ public partial class App : System.Windows.Application
             Padding = new Forms.Padding(12, 8, 12, 8)
         });
 
-        _currentIcon = TrayIconFactory.Create(Color.FromArgb(145, 158, 175));
+        _currentIcon = TrayIconFactory.Create(TrayIconFactory.GetStatusColor("Unknown"));
         _trayIcon = new Forms.NotifyIcon
         {
             Icon = _currentIcon,
@@ -233,13 +233,7 @@ public partial class App : System.Windows.Application
         var prometheus = sources.FirstOrDefault(item => item.Name == "Prometheus");
         var grafana = sources.FirstOrDefault(item => item.Name == "Grafana");
 
-        var colour = overallStatus switch
-        {
-            "Healthy" => Color.FromArgb(40, 190, 115),
-            "Warning" => Color.FromArgb(245, 174, 55),
-            "Critical" => Color.FromArgb(235, 78, 82),
-            _ => Color.FromArgb(145, 158, 175)
-        };
+        var colour = TrayIconFactory.GetStatusColor(overallStatus);
 
         if (_overallMenuItem is not null)
         {
