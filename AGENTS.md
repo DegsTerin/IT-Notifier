@@ -2,12 +2,12 @@
 
 ## Technical dossier and development-agent instructions
 
-**Project:** Infrastructure Monitor  
+**Project:** Infra-Notifier  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
 **Document version:** 0.4.1  
 **Reference date:** 29 November 2026  
 **Language:** English (United Kingdom)  
-**Status:** Working lab; Ansible automation, Prometheus, Grafana and Loki are operational. The Infrastructure Overview dashboard version 0.3.4 is applied and renders metrics for all three monitored environments. Four Grafana-managed alert rules and Loki-backed alert state history are [APPLIED] and functionally validated with a real exporter outage and recovery. The dashboard event-history panel is being changed to a structured table and awaits deployment. Contact points and Infrastructure Notifier remain under development. The repository has been published on GitHub.
+**Status:** The existing monitoring lab is [APPLIED] and operational: Ansible, Prometheus, Grafana and Loki. The Infrastructure Overview dashboard version 0.3.4 is restored and applied. Four Grafana-managed alert rules and Loki-backed alert state history are [VALIDATED] with a controlled exporter outage/recovery. The Loki systemd group correction is [APPLIED]. The Infrastructure Notifier local MVP scaffold is [CREATED] on feature/infra-notifier-local-mvp; Windows build and runtime validation are pending. The repository rename to Infra-Notifier is still a manual GitHub settings action.
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards or the planned Windows application.
 
@@ -55,7 +55,7 @@ The goal is to build an infrastructure monitoring platform that can initially ru
 The solution is expected to contain two integrated products:
 
 1. **Central Grafana dashboard:** a consolidated view of availability, CPU, memory, disks, networking, alerts and the history of monitored environments.
-2. **Windows system-tray application, working name `Infrastructure Notifier`:** a lightweight interface that shows the overall and individual status of monitored resources and raises native Windows notifications when relevant changes occur.
+2. **Windows system-tray application `Infrastructure Notifier`:** a local Windows companion that aggregates Prometheus and Grafana alerts, shows overall and per-source status, stores event history locally and raises native Windows notifications.
 
 The Notifier does not replace Prometheus or Grafana. It provides quick status checks and notifications; Grafana remains the interface for detailed analysis.
 
@@ -628,7 +628,7 @@ It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/
 
 The Ansible role creates that directory with owner/group `grafana` and mode `0750`, then installs the provider at `/etc/grafana/provisioning/dashboards/infrastructure.yml`, with owner `root`, group `grafana` and mode `0640`. The task notifies the `Restart Grafana` handler.
 
-**State:** [APPLIED]. The playbook completed successfully after deploying dashboard version 0.3.4. The user confirmed that the dashboard is visible in Grafana and displays metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. The four alert rules and Loki state-history backend are [APPLIED] and functionally validated. A structured table replacement for the event-history panel is [CREATED] and awaits deployment.
+**State:** [APPLIED]. Dashboard version 0.3.4 is restored and applied. The user confirmed that the dashboard displays metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. Four alert rules and Loki state history were [VALIDATED] with an exporter outage/recovery test. Loki's systemd unit now receives Group=loki through an Ansible-managed drop-in. The Notifier MVP is being developed separately on feature/infra-notifier-local-mvp.
 
 The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspected and was commented out, with no active provider.
 
@@ -639,7 +639,7 @@ The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspecte
 3. Confirm that the balanced dashboard layout remains legible at the target desktop viewport.
 4. [COMPLETED] Deploy Loki, Grafana state-history configuration, the Loki data source and the four initial alert rules with `playbooks/local_monitoring.yml`.
 5. [COMPLETED] Verify the Loki state-history stream and confirm exporter transitions from Normal to Pending, Alerting and back to Normal.
-6. Deploy and visually validate the structured table replacement for the dashboard event-history panel.
+6. Keep the restored dashboard layout stable; any future history-panel redesign must be proposed separately and visually validated.
 7. Review CPU, memory and disk thresholds against live workload data.
 
 Recommended panels:
@@ -703,7 +703,7 @@ Recommendations:
 - Distinguish `warning` from `critical` severity.
 - Test each alert by creating a controlled condition or temporarily using test rules.
 
-Grafana Alerting rules and Loki state-history configuration are provisioned from version-controlled files and have passed an exporter outage/recovery test. The dashboard event-history panel is being converted to a table and still requires deployment and visual validation. Contact points and notification policies remain pending.
+Grafana alert rules and Loki-backed state history are provisioned from version-controlled files and passed an exporter outage/recovery test. The previous dashboard layout is restored. The Notifier polls active alerts directly and does not require Grafana contact points or an additional Alertmanager for its MVP.
 
 ---
 
@@ -733,21 +733,43 @@ Grafana Alerting rules and Loki state-history configuration are provisioned from
 - Update status without flickering the icon or producing duplicate notifications.
 - Use secure file or UI configuration with safe defaults.
 
-## 10.3. Integration approach to decide
+## 10.3. Integration decision [PROPOSED AND IMPLEMENTED IN THE MVP SCAFFOLD]
 
-Evaluate these options before coding:
+The selected source mode is **both**:
 
-1. **API polling:** the application periodically queries Prometheus/Grafana. This is simple for the first version, but requires suitable authentication for protected APIs and robust outage handling.
-2. **Webhook:** Grafana sends events to a small endpoint on Windows. This requires a receiver service, port/firewall configuration and signature/authentication checks. Do not expose that port indiscriminately.
-3. **Hybrid model:** polling for state/health and webhooks for events. This can be more complete but increases complexity.
+- Prometheus active alert API: `GET /api/v1/alerts`.
+- Grafana built-in Alertmanager-compatible API: `GET /api/alertmanager/grafana/api/v2/alerts`.
 
-Do not assume that WSL2's `127.0.0.1` is automatically reachable from a Windows application in every configuration. Explicitly test Windows-to-WSL2 access to the Prometheus and Grafana APIs in PowerShell. If WSL2 is stopped or Prometheus does not respond, the Notifier must report `Unknown`/monitoring unavailable, not falsely mark every host as `Down`.
+The local Windows application polls both APIs every 15 seconds by default. It normalises the source-specific payloads into one internal alert model and uses a stable fingerprint derived from alert identity labels to deduplicate equivalent alerts from both sources. The first successful snapshot establishes the initial state; existing alerts are not replayed as new incidents. Later firing, escalation and recovery transitions are retained locally.
 
-## 10.4. Implementation technology
+The MVP uses polling rather than a webhook receiver. It opens no inbound port and requires no new Windows Firewall rule or standalone Prometheus Alertmanager. This keeps the first implementation local and avoids additional network exposure. A future webhook/hybrid design can be reconsidered if the polling interval or event latency becomes a measured limitation.
 
-**Proposal:** C#/.NET using a Windows technology suited to a system-tray application, for example WinForms `NotifyIcon` or another suitable desktop interface. The .NET version, distribution model, signing and installer still need to be selected and validated when implementation begins.
+Do not assume WSL2 loopback forwarding works in every Windows/WSL configuration. Validate Windows-to-WSL2 access to both APIs in PowerShell. If both sources are unavailable, report `Unknown`; if only one is unavailable, report `Warning` and preserve that source's last known state rather than manufacturing a recovery.
 
-Do not start the application before the dashboard is complete and the data/alert contract has been defined. The application must consume a stable, documented contract.
+## 10.4. Implementation technology decision [CREATED, NOT YET BUILD-VALIDATED]
+
+- **Runtime:** .NET 10 LTS.
+- **Desktop UI:** WPF main window, with Windows Forms `NotifyIcon` for the system tray.
+- **Native notifications:** Windows App SDK `AppNotificationManager`.
+- **Storage:** SQLite under `%LOCALAPPDATA%\\Infra-Notifier\\events.db`, with a 90-day default local history retention.
+- **Grafana authentication:** read-only service-account token in Windows Credential Manager. No secret is stored in tracked settings or source code.
+- **Execution:** interactive Windows user session, not an elevated Administrator process. Windows App SDK notifications are not supported for elevated apps.
+
+The .NET 10 and Windows App SDK choices must be build-validated on Windows before they are treated as final. The MVP must consume the APIs documented above and retain Grafana/Loki as the central incident-history interface.
+
+## 10.5. MVP scope and implementation status
+
+[CREATED] The initial project is under `windows/InfraNotifier` and currently includes:
+
+- WPF shell, local status summary, event table and system-tray menu.
+- Green/amber/red/grey tray state indicators.
+- Prometheus and Grafana API polling, response parsing and cross-source alert identity.
+- SQLite persistence for current state and alert transitions.
+- Native Windows app notifications and configurable system sounds (`Hand`, `Exclamation`, `Asterisk`, `Beep` or `Question`).
+- Local JSON settings for URLs, polling interval, history retention and notification preferences.
+- Windows Credential Manager reader for the Grafana token.
+
+[CREATED, NOT VALIDATED] The code has not yet been compiled or run on Windows. The precise Grafana/Prometheus response shapes, Windows toast registration, local SQLite transitions and WSL2-to-Windows loopback access must be verified with the versions in the lab.
 
 ---
 
@@ -1026,10 +1048,10 @@ The expected result in this lab is three environments with a value of `1`.
 - [ ] Windows-specific dashboard validated and version-controlled.
 - [x] Four Grafana-managed alert rules for availability, CPU, memory and disk deployed; exporter outage and recovery transitions validated.
 - [x] Local Loki alert state-history backend and Loki data source deployed; event records verified through the Loki API.
-- [CREATED] Structured table version of the dashboard event-history panel; deployment and visual validation pending.
+- [VALIDATED] Previous Infrastructure Overview dashboard layout restored and applied.
 - [ ] Contact point and notification policy.
 - [x] Exporter outage and recovery test for `Pending`, `Alerting` and `Normal` transitions.
-- [ ] Windows system-tray application `Infrastructure Notifier`.
+- [CREATED] Local Windows application scaffold `Infrastructure Notifier`; Windows build and runtime validation pending.
 - [ ] Notifier detection of Prometheus/Grafana unavailability.
 - [ ] Database integrations.
 - [ ] SNMP integration for switches, routers and other IP devices.
@@ -1097,7 +1119,7 @@ Only introduce these directories when their contents are implemented and validat
 
 ## 14.3. Naming and intellectual property
 
-`Infrastructure Notifier` is a working name and may be changed before release.
+`Infrastructure Notifier` is the product name. `Infra-Notifier` is the proposed repository/project name.
 
 The project may take inspiration from the user experience of a system-tray notifier, but it must have:
 
@@ -1164,4 +1186,5 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 | 0.3.3 | 29/11/2026 | Removed redundant dashboard status and Markdown heading panels, compacted the panel grid for a single-screen desktop view, and updated deployment/validation status. |
 | 0.3.4 | 29/11/2026 | Increased summary, CPU, memory and storage panel heights to restore visual balance while retaining the seven-panel layout. |
 | 0.4.0 | 29/11/2026 | Added Loki-backed Grafana alert state history, four provisioned infrastructure alert rules, and a dashboard event-history panel; deployment and functional testing pending. |
-| 0.4.1 | 29/11/2026 | Deployed and validated the four alert rules and Loki state history with a controlled exporter outage/recovery test; changed the dashboard event-history panel to a structured table with separate event columns. |
+| 0.4.1 | 29/11/2026 | Deployed and validated the four alert rules and Loki state history with a controlled exporter outage/recovery test; restored the previous dashboard layout after reviewing the table experiment. |
+| 0.5.0 | 29/11/2026 | Defined the local Infrastructure Notifier architecture and created the initial WPF/.NET 10 MVP scaffold on a feature branch. Windows build and runtime validation remain pending. |
