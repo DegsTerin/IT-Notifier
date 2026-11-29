@@ -202,7 +202,7 @@
                               GridLinesVisibility="Horizontal" RowHeight="45"
                               AlternationCount="2">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Date / time" Binding="{Binding OccurredAt, StringFormat={}{0:dd/MM/yyyy HH:mm:ss}}" Width="175" />
+                            <DataGridTextColumn Header="Date / time" Binding="{Binding OccurredAt.LocalDateTime, StringFormat={}{0:dd/MM/yyyy HH:mm:ss}}" Width="175" />
                             <DataGridTextColumn Header="Event" Binding="{Binding Transition}" Width="115" />
                             <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="100" />
                             <DataGridTextColumn Header="Alert" Binding="{Binding Title}" Width="2*" />
