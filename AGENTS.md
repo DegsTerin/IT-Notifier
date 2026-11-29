@@ -4,7 +4,7 @@
 
 **Project:** Infrastructure Monitor  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 0.3.0  
+**Document version:** 0.3.1  
 **Reference date:** 29 November 2026  
 **Language:** English (United Kingdom)  
 **Status:** Working lab; Ansible automation, Prometheus and Grafana are operational. The Infrastructure Overview dashboard template is [CREATED] and included in Ansible provisioning; deployment and functional validation remain pending. Alerting rules and Infrastructure Notifier are still under development. The repository has been published on GitHub.
@@ -625,7 +625,7 @@ It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/
 
 The Ansible role creates that directory with owner/group `grafana` and mode `0750`, then installs the provider at `/etc/grafana/provisioning/dashboards/infrastructure.yml`, with owner `root`, group `grafana` and mode `0640`. The task notifies the `Restart Grafana` handler.
 
-**State:** [APPLIED]. The playbook ran after these changes, the directory and provider tasks returned `changed`, and the `Restart Grafana` handler completed successfully. Services remained `active`. The provider/folder still needs confirmation through the Grafana API or UI. The Infrastructure Overview dashboard JSON template and Ansible deployment task are [CREATED]; deployment and panel validation remain pending.
+**State:** [APPLIED]. The playbook ran after these changes, the directory and provider tasks returned `changed`, and the `Restart Grafana` handler completed successfully. Services remained `active`. The provider/folder still needs confirmation through the Grafana API or UI. The redesigned Infrastructure Overview dashboard JSON template and Ansible deployment task are [CREATED]; the updated dashboard has not yet been applied or live-validated.
 
 The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspected and was commented out, with no active provider.
 
@@ -992,7 +992,7 @@ The expected result in this lab is three environments with a value of `1`.
 
 ## 13.4. Pending implementation
 
-- [CREATED] Infrastructure Overview dashboard template and Ansible provisioning task; live deployment and functional validation pending.
+- [CREATED] Redesigned Infrastructure Overview dashboard template and Ansible provisioning task; live deployment and functional validation pending.
 - [ ] Windows-specific dashboard validated and version-controlled.
 - [ ] Alert rules for availability, CPU, memory and disk.
 - [ ] Contact point and notification policy.
@@ -1126,3 +1126,4 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 | 0.1.2 | 28/11/2026 | Recorded the inventory refactor to `linux_lab`/`lab-ubuntu-srv01`, generic playbooks, public inventory example, local-only scrape configuration, dynamic Prometheus template, parameterised data source UID, dashboard provider and post-restart target validation. |
 | 0.2.0 | 29/11/2026 | Translated the dossier into English (UK), updated repository publication status, standardised playbook/role names and variables, and aligned documented paths with the repository. |
 | 0.3.0 | 29/11/2026 | Added a version-controlled Infrastructure Overview dashboard template, Ansible provisioning and JSON validation; live Grafana validation remains pending. |
+| 0.3.1 | 29/11/2026 | Refined dashboard layout, stat labels, Prometheus health query and filesystem selection to reduce visual clutter and false 100% readings. |

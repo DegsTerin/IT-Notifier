@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Cross-platform overview of Prometheus targets monitored through Node Exporter and Windows Exporter.",
+  "description": "A concise operational overview of monitored Linux and Windows environments.",
   "editable": false,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -28,39 +28,20 @@
         "type": "prometheus",
         "uid": "{{ grafana_prometheus_datasource_uid }}"
       },
+      "description": "Number of distinct monitored environments.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "color": "red",
-                  "index": 0,
-                  "text": "DEGRADED"
-                },
-                "1": {
-                  "color": "green",
-                  "index": 1,
-                  "text": "HEALTHY"
-                }
-              }
-            }
-          ],
+          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "blue",
                 "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
               }
             ]
           },
@@ -76,7 +57,7 @@
       },
       "id": 1,
       "options": {
-        "colorMode": "background",
+        "colorMode": "value",
         "graphMode": "none",
         "justifyMode": "center",
         "orientation": "auto",
@@ -88,19 +69,19 @@
           "values": false
         },
         "showPercentChange": false,
-        "textMode": "value_and_name",
-        "wideLayout": true
+        "textMode": "value",
+        "wideLayout": false
       },
       "targets": [
         {
           "editorMode": "code",
-          "expr": "min(up{monitor_host!=\"\"}) or vector(0)",
+          "expr": "count(count by (monitor_host) (up{monitor_host!=\"\"})) or vector(0)",
           "instant": true,
           "refId": "A",
           "range": false
         }
       ],
-      "title": "Exporter health",
+      "title": "Monitored hosts",
       "type": "stat"
     },
     {
@@ -108,6 +89,7 @@
         "type": "prometheus",
         "uid": "{{ grafana_prometheus_datasource_uid }}"
       },
+      "description": "A host is online when its monitored exporter targets are available.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -152,19 +134,19 @@
           "values": false
         },
         "showPercentChange": false,
-        "textMode": "value_and_name",
-        "wideLayout": true
+        "textMode": "value",
+        "wideLayout": false
       },
       "targets": [
         {
           "editorMode": "code",
-          "expr": "sum(up{monitor_host!=\"\"}) or vector(0)",
+          "expr": "sum(min by (monitor_host) (up{monitor_host!=\"\"})) or vector(0)",
           "instant": true,
           "refId": "A",
           "range": false
         }
       ],
-      "title": "Exporters online",
+      "title": "Hosts online",
       "type": "stat"
     },
     {
@@ -172,23 +154,32 @@
         "type": "prometheus",
         "uid": "{{ grafana_prometheus_datasource_uid }}"
       },
+      "description": "Percentage of monitored hosts currently available.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
-          "decimals": 0,
+          "decimals": 1,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "blue",
+                "color": "red",
                 "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "green",
+                "value": 100
               }
             ]
           },
-          "unit": "short"
+          "unit": "percent"
         },
         "overrides": []
       },
@@ -212,19 +203,19 @@
           "values": false
         },
         "showPercentChange": false,
-        "textMode": "value_and_name",
-        "wideLayout": true
+        "textMode": "value",
+        "wideLayout": false
       },
       "targets": [
         {
           "editorMode": "code",
-          "expr": "count(up{monitor_host!=\"\"}) or vector(0)",
+          "expr": "100 * avg(min by (monitor_host) (up{monitor_host!=\"\"})) or vector(0)",
           "instant": true,
           "refId": "A",
           "range": false
         }
       ],
-      "title": "Exporters monitored",
+      "title": "Availability",
       "type": "stat"
     },
     {
@@ -232,6 +223,7 @@
         "type": "prometheus",
         "uid": "{{ grafana_prometheus_datasource_uid }}"
       },
+      "description": "Availability of the Prometheus scrape target.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -292,19 +284,19 @@
           "values": false
         },
         "showPercentChange": false,
-        "textMode": "value_and_name",
-        "wideLayout": true
+        "textMode": "value",
+        "wideLayout": false
       },
       "targets": [
         {
           "editorMode": "code",
-          "expr": "up{job=\"prometheus\"} or vector(0)",
+          "expr": "max(up{job=\"prometheus\"}) or vector(0)",
           "instant": true,
           "refId": "A",
           "range": false
         }
       ],
-      "title": "Prometheus health",
+      "title": "Prometheus",
       "type": "stat"
     },
     {
@@ -312,45 +304,30 @@
         "type": "prometheus",
         "uid": "{{ grafana_prometheus_datasource_uid }}"
       },
+      "description": "Current scrape status for each environment. Green means the exporter target is responding.",
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
           },
-          "custom": {
-            "axisBorderShow": false,
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "Availability",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 12,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "stepAfter",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "red",
+                  "index": 0,
+                  "text": "OFFLINE"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 1,
+                  "text": "ONLINE"
+                }
+              }
             }
-          },
-          "max": 1,
-          "min": 0,
-          "mappings": [],
+          ],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -369,56 +346,63 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
+        "h": 5,
         "w": 24,
         "x": 0,
         "y": 4
       },
       "id": 5,
       "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
         },
-        "tooltip": {
-          "hideZeros": false,
-          "mode": "multi",
-          "sort": "desc"
-        }
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": false
       },
       "targets": [
         {
           "editorMode": "code",
           "expr": "min by (monitor_host) (up{monitor_host!=\"\"})",
+          "instant": true,
           "legendFormat": "{% raw %}{{monitor_host}}{% endraw %}",
-          "refId": "A"
+          "refId": "A",
+          "range": false
         }
       ],
-      "title": "Host availability",
-      "type": "timeseries"
+      "title": "Environment status",
+      "type": "stat"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "{{ grafana_prometheus_datasource_uid }}"
       },
+      "description": "Five-minute CPU utilisation for Linux and Windows hosts.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
+          "decimals": 1,
           "custom": {
             "axisBorderShow": false,
             "axisCenteredZero": false,
             "axisColorMode": "text",
-            "axisLabel": "CPU utilisation",
+            "axisLabel": "CPU",
             "axisPlacement": "auto",
             "barAlignment": 0,
             "drawStyle": "line",
-            "fillOpacity": 10,
-            "gradientMode": "none",
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
@@ -426,7 +410,7 @@
             },
             "lineInterpolation": "smooth",
             "lineWidth": 2,
-            "pointSize": 5,
+            "pointSize": 4,
             "scaleDistribution": {
               "type": "linear"
             },
@@ -468,7 +452,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 12
+        "y": 9
       },
       "id": 6,
       "options": {
@@ -490,13 +474,13 @@
         {
           "editorMode": "code",
           "expr": "100 * (1 - avg by (monitor_host) (rate(node_cpu_seconds_total{mode=\"idle\",monitor_host!=\"\"}[5m])))",
-          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %} (Linux)",
+          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %} · Linux",
           "refId": "A"
         },
         {
           "editorMode": "code",
           "expr": "100 * (1 - avg by (monitor_host) (rate(windows_cpu_time_seconds_total{mode=\"idle\",core!=\"_Total\",monitor_host!=\"\"}[5m])))",
-          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %} (Windows)",
+          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %} · Windows",
           "refId": "B"
         }
       ],
@@ -508,21 +492,23 @@
         "type": "prometheus",
         "uid": "{{ grafana_prometheus_datasource_uid }}"
       },
+      "description": "Physical memory currently in use on Linux and Windows hosts.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
+          "decimals": 1,
           "custom": {
             "axisBorderShow": false,
             "axisCenteredZero": false,
             "axisColorMode": "text",
-            "axisLabel": "Memory utilisation",
+            "axisLabel": "Memory",
             "axisPlacement": "auto",
             "barAlignment": 0,
             "drawStyle": "line",
-            "fillOpacity": 10,
-            "gradientMode": "none",
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
@@ -530,7 +516,7 @@
             },
             "lineInterpolation": "smooth",
             "lineWidth": 2,
-            "pointSize": 5,
+            "pointSize": 4,
             "scaleDistribution": {
               "type": "linear"
             },
@@ -556,7 +542,7 @@
               },
               {
                 "color": "orange",
-                "value": 80
+                "value": 85
               },
               {
                 "color": "red",
@@ -572,7 +558,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 12
+        "y": 9
       },
       "id": 7,
       "options": {
@@ -594,13 +580,13 @@
         {
           "editorMode": "code",
           "expr": "100 * (1 - (node_memory_MemAvailable_bytes{monitor_host!=\"\"} / node_memory_MemTotal_bytes{monitor_host!=\"\"}))",
-          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %} (Linux)",
+          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %} · Linux",
           "refId": "A"
         },
         {
           "editorMode": "code",
           "expr": "100 * (1 - (windows_memory_available_bytes{monitor_host!=\"\"} / windows_memory_physical_total_bytes{monitor_host!=\"\"}))",
-          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %} (Windows)",
+          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %} · Windows",
           "refId": "B"
         }
       ],
@@ -612,21 +598,23 @@
         "type": "prometheus",
         "uid": "{{ grafana_prometheus_datasource_uid }}"
       },
+      "description": "Linux root and /data filesystems, plus the Windows C: volume. Temporary and system-only mount points are excluded.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
+          "decimals": 1,
           "custom": {
             "axisBorderShow": false,
             "axisCenteredZero": false,
             "axisColorMode": "text",
-            "axisLabel": "Filesystem utilisation",
+            "axisLabel": "Disk",
             "axisPlacement": "auto",
             "barAlignment": 0,
             "drawStyle": "line",
-            "fillOpacity": 10,
-            "gradientMode": "none",
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
@@ -634,7 +622,7 @@
             },
             "lineInterpolation": "smooth",
             "lineWidth": 2,
-            "pointSize": 5,
+            "pointSize": 4,
             "scaleDistribution": {
               "type": "linear"
             },
@@ -664,7 +652,7 @@
               },
               {
                 "color": "red",
-                "value": 95
+                "value": 90
               }
             ]
           },
@@ -673,10 +661,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 10,
+        "h": 9,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 18
       },
       "id": 8,
       "options": {
@@ -697,18 +685,18 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "100 * (1 - (node_filesystem_avail_bytes{monitor_host!=\"\",fstype!~\"tmpfs|squashfs|overlay|ramfs\"} / node_filesystem_size_bytes{monitor_host!=\"\",fstype!~\"tmpfs|squashfs|overlay|ramfs\"}))",
-          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %} {% raw %}{{mountpoint}}{% endraw %} (Linux)",
+          "expr": "100 * (1 - (node_filesystem_avail_bytes{monitor_host!=\"\",mountpoint=~\"^/$|^/data$\",fstype!~\"tmpfs|squashfs|overlay|ramfs\"} / node_filesystem_size_bytes{monitor_host!=\"\",mountpoint=~\"^/$|^/data$\",fstype!~\"tmpfs|squashfs|overlay|ramfs\"}))",
+          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %} · {% raw %}{{mountpoint}}{% endraw %}",
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "100 * (1 - (windows_logical_disk_free_bytes{monitor_host!=\"\"} / windows_logical_disk_size_bytes{monitor_host!=\"\"}))",
-          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %} {% raw %}{{volume}}{% endraw %} (Windows)",
+          "expr": "100 * (1 - (windows_logical_disk_free_bytes{monitor_host!=\"\",volume=\"C:\"} / windows_logical_disk_size_bytes{monitor_host!=\"\",volume=\"C:\"}))",
+          "legendFormat": "{% raw %}{{monitor_host}}{% endraw %} · {% raw %}{{volume}}{% endraw %}",
           "refId": "B"
         }
       ],
-      "title": "Filesystem utilisation",
+      "title": "Disk utilisation",
       "type": "timeseries"
     }
   ],
@@ -728,7 +716,6 @@
   },
   "timepicker": {
     "refresh_intervals": [
-      "15s",
       "30s",
       "1m",
       "5m",
@@ -738,5 +725,5 @@
   "timezone": "browser",
   "title": "Infrastructure Overview",
   "uid": "infrastructure-overview",
-  "version": 1
+  "version": 2
 }

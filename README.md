@@ -243,7 +243,7 @@ Grafana has a provisioned Prometheus data source and a configured dashboard prov
 
 The following work is still outstanding:
 
-- Live validation of the Infrastructure Overview dashboard and its panels.
+- Live validation of the redesigned Infrastructure Overview dashboard and its panels.
 - A version-controlled Windows-specific dashboard.
 - Alerting rules for availability, CPU, memory and disk usage.
 - Contact points and notification policies.
