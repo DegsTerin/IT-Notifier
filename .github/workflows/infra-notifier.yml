@@ -1,5 +1,9 @@
 name: IT-Notifier Windows build and tests
 
+concurrency:
+  group: it-notifier-windows-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
@@ -18,6 +22,7 @@ on:
 jobs:
   build-and-test:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
