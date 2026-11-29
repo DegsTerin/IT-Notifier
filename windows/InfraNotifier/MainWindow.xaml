@@ -58,22 +58,45 @@
             </StatusBarItem>
         </StatusBar>
 
-        <DataGrid x:Name="EventsGrid"
-                  AutoGenerateColumns="False"
-                  IsReadOnly="True"
-                  CanUserAddRows="False"
-                  CanUserDeleteRows="False"
-                  SelectionMode="Single"
-                  HeadersVisibility="Column"
-                  GridLinesVisibility="Horizontal">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Date / time" Binding="{Binding OccurredAt, StringFormat={}{0:dd/MM/yyyy HH:mm:ss}}" Width="165" />
-                <DataGridTextColumn Header="Event" Binding="{Binding Transition}" Width="105" />
-                <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="90" />
-                <DataGridTextColumn Header="Alert" Binding="{Binding Title}" Width="2*" />
-                <DataGridTextColumn Header="Host" Binding="{Binding Host}" Width="175" />
-                <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="145" />
-            </DataGrid.Columns>
-        </DataGrid>
+        <TabControl>
+            <TabItem Header="Active alerts">
+                <DataGrid x:Name="ActiveAlertsGrid"
+                          AutoGenerateColumns="False"
+                          IsReadOnly="True"
+                          CanUserAddRows="False"
+                          CanUserDeleteRows="False"
+                          SelectionMode="Single"
+                          HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="95" />
+                        <DataGridTextColumn Header="State" Binding="{Binding State}" Width="95" />
+                        <DataGridTextColumn Header="Alert" Binding="{Binding Title}" Width="2*" />
+                        <DataGridTextColumn Header="Host" Binding="{Binding Host}" Width="180" />
+                        <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="145" />
+                        <DataGridTextColumn Header="Details" Binding="{Binding Summary}" Width="2*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+            <TabItem Header="Incident history">
+                <DataGrid x:Name="EventsGrid"
+                          AutoGenerateColumns="False"
+                          IsReadOnly="True"
+                          CanUserAddRows="False"
+                          CanUserDeleteRows="False"
+                          SelectionMode="Single"
+                          HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Date / time" Binding="{Binding OccurredAt, StringFormat={}{0:dd/MM/yyyy HH:mm:ss}}" Width="165" />
+                        <DataGridTextColumn Header="Event" Binding="{Binding Transition}" Width="105" />
+                        <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="90" />
+                        <DataGridTextColumn Header="Alert" Binding="{Binding Title}" Width="2*" />
+                        <DataGridTextColumn Header="Host" Binding="{Binding Host}" Width="175" />
+                        <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="145" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+        </TabControl>
     </DockPanel>
 </Window>
