@@ -18,7 +18,8 @@ internal static class ThemeManager
     private static bool _initialised;
 
     public static string Preference { get; private set; } = "System";
-    public static bool IsDark { get; private set; }\n    public static event EventHandler? ThemeChanged;
+    public static bool IsDark { get; private set; }
+    public static event EventHandler? ThemeChanged;
 
     public static void Initialise()
     {
