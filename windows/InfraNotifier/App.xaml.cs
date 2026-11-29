@@ -23,6 +23,9 @@ public partial class App : System.Windows.Application
     private Icon? _currentIcon;
     private bool _isRefreshing;
     private bool _notificationManagerRegistered;
+    private bool _demoMode;
+    private string? _demoDatabaseDirectory;
+    private string _demoStatus = "Unknown";
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -56,26 +59,54 @@ public partial class App : System.Windows.Application
         try
         {
             var options = NotifierOptions.Load();
-            _store = new AlertStore(options.HistoryRetentionDays);
-            _poller = new AlertPoller(options);
-            _notifications = new NotificationService(options);
+            _demoMode = e.Args.Any(argument =>
+                string.Equals(argument, "--demo", StringComparison.OrdinalIgnoreCase));
+
+            if (_demoMode)
+            {
+                _demoDatabaseDirectory = Path.Combine(
+                    Path.GetTempPath(),
+                    "IT-Notifier-Demo",
+                    Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(_demoDatabaseDirectory);
+
+                _store = new AlertStore(
+                    options.HistoryRetentionDays,
+                    Path.Combine(_demoDatabaseDirectory, "events.db"));
+            }
+            else
+            {
+                _store = new AlertStore(options.HistoryRetentionDays);
+            }
+
+            _poller = _demoMode ? null : new AlertPoller(options);
+            _notifications = _demoMode ? null : new NotificationService(options);
 
             _window = new MainWindow(_store, options);
             _window.RefreshRequested += OnRefreshRequested;
             _window.OpenDashboardRequested += (_, _) => OpenUrl(options.DashboardUrl);
+            if (_demoMode)
+                _window.Title += " · DEMO MODE";
             MainWindow = _window;
             _window.Show();
 
             CreateTrayIcon(options.DashboardUrl);
 
-            _timer = new DispatcherTimer
+            if (_demoMode)
             {
-                Interval = TimeSpan.FromSeconds(options.PollIntervalSeconds)
-            };
-            _timer.Tick += async (_, _) => await RefreshAsync();
-            _timer.Start();
+                ShowDemoStatus("Unknown");
+            }
+            else
+            {
+                _timer = new DispatcherTimer
+                {
+                    Interval = TimeSpan.FromSeconds(options.PollIntervalSeconds)
+                };
+                _timer.Tick += async (_, _) => await RefreshAsync();
+                _timer.Start();
 
-            await RefreshAsync();
+                await RefreshAsync();
+            }
         }
         catch (Exception ex)
         {
@@ -129,6 +160,29 @@ public partial class App : System.Windows.Application
         menu.Items.Add(_prometheusMenuItem);
         menu.Items.Add(_grafanaMenuItem);
         menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 5, 8, 5) });
+
+        if (_demoMode)
+        {
+            menu.Items.Add(new Forms.ToolStripMenuItem("DEMO MODE · SIMULATE STATUS")
+            {
+                Enabled = false,
+                Font = new Font("Segoe UI Semibold", 9f),
+                Padding = new Forms.Padding(12, 7, 12, 7)
+            });
+
+            foreach (var status in new[] { "Healthy", "Warning", "Critical", "Unknown" })
+            {
+                var selectedStatus = status;
+                menu.Items.Add(new Forms.ToolStripMenuItem(status, null,
+                    (_, _) => ShowDemoStatus(selectedStatus))
+                {
+                    Padding = new Forms.Padding(12, 7, 12, 7)
+                });
+            }
+
+            menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 5, 8, 5) });
+        }
+
         menu.Items.Add(new Forms.ToolStripMenuItem("Open Infrastructure Notifier", null, (_, _) => ShowWindow())
         {
             Padding = new Forms.Padding(12, 8, 12, 8),
@@ -176,7 +230,16 @@ public partial class App : System.Windows.Application
 
     private async Task RefreshAsync()
     {
-        if (_isRefreshing || _poller is null || _store is null)
+        if (_isRefreshing || _store is null)
+            return;
+
+        if (_demoMode)
+        {
+            ShowDemoStatus(_demoStatus);
+            return;
+        }
+
+        if (_poller is null)
             return;
 
         _isRefreshing = true;
@@ -222,6 +285,70 @@ public partial class App : System.Windows.Application
         }
     }
 
+    private void ShowDemoStatus(string status)
+    {
+        if (!_demoMode || _store is null || _window is null)
+            return;
+
+        _demoStatus = status;
+        var now = DateTimeOffset.UtcNow;
+
+        var prometheusAlerts = status switch
+        {
+            "Warning" =>
+            [
+                new MonitorAlert(
+                    "demo-cpu-warning",
+                    "Demo: high CPU utilisation",
+                    "Warning",
+                    "Firing",
+                    "demo-server-01",
+                    "CPU utilisation has exceeded the warning threshold of 85%.",
+                    now.AddMinutes(-4),
+                    "Prometheus",
+                    false)
+            ],
+            "Critical" =>
+            [
+                new MonitorAlert(
+                    "demo-service-critical",
+                    "Demo: critical service unavailable",
+                    "Critical",
+                    "Firing",
+                    "demo-server-02",
+                    "A critical infrastructure service is not responding.",
+                    now.AddMinutes(-2),
+                    "Prometheus",
+                    false)
+            ],
+            _ => []
+        };
+
+        IReadOnlyList<AlertSourceSnapshot> sources = status == "Unknown"
+            ?
+            [
+                new AlertSourceSnapshot("Prometheus", false, [], "Demo mode: simulated connection failure."),
+                new AlertSourceSnapshot("Grafana", false, [], "Demo mode: simulated connection failure.")
+            ]
+            :
+            [
+                new AlertSourceSnapshot("Prometheus", true, prometheusAlerts, null),
+                new AlertSourceSnapshot("Grafana", true, [], null)
+            ];
+
+        // Unknown represents unavailable sources. Do not persist it as a real resolved snapshot.
+        var state = status == "Unknown"
+            ? new AlertStateSnapshot([], [])
+            : _store.ApplySnapshots(sources);
+
+        var overallStatus = status == "Unknown"
+            ? "Unknown"
+            : DetermineOverallStatus(sources, state.ActiveAlerts);
+
+        _window.UpdateSnapshot(overallStatus, sources, state);
+        UpdateTray(overallStatus, sources, state.ActiveAlerts);
+    }
+
     private void UpdateTray(
         string overallStatus,
         IReadOnlyList<AlertSourceSnapshot> sources,
@@ -237,7 +364,9 @@ public partial class App : System.Windows.Application
 
         if (_overallMenuItem is not null)
         {
-            _overallMenuItem.Text = "●  OVERALL STATUS     " + overallStatus.ToUpperInvariant();
+            _overallMenuItem.Text = _demoMode
+                ? "●  DEMO · " + overallStatus.ToUpperInvariant()
+                : "●  OVERALL STATUS     " + overallStatus.ToUpperInvariant();
             _overallMenuItem.ForeColor = colour;
         }
 
@@ -263,8 +392,9 @@ public partial class App : System.Windows.Application
         _trayIcon.Icon = icon;
         previousIcon?.Dispose();
 
-        var tooltip = "Infrastructure Notifier · " + overallStatus +
-                      " · " + activeAlerts.Count + " active";
+        var tooltip = _demoMode
+            ? "Infrastructure Notifier · DEMO · " + overallStatus + " · " + activeAlerts.Count + " active"
+            : "Infrastructure Notifier · " + overallStatus + " · " + activeAlerts.Count + " active";
         _trayIcon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
     }
 
@@ -377,6 +507,22 @@ public partial class App : System.Windows.Application
         }
 
         _currentIcon?.Dispose();
+
+        if (_demoDatabaseDirectory is not null)
+        {
+            try
+            {
+                Directory.Delete(_demoDatabaseDirectory, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Temporary demo data can be removed manually if Windows still holds a file handle.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Temporary demo data can be removed manually if Windows denies cleanup.
+            }
+        }
 
         if (_notificationManagerRegistered)
         {
