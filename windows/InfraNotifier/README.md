@@ -1,9 +1,21 @@
-# Infrastructure Notifier
+# IT-Notifier for Windows
 
-**Project/repository name:** Infra-Notifier  
-**Windows application:** Infrastructure Notifier
+IT-Notifier is a local Windows system-tray companion for the Prometheus and Grafana monitoring lab.
 
-A local-first Windows system-tray companion for the Prometheus and Grafana monitoring lab.
+## Current status
+
+| Validation | Result |
+|---|---|
+| .NET restore on Windows 11 | Passed |
+| Release build on Windows 11 | Passed |
+| WPF application startup | Confirmed |
+| Prometheus API connectivity | Connected; zero active alerts during the smoke test |
+| Grafana API connectivity and service-account credential | Connected; zero active alerts during the smoke test |
+| Overall application state | Healthy during the smoke test |
+| Alert firing, escalation and recovery | Pending end-to-end validation |
+| Native Windows toast and sound delivery | Pending end-to-end validation |
+
+The detailed evidence and remaining checks are recorded in [the Windows 11 validation log](../../docs/validation/windows-11-mvp-2026-11-29.md).
 
 ## Architecture decisions
 
@@ -12,24 +24,24 @@ A local-first Windows system-tray companion for the Prometheus and Grafana monit
 | Execution | Local Windows desktop process in the signed-in user's session |
 | Desktop UI | WPF main window plus Windows Forms system-tray icon |
 | Runtime | .NET 10 LTS |
-| Native notifications | Windows App SDK AppNotificationManager |
+| Native notifications | Windows App SDK `AppNotificationManager` |
 | Sources | Both Prometheus and Grafana |
-| Prometheus endpoint | GET /api/v1/alerts |
-| Grafana endpoint | GET /api/alertmanager/grafana/api/v2/alerts |
+| Prometheus endpoint | `GET /api/v1/alerts` |
+| Grafana endpoint | `GET /api/alertmanager/grafana/api/v2/alerts` |
 | Polling | 15 seconds by default |
-| Deduplication | Stable identity fingerprint derived from alert labels |
+| Deduplication | Stable alert identity fingerprint derived from alert labels |
 | Local persistence | SQLite in LocalAppData |
 | Default history retention | 90 days |
 | Secrets | Grafana read-only service-account token in Windows Credential Manager |
 | Network exposure | Outbound loopback requests only; no inbound receiver |
 
-Grafana remains the central metrics and incident-history interface. Loki continues to store Grafana alert state transitions. The Notifier keeps its own local event history for quick review and notification delivery.
+Grafana remains the central metrics and incident-history interface. Loki stores Grafana alert state transitions. IT-Notifier maintains its own local event history for quick review and notification delivery.
 
 ## Sources and event handling
 
-Prometheus and Grafana are polled independently. A successful empty response means that source is healthy with no active alerts; an HTTP or connectivity failure means that source is unavailable.
+Prometheus and Grafana are polled independently. A successful empty response means that the source is healthy with no active alerts; an HTTP or connectivity failure means that the source is unavailable.
 
-Source-specific alert responses are converted to a common model. A stable fingerprint is generated from alert identity labels such as alert name, monitor host, job, instance and resource. This allows an equivalent alert returned by both sources to be shown once.
+Source-specific alert responses are converted to a common model. A stable fingerprint is generated from alert identity labels, including alert name, monitor host, job, instance and resource where available. This allows an equivalent alert returned by both sources to be shown once.
 
 Each source establishes its own baseline on its first successful snapshot. Existing alerts from that source are not replayed as new incidents when it first becomes reachable. Later firing, severity escalation and recovery transitions are written to SQLite. A failed source does not clear its last known state or generate a false recovery.
 
@@ -40,30 +52,32 @@ Overall status rules:
 - **Critical / red:** an active critical alert exists while at least one source is reachable.
 - **Unknown / grey:** neither source is reachable.
 
+These transitions are implemented in the MVP. Actual alert firing, escalation, recovery and source-outage behaviour still require end-to-end tests.
+
 ## Grafana authentication
 
-Grafana requires an authenticated request for its active alert API. Create a Grafana service account, assign the built-in Viewer role, and create a token. The Viewer role provides read access to alert instances; do not grant Editor or Admin to this application.
+Grafana requires an authenticated request for its active-alert API. Create a Grafana service account, assign the built-in Viewer role, and create a token. Do not grant Editor or Admin to this application.
 
 Open **Windows Credential Manager → Windows Credentials → Add a generic credential**:
 
 | Field | Value |
 |---|---|
-| Internet or network address | InfraNotifier/Grafana |
-| User name | token |
+| Internet or network address | `InfraNotifier/Grafana` |
+| User name | `token` |
 | Password | Grafana service-account token |
 
-The token is read at runtime through Windows Credential Manager. It must not be placed in appsettings.json, source code, command-line arguments or Git. If the credential is missing or rejected, the Grafana source shows as unavailable while Prometheus polling continues.
+The credential target deliberately retains its original identifier so the existing local credential continues to work after the IT-Notifier rebrand. The token is read at runtime through Windows Credential Manager. It must not be placed in `appsettings.json`, source code, command-line arguments or Git.
 
 ## Configuration
 
-Settings are in appsettings.json:
+Settings are in `appsettings.json`:
 
 | Property | Default |
 |---|---|
-| PrometheusBaseUrl | http://127.0.0.1:9090/ |
-| GrafanaBaseUrl | http://127.0.0.1:3000/ |
-| DashboardUrl | http://127.0.0.1:3000/ |
-| GrafanaCredentialTarget | InfraNotifier/Grafana |
+| PrometheusBaseUrl | `http://127.0.0.1:9090/` |
+| GrafanaBaseUrl | `http://127.0.0.1:3000/` |
+| DashboardUrl | `http://127.0.0.1:3000/` |
+| GrafanaCredentialTarget | `InfraNotifier/Grafana` |
 | PollIntervalSeconds | 15 |
 | HistoryRetentionDays | 90 |
 | NotificationsEnabled | true |
@@ -75,11 +89,13 @@ Settings are in appsettings.json:
 
 Allowed sound names: Asterisk, Beep, Exclamation, Hand and Question. URLs must be absolute HTTP or HTTPS loopback URLs in this local MVP. Poll intervals must be from 5 to 300 seconds; history retention must be from 1 to 3650 days.
 
-SQLite database path:
+The local SQLite database is deliberately retained at:
 
 ~~~text
 %LOCALAPPDATA%\Infra-Notifier\events.db
 ~~~
+
+The original directory name is retained to preserve the existing local history. A future migration to an IT-Notifier-named directory must move the database safely rather than silently creating a new one.
 
 ## Build and run
 
@@ -95,31 +111,33 @@ Run from PowerShell in the project directory:
 ~~~powershell
 dotnet restore
 dotnet build --configuration Release
-dotnet run
+dotnet run --configuration Release
 ~~~
+
+The folder and project file currently retain their original technical names: `windows/InfraNotifier/InfraNotifier.csproj`. The C# namespace and assembly identifier also retain the `InfraNotifier` name. The user-facing application name and product metadata are IT-Notifier.
 
 Run the application as the normal signed-in user, not elevated as Administrator. Windows App SDK app notifications are not supported for elevated processes.
 
-Closing the main window hides it in the system tray. Use the tray menu's Exit command to stop the application.
+Closing the main window hides it in the system tray. Use the tray menu's **Exit** command to stop the application.
 
 ## Local networking
 
-The monitoring services are in Ubuntu on WSL2, while the Notifier runs in Windows. The application expects Windows to reach WSL2 services through loopback forwarding at 127.0.0.1. Validate these URLs in PowerShell before starting the application:
+The monitoring services run in Ubuntu on WSL2, while IT-Notifier runs in Windows. The application expects Windows to reach WSL2 services through loopback forwarding at `127.0.0.1`. Validate these URLs in PowerShell before starting the application:
 
 ~~~powershell
 Invoke-WebRequest http://127.0.0.1:9090/-/ready
 Invoke-WebRequest http://127.0.0.1:3000/api/health
 ~~~
 
-If WSL2 is stopped, both sources become unavailable and the tray changes to Unknown. A single source failure changes the overall state to Warning and preserves the last known alerts from that source.
+If WSL2 is stopped, both sources become unavailable and the tray should change to Unknown. A single source failure should change the overall state to Warning and preserve the last known alerts from that source. These outage/recovery cases remain to be tested end to end.
 
 The MVP opens no inbound listener and requires no Windows Firewall rule for alert delivery.
 
 ## Native notifications and sounds
 
-Local app notifications use Windows App SDK AppNotificationManager. Sounds are Windows system sounds and can be switched on/off globally or selected independently for critical and warning events. Recovery sound is optional and disabled by default.
+Local app notifications use Windows App SDK `AppNotificationManager`. Sounds are Windows system sounds and can be switched on/off globally or selected independently for critical and warning events. Recovery sound is optional and disabled by default.
 
-The app must be registered with Windows App SDK before it can send local app notifications. A tray balloon is used only as a fallback if native notification delivery fails, to avoid duplicate notifications.
+The app registers with Windows App SDK during startup. Successful delivery of toast notifications and sound playback has not yet been demonstrated in the target Windows 11 environment. A tray balloon is used only as a fallback if native notification delivery fails, to avoid duplicate notifications.
 
 ## Security
 
@@ -130,21 +148,10 @@ The app must be registered with Windows App SDK before it can send local app not
 - Treat the SQLite event database as local operational data; do not commit or publish it.
 - Notification contents should not contain credentials or other secrets.
 
-## MVP status
+## Automated validation
 
-- **[CREATED]** WPF window with separate Active alerts and Incident history tabs, plus the system-tray lifecycle.
-- **[CREATED]** Prometheus and Grafana API polling.
-- **[CREATED]** Common alert model and cross-source deduplication.
-- **[CREATED]** SQLite local state and incident history.
-- **[CREATED]** Native Windows notifications and configurable system sounds.
-- **[CREATED]** Grafana credential reader using Windows Credential Manager.
-- **[CREATED]** Windows CI build workflow.
-- **[VALIDATED]** Windows CI compilation on Windows Server 2025 with .NET SDK 10.0.404, 0 warnings and 0 errors.
-- **[PENDING]** Runtime and end-to-end validation on the target Windows 11 machine.
-- **[PENDING]** Validate actual response parsing on the lab's Prometheus 3.16.0 and Grafana 13.3.2.
-- **[PENDING]** Validate Windows toast registration, WSL2 loopback access, alert firing, escalation and recovery.
-- **[PENDING]** Settings UI, quiet hours, start-up registration and installer.
+The current GitHub Actions workflow restores and builds the WPF project on a Windows runner. There is not yet a dedicated C# unit-test or integration-test project. Add tests for alert normalisation, deduplication, state transitions, retention and notification decisions before treating the MVP as production-ready.
 
 ## Independence
 
-This is an independent implementation. It does not copy code, visual identity, icons, artwork or proprietary resources from MySQL Notifier and is not affiliated with Oracle or MySQL.
+IT-Notifier is an independent implementation. It does not copy code, visual identity, icons, artwork or proprietary resources from MySQL Notifier and is not affiliated with Oracle or MySQL.
