@@ -1,7 +1,7 @@
 <Window x:Class="InfraNotifier.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="IT-Notifier"
+        Title="Infrastructure Notifier"
         Height="680"
         Width="1120"
         MinHeight="480"
@@ -10,7 +10,7 @@
         Closing="OnClosing">
     <DockPanel Margin="18">
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
-            <TextBlock FontSize="24" FontWeight="SemiBold" Text="IT-Notifier" />
+            <TextBlock FontSize="24" FontWeight="SemiBold" Text="Infrastructure Notifier" />
             <TextBlock Margin="0,5,0,12" Foreground="Gray"
                        Text="Local infrastructure status, notifications and incident history" />
             <Grid>
