@@ -81,7 +81,7 @@ internal static class TrayIconFactory
         using var bell = new GraphicsPath();
         bell.StartFigure();
         bell.AddBezier(76, 72, 76, 61, 81, 54, 90, 52);
-        bell.AddBezier(99, 50, 107, 58, 107, 69);
+        bell.AddBezier(90, 52, 99, 50, 107, 58, 107, 69);
         bell.AddLine(107, 69, 107, 78);
         bell.AddLine(107, 78, 113, 85);
         bell.AddLine(113, 85, 69, 85);
