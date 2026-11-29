@@ -21,7 +21,7 @@ on:
 jobs:
   build-and-test:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -34,8 +34,8 @@ jobs:
       - name: Restore test project and application dependencies
         run: dotnet restore windows/InfraNotifier.Tests/InfraNotifier.Tests.csproj
 
-      - name: Run unit tests
-        run: dotnet test windows/InfraNotifier.Tests/InfraNotifier.Tests.csproj --configuration Release --no-restore
+      - name: Run unit tests with hang diagnostics
+        run: dotnet test windows/InfraNotifier.Tests/InfraNotifier.Tests.csproj --configuration Release --no-restore --logger "console;verbosity=detailed" --blame-hang-timeout 3m --blame-hang-dump-type mini
 
       - name: Build Windows application
         run: dotnet build windows/InfraNotifier/InfraNotifier.csproj --configuration Release --no-restore
