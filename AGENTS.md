@@ -657,7 +657,7 @@ Recommended panels:
 
 The initial alerting implementation uses Grafana-managed rules provisioned through Ansible and a local Grafana Loki instance as the alert state-history backend.
 
-Loki is installed from the official Grafana APT repository and listens only on loopback. Its filesystem-backed TSDB store uses schema v13 and a 24-hour index period. The Compactor enforces a 30-day retention period. Loki has no built-in authentication in this local configuration; do not expose ports 3100 or 9096 beyond loopback.
+Loki is installed from the official Grafana APT repository and listens only on loopback. Keep the package-created `loki` service account intact; do not attempt to modify it while the package service may be running. Its filesystem-backed TSDB store uses schema v13 and a 24-hour index period. The Compactor enforces a 30-day retention period. Loki has no built-in authentication in this local configuration; do not expose ports 3100 or 9096 beyond loopback.
 
 Grafana is configured with the `[unified_alerting.state_history]` backend set to `loki`, and a provisioned Loki data source with UID `loki`. Grafana OSS requires Loki state history to enable the Alerting History page and state-history view. Each recorded event represents an alert-instance state transition, including recovery.
 
