@@ -115,19 +115,30 @@
                 BorderBrush="{DynamicResource ColourChromeBorderBrush}" BorderThickness="0,0,0,1">
             <Grid Margin="22,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="205" />
+                    <ColumnDefinition Width="245" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Product identity -->
-                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                    <TextBlock Text="Infrastructure Notifier"
-                               Foreground="{DynamicResource ColourChromeForegroundBrush}"
-                               FontSize="16" FontWeight="SemiBold" />
-                    <TextBlock Text="INFRASTRUCTURE OPERATIONS"
-                               Foreground="{DynamicResource ColourChromeMutedBrush}"
-                               FontSize="8" FontWeight="Bold" Margin="1,3,0,0" />
+                <!-- Product identity and status icon stay in the upper-left corner. -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Image x:Name="ProductMarkImage"
+                           Width="43" Height="43"
+                           Stretch="Uniform"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Left"
+                           SnapsToDevicePixels="True"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Margin="0,0,10,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Infrastructure Notifier"
+                                   Foreground="{DynamicResource ColourChromeForegroundBrush}"
+                                   FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="INFRASTRUCTURE OPERATIONS"
+                                   Foreground="{DynamicResource ColourChromeMutedBrush}"
+                                   FontSize="8" FontWeight="Bold" Margin="1,3,0,0" />
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- The complete Overall Infrastructure Health panel is now part of the top toolbar. -->
@@ -135,14 +146,13 @@
                       Height="112" Margin="8,0,18,0"
                       VerticalAlignment="Center" ClipToBounds="True">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="94" />
                         <ColumnDefinition Width="1" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <!-- Original decorative telemetry line art, now integrated into the toolbar. -->
-                    <Canvas Grid.ColumnSpan="4" Width="310"
+                    <Canvas Grid.ColumnSpan="3" Width="310"
                             HorizontalAlignment="Right" VerticalAlignment="Stretch"
                             IsHitTestVisible="False" Opacity="0.14">
                         <Path Data="M0,84 H54 L88,51 H138 L174,17 H294 M36,110 H92 L128,77 H194 L230,45 H310 M142,17 H170"
@@ -156,19 +166,13 @@
                                  Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
                     </Canvas>
 
-                    <!-- Keep one dynamic status mark, rather than duplicating the same icon in the toolbar. -->
-                    <Image x:Name="ProductMarkImage" Grid.Column="0"
-                           Width="86" Height="86" Stretch="Uniform"
-                           VerticalAlignment="Center" HorizontalAlignment="Center"
-                           SnapsToDevicePixels="True"
-                           RenderOptions.BitmapScalingMode="HighQuality" />
-
-                    <Border Grid.Column="1" Width="1" Height="78"
+                    <!-- Divider between product identity and infrastructure health. -->
+                    <Border Grid.Column="0" Width="1" Height="78"
                             VerticalAlignment="Center"
                             Background="{DynamicResource ColourChromeBorderBrush}" />
 
-                    <StackPanel Grid.Column="2" VerticalAlignment="Center"
-                                Margin="20,0,16,0">
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center"
+                                Margin="18,0,16,0">
                         <TextBlock Text="OVERALL INFRASTRUCTURE HEALTH"
                                    FontSize="9" FontWeight="Bold"
                                    Foreground="{DynamicResource ColourChromeMutedBrush}" />
@@ -186,7 +190,7 @@
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
-                    <Border x:Name="OverallBadge" Grid.Column="3"
+                    <Border x:Name="OverallBadge" Grid.Column="2"
                             CornerRadius="16" Padding="13,7"
                             Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
                             VerticalAlignment="Center" Margin="10,0,2,0">
