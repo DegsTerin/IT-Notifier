@@ -17,7 +17,8 @@ internal static class ThemeManager
 
     private static bool _initialised;
 
-    public static string Preference { get; private set; } = "System";\n    public static bool IsDark { get; private set; }\n    public static event EventHandler? ThemeChanged;
+    public static string Preference { get; private set; } = "System";
+    public static bool IsDark { get; private set; }\n    public static event EventHandler? ThemeChanged;
 
     public static void Initialise()
     {
@@ -132,6 +133,8 @@ internal static class ThemeManager
             var isDark = Preference == "Dark" ||
                          (Preference == "System" && !IsWindowsUsingLightApps());
             var source = isDark ? "Themes/Dark.xaml" : "Themes/Light.xaml";
+            var themeChanged = IsDark != isDark;
+            IsDark = isDark;
 
             var dictionaries = application.Resources.MergedDictionaries;
 
@@ -145,6 +148,9 @@ internal static class ThemeManager
             {
                 if (!string.Equals(existing.Source?.OriginalString, source, StringComparison.OrdinalIgnoreCase))
                     existing.Source = new Uri(source, UriKind.Relative);
+
+                if (themeChanged)
+                    ThemeChanged?.Invoke(null, EventArgs.Empty);
                 return;
             }
 
@@ -152,6 +158,9 @@ internal static class ThemeManager
             {
                 Source = new Uri(source, UriKind.Relative)
             });
+
+            if (themeChanged)
+                ThemeChanged?.Invoke(null, EventArgs.Empty);
         }
 
         if (application.Dispatcher.CheckAccess())
