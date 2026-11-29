@@ -135,10 +135,10 @@ public partial class MainWindow : Window
 
         OverallHeadline.Text = overallStatus switch
         {
-            "Healthy" => "All monitored sources are healthy",
-            "Warning" => "Infrastructure needs attention",
-            "Critical" => "A critical incident is active",
-            _ => "Monitoring is unavailable"
+            "Healthy" => "All monitored systems operational",
+            "Warning" => "Some monitored systems need attention",
+            "Critical" => "A critical incident is in progress",
+            _ => "Monitoring status is unavailable"
         };
 
         var alertDescription = state.ActiveAlerts.Count == 0
