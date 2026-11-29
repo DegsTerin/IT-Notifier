@@ -2,8 +2,8 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using WpfPixelFormats = System.Windows.Media.PixelFormats;
 
 namespace InfraNotifier.Services;
 
@@ -57,7 +57,7 @@ internal static class TrayIconFactory
                 size,
                 96,
                 96,
-                PixelFormats.Bgra32,
+                WpfPixelFormats.Bgra32,
                 null,
                 pixels,
                 stride);
