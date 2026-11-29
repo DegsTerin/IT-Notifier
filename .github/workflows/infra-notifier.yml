@@ -1,0 +1,32 @@
+name: Infra-Notifier Windows build
+
+on:
+  push:
+    branches:
+      - feature/infra-notifier-local-mvp
+      - main
+    paths:
+      - "windows/InfraNotifier/**"
+      - ".github/workflows/infra-notifier.yml"
+  pull_request:
+    paths:
+      - "windows/InfraNotifier/**"
+      - ".github/workflows/infra-notifier.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore windows/InfraNotifier/InfraNotifier.csproj
+
+      - name: Build
+        run: dotnet build windows/InfraNotifier/InfraNotifier.csproj --configuration Release --no-restore
