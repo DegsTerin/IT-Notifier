@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Shapes;
-using DrawingColor = System.Drawing.Color;
 using InfraNotifier.Models;
 using InfraNotifier.Services;
 
@@ -179,13 +178,7 @@ public partial class MainWindow : Window
 
     private void UpdateWindowIcon(string status)
     {
-        var colour = status switch
-        {
-            "Healthy" => DrawingColor.FromArgb(40, 190, 115),
-            "Warning" => DrawingColor.FromArgb(245, 174, 55),
-            "Critical" => DrawingColor.FromArgb(235, 78, 82),
-            _ => DrawingColor.FromArgb(145, 158, 175)
-        };
+        var colour = TrayIconFactory.GetStatusColor(status);
 
         var image = TrayIconFactory.CreateImageSource(colour);
         Icon = image;
