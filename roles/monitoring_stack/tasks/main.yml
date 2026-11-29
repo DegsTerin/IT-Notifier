@@ -142,6 +142,25 @@
     system: true
     state: present
 
+- name: Create the Loki systemd drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/loki.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure the Loki service group
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/loki.service.d/override.conf
+    content: |
+      [Service]
+      Group=loki
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Loki
+
 - name: Create the Loki configuration directory
   ansible.builtin.file:
     path: /etc/loki
@@ -182,6 +201,7 @@
 - name: Enable and start Loki
   ansible.builtin.systemd_service:
     name: loki
+    daemon_reload: true
     state: started
     enabled: true
 
