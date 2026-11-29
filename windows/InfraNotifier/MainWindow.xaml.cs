@@ -3,8 +3,6 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Shapes;
-using System.Windows.Interop;
-using System.Windows.Media.Imaging;
 using DrawingColor = System.Drawing.Color;
 using InfraNotifier.Models;
 using InfraNotifier.Services;
@@ -189,12 +187,7 @@ public partial class MainWindow : Window
             _ => DrawingColor.FromArgb(145, 158, 175)
         };
 
-        using var icon = TrayIconFactory.Create(colour);
-        var image = Imaging.CreateBitmapSourceFromHIcon(
-            icon.Handle,
-            Int32Rect.Empty,
-            BitmapSizeOptions.FromEmptyOptions());
-        image.Freeze();
+        var image = TrayIconFactory.CreateImageSource(colour);
         Icon = image;
         ProductMarkImage.Source = image;
         OverallMarkImage.Source = image;
