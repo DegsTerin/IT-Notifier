@@ -43,6 +43,9 @@ public sealed class NotifierOptions
     public int HistoryRetentionDays { get; init; } = 90;
     public bool NotificationsEnabled { get; init; } = true;
     public bool SoundsEnabled { get; init; } = true;
+    public string CriticalSound { get; init; } = "Hand";
+    public string WarningSound { get; init; } = "Exclamation";
+    public string RecoverySound { get; init; } = "Asterisk";
     public bool RecoverySoundEnabled { get; init; }
 
     public static NotifierOptions Load()
