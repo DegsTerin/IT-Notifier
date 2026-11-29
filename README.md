@@ -19,7 +19,7 @@ The project uses Prometheus, Grafana and Ansible to collect, organise and visual
 
 ## Current architecture
 
-\`\`\`text
+```text
 Ubuntu Server (Hyper-V) -- Node Exporter -------+
                                                 |
 Ubuntu 24.04 (WSL2) ----- Node Exporter --------+--> Prometheus --> Grafana
@@ -28,13 +28,13 @@ Windows 11 ------------- Windows Exporter ------+
 
 Prometheus and Grafana run on Ubuntu 24.04 under WSL2.
 Ansible manages the installation and configuration of Linux components.
-\`\`\`
+```
 
 The exporters expose metrics. Prometheus periodically scrapes these endpoints, and Grafana uses Prometheus as its data source.
 
 ## Planned architecture
 
-\`\`\`text
+```text
 Servers, desktops, laptops, VMs, databases,
 applications, switches, routers and IP devices
                          |
@@ -52,7 +52,7 @@ applications, switches, routers and IP devices
               v                     v
         Dashboards          Infrastructure Notifier
                             Planned Windows application
-\`\`\`
+```
 
 The planned architecture does not mean that every integration has already been implemented.
 
@@ -72,11 +72,11 @@ The planned architecture does not mean that every integration has already been i
 
 | Environment | Exporter | Prometheus identification |
 |---|---|---|
-| Ubuntu Server on a Hyper-V VM | Node Exporter | \`Ubuntu Server - Hyper-V\` |
-| Ubuntu 24.04 on WSL2 | Node Exporter | \`Ubuntu 24.04 - WSL2\` |
-| Windows 11 host | Windows Exporter | \`Windows 11 - Laptop\` |
+| Ubuntu Server on a Hyper-V VM | Node Exporter | `Ubuntu Server - Hyper-V` |
+| Ubuntu 24.04 on WSL2 | Node Exporter | `Ubuntu 24.04 - WSL2` |
+| Windows 11 host | Windows Exporter | `Windows 11 - Laptop` |
 
-All three environments were validated as \`UP\` in Prometheus after the systems were restarted. Prometheus itself also has a health target.
+All three environments were validated as `UP` in Prometheus after the systems were restarted. Prometheus itself also has a health target.
 
 ### Available metrics
 
@@ -118,7 +118,7 @@ The application is planned in C#/.NET and has not yet been developed. It will be
 
 ## Repository structure
 
-\`\`\`text
+```text
 .
 ├── .gitignore
 ├── AGENTS.md
@@ -131,7 +131,7 @@ The application is planned in C#/.NET and has not yet been developed. It will be
 │       └── local.yml.example
 ├── playbooks/
 └── roles/
-\`\`\`
+```
 
 The technical dossier, including the detailed playbook and role inventory, architecture decisions and operational procedures, is in [AGENTS.md](AGENTS.md).
 
@@ -156,57 +156,57 @@ The .example files are templates. Copy them to the corresponding local filenames
 
 ### 1. Clone the repository
 
-\`\`\`bash
+```bash
 git clone git@github.com:DegsTerin/infrastructure-monitor.git
 cd infrastructure-monitor
-\`\`\`
+```
 
 ### 2. Prepare the inventory
 
-\`\`\`bash
+```bash
 cp inventory/hosts.ini.example inventory/hosts.ini
-\`\`\`
+```
 
 Edit inventory/hosts.ini and set the hosts, addresses, users, ports and SSH key paths that apply to your environment.
 
 ### 3. Configure Prometheus targets
 
-\`\`\`bash
+```bash
 cp inventory/group_vars/local.yml.example inventory/group_vars/local.yml
-\`\`\`
+```
 
 Edit inventory/group_vars/local.yml with endpoints that the Prometheus server can reach. Each target can have labels such as monitor_host for identification in dashboards and queries.
 
 ### 4. Validate the inventory and connectivity
 
-\`\`\`bash
+```bash
 ansible-inventory --graph
 ansible linux_lab -m ping
-\`\`\`
+```
 
 The example inventory uses illustrative values. Adjust the group and hosts to match your environment. If you change a group name, update the hosts: entries in the relevant playbooks as well.
 
 ### 5. Install Node Exporter on a Linux host
 
-\`\`\`bash
+```bash
 ansible-playbook playbooks/monitoring.yml --ask-become-pass
-\`\`\`
+```
 
 The inventory and groups must match the hosts defined in the playbook.
 
 ### 6. Install Node Exporter on WSL2
 
-\`\`\`bash
+```bash
 ansible-playbook playbooks/wsl_monitoring.yml --ask-become-pass
-\`\`\`
+```
 
 Use this step when WSL2 is also to be monitored and Ansible is running inside that WSL2 instance.
 
 ### 7. Install Prometheus and Grafana
 
-\`\`\`bash
+```bash
 ansible-playbook playbooks/local_monitoring.yml --ask-become-pass
-\`\`\`
+```
 
 The monitoring_stack role installs and configures Prometheus and Grafana, provisions the data source and registers the dashboard provider. Additional scrape configuration is loaded from inventory/group_vars/local.yml.
 
@@ -222,16 +222,16 @@ Configure the firewall to allow connections only from the required source addres
 
 On the Ubuntu host running Prometheus:
 
-\`\`\`bash
+```bash
 systemctl is-active prometheus grafana-server prometheus-node-exporter
 curl -fsS http://127.0.0.1:9090/-/healthy
-\`\`\`
+```
 
 Check active targets:
 
-\`\`\`bash
+```bash
 curl -sS http://127.0.0.1:9090/api/v1/targets
-\`\`\`
+```
 
 Grafana is available at http://localhost:3000, subject to the local configuration.
 
