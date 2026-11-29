@@ -140,10 +140,10 @@ public partial class MainWindow : Window
         };
 
         var alertDescription = state.ActiveAlerts.Count == 0
-            ? "No active alerts are currently reported."
-            : $"{state.ActiveAlerts.Count} active alerts · {critical} critical · {warning} warning";
+            ? "No active incidents"
+            : $"{state.ActiveAlerts.Count} active incidents · {critical} critical · {warning} warning";
         OverallDescription.Text =
-            $"{availableSources} of {sources.Count} monitoring sources responding. {alertDescription}";
+            $"{availableSources} of {sources.Count} sources responding · {alertDescription}";
 
         LastRefresh.Text = "Last checked: " + DateTimeOffset.Now.ToString("dd MMM yyyy, HH:mm:ss");
         ReloadHistory();
@@ -208,9 +208,7 @@ public partial class MainWindow : Window
         var connected = source?.IsAvailable == true;
 
         var label = connected ? "Connected" : "Unavailable";
-        cardStatus.Text = connected
-            ? $"Connected · {source!.Alerts.Count} active"
-            : label;
+        cardStatus.Text = connected ? "CONNECTED" : "UNAVAILABLE";
         cardStatus.SetResourceReference(TextBlock.ForegroundProperty, foreground);
         cardBadge.SetResourceReference(Border.BackgroundProperty, background);
 
