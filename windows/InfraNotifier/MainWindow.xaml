@@ -183,7 +183,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock x:Name="PageTitle" Text="Infrastructure overview" FontSize="23"
+                        <TextBlock x:Name="PageTitle" Text="Operations overview" FontSize="26"
                                    FontWeight="SemiBold" Foreground="{DynamicResource ColourTextPrimaryBrush}" />
                         <TextBlock x:Name="PageSubtitle"
                                    Text="Live health, alert state and source availability across your environment."
@@ -314,7 +314,7 @@
                                 </Border>
                             </UniformGrid>
 
-                            <Grid Margin="0,0,0,17">
+                            <Grid Margin="0,0,0,20">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
@@ -351,9 +351,13 @@
                                                            FontWeight="Bold" Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
                                             </Border>
                                         </Grid>
-                                        <TextBlock x:Name="PrometheusEndpoint" Grid.Row="1" Text="http://127.0.0.1:9090/"
-                                                   FontSize="10" Foreground="{DynamicResource ColourTextSecondaryBrush}"
-                                                   Margin="0,14,0,0" />
+                                        <Border Grid.Row="1" Background="{DynamicResource ColourSurfaceSubtleBrush}"
+                                                BorderBrush="{DynamicResource ColourBorderDefaultBrush}" BorderThickness="1"
+                                                CornerRadius="5" Padding="9,6" Margin="0,14,0,0">
+                                            <TextBlock x:Name="PrometheusEndpoint" Text="http://127.0.0.1:9090/"
+                                                       FontFamily="Consolas" FontSize="10"
+                                                       Foreground="{DynamicResource ColourTextSecondaryBrush}" />
+                                        </Border>
                                         <Grid Grid.Row="2" Margin="0,12,0,0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -399,9 +403,13 @@
                                                            FontWeight="Bold" Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
                                             </Border>
                                         </Grid>
-                                        <TextBlock x:Name="GrafanaEndpoint" Grid.Row="1" Text="http://127.0.0.1:3000/"
-                                                   FontSize="10" Foreground="{DynamicResource ColourTextSecondaryBrush}"
-                                                   Margin="0,14,0,0" />
+                                        <Border Grid.Row="1" Background="{DynamicResource ColourSurfaceSubtleBrush}"
+                                                BorderBrush="{DynamicResource ColourBorderDefaultBrush}" BorderThickness="1"
+                                                CornerRadius="5" Padding="9,6" Margin="0,14,0,0">
+                                            <TextBlock x:Name="GrafanaEndpoint" Text="http://127.0.0.1:3000/"
+                                                       FontFamily="Consolas" FontSize="10"
+                                                       Foreground="{DynamicResource ColourTextSecondaryBrush}" />
+                                        </Border>
                                         <Grid Grid.Row="2" Margin="0,12,0,0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
