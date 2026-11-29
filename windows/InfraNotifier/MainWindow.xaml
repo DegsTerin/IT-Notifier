@@ -119,7 +119,7 @@
                                 <TextBlock Text="Active alerts" VerticalAlignment="Center" />
                                 <Border x:Name="SidebarAlertCountBadge" CornerRadius="9" Padding="6,1"
                                         Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
-                                        Margin="Auto,0,0,0">
+                                        Margin="10,0,0,0">
                                     <TextBlock x:Name="SidebarAlertCount" Text="0" FontSize="10"
                                                Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
                                 </Border>
@@ -163,14 +163,14 @@
                                      Fill="{DynamicResource ColourStatusNeutralForegroundBrush}" Margin="0,0,9,0" />
                             <TextBlock Text="Prometheus" FontSize="11" Foreground="{DynamicResource ColourTextSecondaryBrush}" />
                             <TextBlock x:Name="SidebarPrometheusStatus" Text="Connecting" FontSize="10"
-                                       Foreground="{DynamicResource ColourTextMutedBrush}" Margin="Auto,0,0,0" />
+                                       Foreground="{DynamicResource ColourTextMutedBrush}" Margin="10,0,0,0" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="9,0,0,10">
                             <Ellipse x:Name="SidebarGrafanaIndicator" Width="7" Height="7"
                                      Fill="{DynamicResource ColourStatusNeutralForegroundBrush}" Margin="0,0,9,0" />
                             <TextBlock Text="Grafana" FontSize="11" Foreground="{DynamicResource ColourTextSecondaryBrush}" />
                             <TextBlock x:Name="SidebarGrafanaStatus" Text="Connecting" FontSize="10"
-                                       Foreground="{DynamicResource ColourTextMutedBrush}" Margin="Auto,0,0,0" />
+                                       Foreground="{DynamicResource ColourTextMutedBrush}" Margin="10,0,0,0" />
                         </StackPanel>
                         <TextBlock Text="LOCAL INCIDENT STORE" FontSize="9" FontWeight="Bold"
                                    Foreground="{DynamicResource ColourTextMutedBrush}" Margin="9,16,0,4" />
@@ -409,6 +409,7 @@
                                         CornerRadius="8" Padding="15" Margin="0,0,8,0">
                                     <StackPanel>
                                         <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                             <TextBlock Text="Active alerts" FontWeight="SemiBold" FontSize="13" />
                                             <Button Grid.Column="1" HorizontalAlignment="Right" Tag="Alerts"
                                                     Click="OnNavigateClick" Style="{StaticResource SecondaryButtonStyle}"
@@ -434,6 +435,7 @@
                                         CornerRadius="8" Padding="15" Margin="8,0,0,0">
                                     <StackPanel>
                                         <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                             <TextBlock Text="Recent activity" FontWeight="SemiBold" FontSize="13" />
                                             <Button Grid.Column="1" HorizontalAlignment="Right" Tag="History"
                                                     Click="OnNavigateClick" Style="{StaticResource SecondaryButtonStyle}"
@@ -545,6 +547,7 @@
                                                Text="http://127.0.0.1:9090/" Margin="0,8,0,0"
                                                Foreground="{DynamicResource ColourTextSecondaryBrush}" FontSize="11" />
                                     <Grid Grid.Row="2" Margin="0,13,0,0">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <TextBlock x:Name="PrometheusSourceDescription" Text="Metrics API status not yet checked."
                                                    Foreground="{DynamicResource ColourTextMutedBrush}" FontSize="10" />
                                         <Border x:Name="PrometheusSourceBadge" Grid.Column="1" HorizontalAlignment="Right"
@@ -570,6 +573,7 @@
                                                Text="http://127.0.0.1:3000/" Margin="0,8,0,0"
                                                Foreground="{DynamicResource ColourTextSecondaryBrush}" FontSize="11" />
                                     <Grid Grid.Row="2" Margin="0,13,0,0">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <TextBlock x:Name="GrafanaSourceDescription" Text="Alertmanager API status not yet checked."
                                                    Foreground="{DynamicResource ColourTextMutedBrush}" FontSize="10" />
                                         <Border x:Name="GrafanaSourceBadge" Grid.Column="1" HorizontalAlignment="Right"
