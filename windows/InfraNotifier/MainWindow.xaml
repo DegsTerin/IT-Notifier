@@ -10,6 +10,8 @@
         Background="{DynamicResource ColourCanvasBrush}"
         Foreground="{DynamicResource ColourTextPrimaryBrush}"
         FontFamily="Segoe UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
         Closing="OnClosing">
     <Grid>
         <Grid.RowDefinitions>
@@ -29,7 +31,8 @@
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Width="64" Height="64" Background="Transparent" Margin="0,0,16,0">
                         <Image x:Name="ProductMarkImage" Width="64" Height="64"
-                               Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                               Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="HighQuality" />
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Infrastructure Notifier" Foreground="{DynamicResource ColourChromeForegroundBrush}"
@@ -222,7 +225,7 @@
                                     </Canvas>
                                     <Image x:Name="OverallMarkImage" Grid.Column="0" Width="124" Height="124"
                                            Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center"
-                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                           SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="HighQuality" />
                                     <Border Grid.Column="1" Width="1" Height="94" VerticalAlignment="Center"
                                             Background="{DynamicResource ColourChromeBorderBrush}" />
                                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="28,0,18,0">
