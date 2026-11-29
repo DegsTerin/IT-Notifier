@@ -167,6 +167,23 @@
     group: grafana
     mode: "0750"
 
+- name: Provision the Infrastructure Overview dashboard
+  ansible.builtin.template:
+    src: infrastructure-overview.json.j2
+    dest: /var/lib/grafana/dashboards/infrastructure/infrastructure-overview.json
+    owner: grafana
+    group: grafana
+    mode: "0640"
+
+- name: Validate the provisioned dashboard JSON
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - "import json, sys; json.load(open(sys.argv[1], encoding='utf-8'))"
+      - /var/lib/grafana/dashboards/infrastructure/infrastructure-overview.json
+  changed_when: false
+
 - name: Configure the dashboard provider
   ansible.builtin.template:
     src: grafana-dashboards-provider.yml.j2

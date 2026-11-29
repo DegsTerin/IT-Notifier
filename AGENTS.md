@@ -4,10 +4,10 @@
 
 **Project:** Infrastructure Monitor  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 0.2.0  
+**Document version:** 0.3.0  
 **Reference date:** 29 November 2026  
 **Language:** English (United Kingdom)  
-**Status:** Working lab; Ansible automation, Prometheus and Grafana are operational. The central dashboard, alerting rules and Infrastructure Notifier are still under development. The repository has been published on GitHub.
+**Status:** Working lab; Ansible automation, Prometheus and Grafana are operational. The Infrastructure Overview dashboard template is [CREATED] and included in Ansible provisioning; deployment and functional validation remain pending. Alerting rules and Infrastructure Notifier are still under development. The repository has been published on GitHub.
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards or the planned Windows application.
 
@@ -284,6 +284,7 @@ These versions describe the lab at the time of recording. Before rebuilding or p
     │   ├── tasks/main.yml
     │   └── templates/
     │       ├── grafana-dashboards-provider.yml.j2
+    │       ├── infrastructure-overview.json.j2
     │       ├── prometheus-datasource.yml.j2
     │       ├── prometheus.service.j2
     │       └── prometheus.yml.j2
@@ -403,7 +404,7 @@ The role installs the Ubuntu package through APT and ensures that the service is
 
 ### `roles/monitoring_stack`
 
-This role installs and configures Prometheus and Grafana on WSL2. It creates the Prometheus user and group, directories, downloads a release archive with SHA256 verification, installs binaries, writes configuration and a systemd unit, configures the official Grafana APT repository, and provisions the data source and dashboard provider.
+This role installs and configures Prometheus and Grafana on WSL2. It creates the Prometheus user and group, directories, downloads a release archive with SHA256 verification, installs binaries, writes configuration and a systemd unit, configures the official Grafana APT repository, and provisions the data source, dashboard provider and Infrastructure Overview dashboard.
 
 The role uses `prometheus_additional_scrape_configs` to receive jobs from local configuration. Exporter addresses are not stored in public defaults.
 
@@ -620,7 +621,7 @@ Template:
 
 `roles/monitoring_stack/templates/grafana-dashboards-provider.yml.j2`
 
-It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/grafana/dashboards/infrastructure`.
+It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/grafana/dashboards/infrastructure`. The role deploys `infrastructure-overview.json.j2` to this directory, with the Prometheus data source UID taken from the configured Ansible variable.
 
 The Ansible role creates that directory with owner/group `grafana` and mode `0750`, then installs the provider at `/etc/grafana/provisioning/dashboards/infrastructure.yml`, with owner `root`, group `grafana` and mode `0640`. The task notifies the `Restart Grafana` handler.
 
@@ -632,8 +633,8 @@ The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspecte
 
 1. Confirm that `/etc/grafana/provisioning/dashboards/infrastructure.yml` exists and that Grafana logs contain no provisioning errors.
 2. Create the central dashboard JSON under `/var/lib/grafana/dashboards/infrastructure/`, using the correct data source UID.
-3. Version the JSON in the repository and provision it through Ansible.
-4. Confirm that Grafana has imported the dashboard into the `Infrastructure` folder.
+3. The version-controlled Infrastructure Overview dashboard template and Ansible deployment task have been [CREATED].
+4. Apply the monitoring playbook and confirm that Grafana imports the dashboard into the `Infrastructure` folder.
 5. Validate every panel against real metrics.
 6. Provision alert rules separately, after validating queries, conditions, durations and labels.
 
@@ -973,7 +974,8 @@ The expected result in this lab is three environments with a value of `1`.
 - [x] Dashboard provider installed by Ansible at `/etc/grafana/provisioning/dashboards/infrastructure.yml`.
 - [x] Dashboard directory created by Ansible at `/var/lib/grafana/dashboards/infrastructure`.
 - [ ] Confirm through the Grafana API/UI that the provider and folder loaded without errors.
-- [ ] Add the central dashboard JSON and validate its panels.
+- [CREATED] Add the Infrastructure Overview dashboard JSON template and Ansible provisioning task.
+- [ ] Apply the playbook, confirm that Grafana loads the dashboard and validate each panel against live metrics.
 
 ## 13.3. Repository and documentation
 
@@ -990,7 +992,7 @@ The expected result in this lab is three environments with a value of `1`.
 
 ## 13.4. Pending implementation
 
-- [ ] Central `Infrastructure` dashboard provisioned by Ansible.
+- [CREATED] Infrastructure Overview dashboard template and Ansible provisioning task; live deployment and functional validation pending.
 - [ ] Windows-specific dashboard validated and version-controlled.
 - [ ] Alert rules for availability, CPU, memory and disk.
 - [ ] Contact point and notification policy.
@@ -1087,11 +1089,12 @@ Perform these in order, without skipping validation:
 4. [ ] Run `git diff --check` and inspect all renamed paths and references.
 5. [ ] Confirm that `inventory/hosts.ini` and `inventory/group_vars/local.yml` remain ignored by Git.
 6. [ ] Confirm through the Grafana API/UI and logs that the `Infrastructure` provider has loaded.
-7. [ ] Create the central dashboard JSON using the configured data source UID.
-8. [ ] Validate dashboard panels against real metrics.
-9. [ ] Provision alert rules and test `firing` and `resolved` states.
-10. [ ] Define the Notifier integration contract and start the Windows MVP.
-11. [ ] Run a full clean rebuild before preparing a tagged release.
+7. [CREATED] Add the Infrastructure Overview dashboard JSON template and Ansible provisioning task.
+8. [ ] Apply the monitoring playbook and confirm that Grafana loads the dashboard.
+9. [ ] Validate dashboard panels against real metrics.
+10. [ ] Provision alert rules and test `firing` and `resolved` states.
+11. [ ] Define the Notifier integration contract and start the Windows MVP.
+12. [ ] Run a full clean rebuild before preparing a tagged release.
 
 ---
 
@@ -1122,3 +1125,4 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 | 0.1.1 | 28/11/2026 | Standardised generic naming in the documentation; removed product-specific references from application examples; introduced generic inventory group, host and variable names. |
 | 0.1.2 | 28/11/2026 | Recorded the inventory refactor to `linux_lab`/`lab-ubuntu-srv01`, generic playbooks, public inventory example, local-only scrape configuration, dynamic Prometheus template, parameterised data source UID, dashboard provider and post-restart target validation. |
 | 0.2.0 | 29/11/2026 | Translated the dossier into English (UK), updated repository publication status, standardised playbook/role names and variables, and aligned documented paths with the repository. |
+| 0.3.0 | 29/11/2026 | Added a version-controlled Infrastructure Overview dashboard template, Ansible provisioning and JSON validation; live Grafana validation remains pending. |

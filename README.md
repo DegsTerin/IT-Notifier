@@ -4,7 +4,7 @@ A modular and extensible platform for IT infrastructure monitoring and configura
 
 The project uses Prometheus, Grafana and Ansible to collect, organise and visualise system and service metrics. Its architecture is designed to support integrations with servers, computers, databases, applications and network equipment.
 
-> **Project status:** a working lab monitors Ubuntu Server, Ubuntu on WSL2 and Windows 11. The central dashboard, alerting rules and Infrastructure Notifier application are still under development.
+> **Project status:** a working lab monitors Ubuntu Server, Ubuntu on WSL2 and Windows 11. The Infrastructure Overview dashboard is included in Ansible provisioning and awaits live validation. Alerting rules and the Infrastructure Notifier application remain under development.
 
 ## Objectives
 
@@ -208,7 +208,7 @@ Use this step when WSL2 is also to be monitored and Ansible is running inside th
 ansible-playbook playbooks/local_monitoring.yml --ask-become-pass
 ```
 
-The monitoring_stack role installs and configures Prometheus and Grafana, provisions the data source and registers the dashboard provider. Additional scrape configuration is loaded from inventory/group_vars/local.yml.
+The monitoring_stack role installs and configures Prometheus and Grafana, provisions the Prometheus data source and dashboard provider, and deploys the version-controlled Infrastructure Overview dashboard. Additional scrape configuration is loaded from inventory/group_vars/local.yml.
 
 ### 8. Install Windows Exporter
 
@@ -239,11 +239,11 @@ Grafana is available at http://localhost:3000, subject to the local configuratio
 
 ## Dashboards and alerting
 
-Grafana has a provisioned Prometheus data source and a configured dashboard provider. The Node Exporter Full dashboard was imported manually while building the lab.
+Grafana has a provisioned Prometheus data source and a configured dashboard provider. The Node Exporter Full dashboard was imported manually while building the lab. The Ansible role now provisions a version-controlled Infrastructure Overview dashboard with endpoint health and cross-platform CPU, memory and filesystem panels. It has been created but still requires deployment and validation against live data.
 
 The following work is still outstanding:
 
-- A central infrastructure dashboard provisioned by Ansible.
+- Live validation of the Infrastructure Overview dashboard and its panels.
 - A version-controlled Windows-specific dashboard.
 - Alerting rules for availability, CPU, memory and disk usage.
 - Contact points and notification policies.
@@ -274,7 +274,7 @@ Read it before changing the infrastructure or automation.
 | 1 | Linux and Windows lab | Complete |
 | 2 | Prometheus and Grafana | Complete |
 | 3 | Ansible automation | In progress |
-| 4 | Central dashboard | Pending |
+| 4 | Infrastructure Overview dashboard | Created, pending live validation |
 | 5 | Alerting rules and notifications | Pending |
 | 6 | Infrastructure Notifier for Windows | Planned |
 | 7 | Database integrations | Planned |
