@@ -4,10 +4,10 @@
 
 **Project:** Infrastructure Monitor  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 0.3.3  
+**Document version:** 0.3.4  
 **Reference date:** 29 November 2026  
 **Language:** English (United Kingdom)  
-**Status:** Working lab; Ansible automation, Prometheus and Grafana are operational. The Infrastructure Overview dashboard has been applied and is rendering metrics for all three monitored environments. A compact single-screen layout revision is [CREATED] and awaits deployment and visual confirmation. Alerting rules and Infrastructure Notifier are still under development. The repository has been published on GitHub.
+**Status:** Working lab; Ansible automation, Prometheus and Grafana are operational. The Infrastructure Overview dashboard has been applied and is rendering metrics for all three monitored environments. A balanced layout revision is [CREATED], increasing the height of the resource charts and storage panel while retaining the simplified seven-panel structure; deployment and viewport confirmation are pending. Alerting rules and Infrastructure Notifier are still under development. The repository has been published on GitHub.
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards or the planned Windows application.
 
@@ -613,7 +613,7 @@ The template `roles/monitoring_stack/templates/prometheus-datasource.yml.j2` use
 
 - **Node Exporter Full, ID 1860:** imported manually and used for Ubuntu environments. It is not yet provisioned by Ansible.
 - A Windows dashboard was suggested earlier, but there is no confirmation that it was imported or validated. Do not report it as installed.
-- **Central Infrastructure dashboard:** the JSON template is provisioned by Ansible and the dashboard is visible in Grafana. The compact single-screen layout revision is awaiting deployment and confirmation.
+- **Central Infrastructure dashboard:** the JSON template is provisioned by Ansible and the dashboard is visible in Grafana. The balanced 0.3.4 layout revision is awaiting deployment and viewport confirmation.
 
 ## 8.3. Dashboard provider applied
 
@@ -621,11 +621,11 @@ Template:
 
 `roles/monitoring_stack/templates/grafana-dashboards-provider.yml.j2`
 
-It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/grafana/dashboards/infrastructure`. The role deploys `infrastructure-overview.json.j2` to this directory, with the Prometheus data source UID taken from the configured Ansible variable. The dashboard uses four top-level stat panels, side-by-side CPU and memory time-series panels, and a full-width disk-utilisation bar gauge. The compact revision removes the redundant per-environment status panel and oversized Markdown section headers, and reduces panel heights to target a single desktop viewport.
+It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/grafana/dashboards/infrastructure`. The role deploys `infrastructure-overview.json.j2` to this directory, with the Prometheus data source UID taken from the configured Ansible variable. The dashboard uses four top-level stat panels, side-by-side CPU and memory time-series panels, and a full-width disk-utilisation bar gauge. The compact revision removes the redundant per-environment status panel and oversized Markdown section headers. Revision 0.3.4 increases the height of the summary, resource charts and storage panel to restore visual balance.
 
 The Ansible role creates that directory with owner/group `grafana` and mode `0750`, then installs the provider at `/etc/grafana/provisioning/dashboards/infrastructure.yml`, with owner `root`, group `grafana` and mode `0640`. The task notifies the `Restart Grafana` handler.
 
-**State:** [APPLIED]. The playbook has completed successfully, and the user has confirmed that the dashboard is visible in Grafana with metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. The compact layout revision is [CREATED] and must still be applied and checked for single-screen fit. Individual panel behaviour should be rechecked after deployment.
+**State:** [APPLIED]. The playbook has completed successfully, and the user has confirmed that the dashboard is visible in Grafana with metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. The 0.3.3 compact layout is applied. The 0.3.4 balanced revision increases the resource-chart and storage-panel heights; apply it and confirm the fit at the user's screen resolution. Recheck panel behaviour after deployment.
 
 The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspected and was commented out, with no active provider.
 
@@ -633,7 +633,7 @@ The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspecte
 
 1. The dashboard provider and Infrastructure folder have been confirmed in the Grafana UI.
 2. The current dashboard is provisioned through Ansible and displays metrics for all three environments.
-3. Apply the compact single-screen layout revision with `playbooks/local_monitoring.yml`.
+3. Apply the balanced dashboard layout revision 0.3.4 with `playbooks/local_monitoring.yml`.
 4. Confirm that the four summary indicators, CPU, memory and disk panels fit within the intended desktop viewport without vertical scrolling.
 5. Recheck panel values and query behaviour against live metrics.
 6. Provision alert rules separately, after validating queries, conditions, durations and labels.
@@ -927,7 +927,7 @@ The expected result in this lab is three environments with a value of `1`.
 2. Change the initial password if the default credential is still in use.
 3. Confirm the Prometheus data source.
 4. Import Node Exporter Full (ID 1860), or use a validated version-controlled JSON file.
-5. Apply the compact single-screen dashboard revision, confirm that the panels fit in one desktop viewport and revalidate their values against all three monitored hosts.
+5. Apply the balanced dashboard layout revision, confirm that it remains usable at the desktop viewport, and revalidate values from all three monitored hosts.
 
 ## Phase 8 — Alerting and Notifier
 
@@ -975,7 +975,7 @@ The expected result in this lab is three environments with a value of `1`.
 - [x] Dashboard directory created by Ansible at `/var/lib/grafana/dashboards/infrastructure`.
 - [x] Confirm the Infrastructure folder and dashboard render in Grafana; user-provided UI output shows metrics for all three monitored environments.
 - [x] Add the Infrastructure Overview dashboard JSON template and Ansible provisioning task.
-- [ ] Apply the compact single-screen layout revision and verify that all panels fit without vertical scrolling.
+- [ ] Apply the balanced 0.3.4 layout revision and verify panel sizing and viewport fit.
 
 ## 13.3. Repository and documentation
 
@@ -992,7 +992,8 @@ The expected result in this lab is three environments with a value of `1`.
 
 ## 13.4. Pending implementation
 
-- [CREATED] Compact single-screen dashboard revision: removed redundant environment-status and oversized section-heading panels, and reduced panel heights. Deployment and visual confirmation pending.
+- [x] Compact 0.3.3 dashboard layout: removed redundant environment-status and oversized section-heading panels.
+- [CREATED] Balanced 0.3.4 dashboard layout: increased summary, CPU, memory and storage panel heights while retaining the seven-panel composition. Deployment and viewport confirmation pending.
 - [ ] Windows-specific dashboard validated and version-controlled.
 - [ ] Alert rules for availability, CPU, memory and disk.
 - [ ] Contact point and notification policy.
@@ -1090,8 +1091,8 @@ Perform these in order, without skipping validation:
 5. [ ] Confirm that `inventory/hosts.ini` and `inventory/group_vars/local.yml` remain ignored by Git.
 6. [ ] Confirm through the Grafana API/UI and logs that the `Infrastructure` provider has loaded.
 7. [x] Add and provision the Infrastructure Overview dashboard template.
-8. [ ] Apply the compact single-screen layout revision with Ansible.
-9. [ ] Confirm that all panels fit without vertical scrolling and validate their live metrics.
+8. [ ] Apply the balanced 0.3.4 dashboard layout with Ansible.
+9. [ ] Confirm that all panels are clearly legible at the target viewport and validate their live metrics.
 10. [ ] Provision alert rules and test `firing` and `resolved` states.
 11. [ ] Define the Notifier integration contract and start the Windows MVP.
 12. [ ] Run a full clean rebuild before preparing a tagged release.
@@ -1129,3 +1130,4 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 | 0.3.1 | 29/11/2026 | Refined dashboard layout, stat labels, Prometheus health query and filesystem selection to reduce visual clutter and false 100% readings. |
 | 0.3.2 | 29/11/2026 | Added section hierarchy, a current disk-usage bar gauge, clearer legends and bounded CPU/memory/disk percentage queries. |
 | 0.3.3 | 29/11/2026 | Removed redundant dashboard status and Markdown heading panels, compacted the panel grid for a single-screen desktop view, and updated deployment/validation status. |
+| 0.3.4 | 29/11/2026 | Increased summary, CPU, memory and storage panel heights to restore visual balance while retaining the seven-panel layout. |
