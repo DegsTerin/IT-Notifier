@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Compact single-screen overview of host availability, CPU, memory and disk utilisation.",
+  "description": "Balanced desktop overview of host availability, CPU, memory and disk utilisation, with expanded resource charts.",
   "editable": false,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -23,570 +23,570 @@
   "links": [],
   "liveNow": false,
   "panels": [
-  {
-    "datasource": {
-      "type": "prometheus",
-      "uid": "{{ grafana_prometheus_datasource_uid }}"
-    },
-    "description": "Number of distinct monitored environments.",
-    "fieldConfig": {
-      "defaults": {
-        "color": {
-          "mode": "thresholds"
-        },
-        "decimals": 0,
-        "mappings": [],
-        "thresholds": {
-          "mode": "absolute",
-          "steps": [
-            {
-              "color": "blue",
-              "value": null
-            }
-          ]
-        },
-        "unit": "short"
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ grafana_prometheus_datasource_uid }}"
       },
-      "overrides": []
-    },
-    "gridPos": {
-      "h": 3,
-      "w": 6,
-      "x": 0,
-      "y": 0
-    },
-    "id": 1,
-    "options": {
-      "colorMode": "value",
-      "graphMode": "none",
-      "justifyMode": "center",
-      "orientation": "auto",
-      "reduceOptions": {
-        "calcs": [
-          "lastNotNull"
-        ],
-        "fields": "",
-        "values": false
-      },
-      "showPercentChange": false,
-      "textMode": "value",
-      "wideLayout": false
-    },
-    "targets": [
-      {
-        "editorMode": "code",
-        "expr": "count(count by (monitor_host) (up{monitor_host!=\"\"})) or vector(0)",
-        "instant": true,
-        "refId": "A",
-        "range": false
-      }
-    ],
-    "title": "Monitored hosts",
-    "type": "stat"
-  },
-  {
-    "datasource": {
-      "type": "prometheus",
-      "uid": "{{ grafana_prometheus_datasource_uid }}"
-    },
-    "description": "A host is online when its monitored exporter targets are available.",
-    "fieldConfig": {
-      "defaults": {
-        "color": {
-          "mode": "thresholds"
+      "description": "Number of distinct monitored environments.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
         },
-        "decimals": 0,
-        "mappings": [],
-        "thresholds": {
-          "mode": "absolute",
-          "steps": [
-            {
-              "color": "red",
-              "value": null
-            },
-            {
-              "color": "green",
-              "value": 1
-            }
-          ]
-        },
-        "unit": "short"
+        "overrides": []
       },
-      "overrides": []
-    },
-    "gridPos": {
-      "h": 3,
-      "w": 6,
-      "x": 6,
-      "y": 0
-    },
-    "id": 2,
-    "options": {
-      "colorMode": "value",
-      "graphMode": "none",
-      "justifyMode": "center",
-      "orientation": "auto",
-      "reduceOptions": {
-        "calcs": [
-          "lastNotNull"
-        ],
-        "fields": "",
-        "values": false
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
       },
-      "showPercentChange": false,
-      "textMode": "value",
-      "wideLayout": false
-    },
-    "targets": [
-      {
-        "editorMode": "code",
-        "expr": "sum(min by (monitor_host) (up{monitor_host!=\"\"})) or vector(0)",
-        "instant": true,
-        "refId": "A",
-        "range": false
-      }
-    ],
-    "title": "Hosts online",
-    "type": "stat"
-  },
-  {
-    "datasource": {
-      "type": "prometheus",
-      "uid": "{{ grafana_prometheus_datasource_uid }}"
-    },
-    "description": "Percentage of monitored hosts currently available.",
-    "fieldConfig": {
-      "defaults": {
-        "color": {
-          "mode": "thresholds"
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
         },
-        "decimals": 1,
-        "mappings": [],
-        "thresholds": {
-          "mode": "absolute",
-          "steps": [
-            {
-              "color": "red",
-              "value": null
-            },
-            {
-              "color": "orange",
-              "value": 80
-            },
-            {
-              "color": "green",
-              "value": 100
-            }
-          ]
-        },
-        "unit": "percent"
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": false
       },
-      "overrides": []
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "count(count by (monitor_host) (up{monitor_host!=\"\"})) or vector(0)",
+          "instant": true,
+          "refId": "A",
+          "range": false
+        }
+      ],
+      "title": "Monitored hosts",
+      "type": "stat"
     },
-    "gridPos": {
-      "h": 3,
-      "w": 6,
-      "x": 12,
-      "y": 0
-    },
-    "id": 3,
-    "options": {
-      "colorMode": "value",
-      "graphMode": "none",
-      "justifyMode": "center",
-      "orientation": "auto",
-      "reduceOptions": {
-        "calcs": [
-          "lastNotNull"
-        ],
-        "fields": "",
-        "values": false
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ grafana_prometheus_datasource_uid }}"
       },
-      "showPercentChange": false,
-      "textMode": "value",
-      "wideLayout": false
-    },
-    "targets": [
-      {
-        "editorMode": "code",
-        "expr": "100 * avg(min by (monitor_host) (up{monitor_host!=\"\"})) or vector(0)",
-        "instant": true,
-        "refId": "A",
-        "range": false
-      }
-    ],
-    "title": "Availability",
-    "type": "stat"
-  },
-  {
-    "datasource": {
-      "type": "prometheus",
-      "uid": "{{ grafana_prometheus_datasource_uid }}"
-    },
-    "description": "Availability of the Prometheus scrape target.",
-    "fieldConfig": {
-      "defaults": {
-        "color": {
-          "mode": "thresholds"
-        },
-        "decimals": 0,
-        "mappings": [
-          {
-            "type": "value",
-            "options": {
-              "0": {
+      "description": "A host is online when its monitored exporter targets are available.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
                 "color": "red",
-                "index": 0,
-                "text": "UNAVAILABLE"
+                "value": null
               },
-              "1": {
+              {
                 "color": "green",
-                "index": 1,
-                "text": "HEALTHY"
+                "value": 1
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": false
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum(min by (monitor_host) (up{monitor_host!=\"\"})) or vector(0)",
+          "instant": true,
+          "refId": "A",
+          "range": false
+        }
+      ],
+      "title": "Hosts online",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ grafana_prometheus_datasource_uid }}"
+      },
+      "description": "Percentage of monitored hosts currently available.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "green",
+                "value": 100
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": false
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "100 * avg(min by (monitor_host) (up{monitor_host!=\"\"})) or vector(0)",
+          "instant": true,
+          "refId": "A",
+          "range": false
+        }
+      ],
+      "title": "Availability",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ grafana_prometheus_datasource_uid }}"
+      },
+      "description": "Availability of the Prometheus scrape target.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "red",
+                  "index": 0,
+                  "text": "UNAVAILABLE"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 1,
+                  "text": "HEALTHY"
+                }
               }
             }
-          }
-        ],
-        "thresholds": {
-          "mode": "absolute",
-          "steps": [
-            {
-              "color": "red",
-              "value": null
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": false
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "max(up{job=\"prometheus\"}) or vector(0)",
+          "instant": true,
+          "refId": "A",
+          "range": false
+        }
+      ],
+      "title": "Prometheus",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ grafana_prometheus_datasource_uid }}"
+      },
+      "description": "CPU utilisation over time. Values are clamped to 0–100% to prevent small counter-rate variations from displaying impossible negative usage.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 1,
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "CPU",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 16,
+            "gradientMode": "opacity",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
             },
-            {
-              "color": "green",
-              "value": 1
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 4,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
             }
-          ]
+          },
+          "max": 100,
+          "min": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          },
+          "unit": "percent"
         },
-        "unit": "short"
+        "overrides": []
       },
-      "overrides": []
-    },
-    "gridPos": {
-      "h": 3,
-      "w": 6,
-      "x": 18,
-      "y": 0
-    },
-    "id": 4,
-    "options": {
-      "colorMode": "background",
-      "graphMode": "none",
-      "justifyMode": "center",
-      "orientation": "auto",
-      "reduceOptions": {
-        "calcs": [
-          "lastNotNull"
-        ],
-        "fields": "",
-        "values": false
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 5
       },
-      "showPercentChange": false,
-      "textMode": "value",
-      "wideLayout": false
-    },
-    "targets": [
-      {
-        "editorMode": "code",
-        "expr": "max(up{job=\"prometheus\"}) or vector(0)",
-        "instant": true,
-        "refId": "A",
-        "range": false
-      }
-    ],
-    "title": "Prometheus",
-    "type": "stat"
-  },
-  {
-    "datasource": {
-      "type": "prometheus",
-      "uid": "{{ grafana_prometheus_datasource_uid }}"
-    },
-    "description": "CPU utilisation over time. Values are clamped to 0–100% to prevent small counter-rate variations from displaying impossible negative usage.",
-    "fieldConfig": {
-      "defaults": {
-        "color": {
-          "mode": "palette-classic"
+      "id": 6,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
         },
-        "decimals": 1,
-        "custom": {
-          "axisBorderShow": false,
-          "axisCenteredZero": false,
-          "axisColorMode": "text",
-          "axisLabel": "CPU",
-          "axisPlacement": "auto",
-          "barAlignment": 0,
-          "drawStyle": "line",
-          "fillOpacity": 16,
-          "gradientMode": "opacity",
-          "hideFrom": {
-            "legend": false,
-            "tooltip": false,
-            "viz": false
-          },
-          "lineInterpolation": "smooth",
-          "lineWidth": 2,
-          "pointSize": 4,
-          "scaleDistribution": {
-            "type": "linear"
-          },
-          "showPoints": "never",
-          "spanNulls": false,
-          "stacking": {
-            "group": "A",
-            "mode": "none"
-          },
-          "thresholdsStyle": {
-            "mode": "off"
-          }
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "clamp_max(clamp_min(100 * (1 - avg by (monitor_host) (rate(node_cpu_seconds_total{mode=\"idle\",monitor_host!=\"\"}[5m]))), 0), 100)",
+          "legendFormat": "{% raw %}{{monitor_host}} · Linux{% endraw %}",
+          "refId": "A"
         },
-        "max": 100,
-        "min": 0,
-        "mappings": [],
-        "thresholds": {
-          "mode": "absolute",
-          "steps": [
-            {
-              "color": "green",
-              "value": null
+        {
+          "editorMode": "code",
+          "expr": "clamp_max(clamp_min(100 * (1 - avg by (monitor_host) (rate(windows_cpu_time_seconds_total{mode=\"idle\",core!=\"_Total\",monitor_host!=\"\"}[5m]))), 0), 100)",
+          "legendFormat": "{% raw %}{{monitor_host}} · Windows{% endraw %}",
+          "refId": "B"
+        }
+      ],
+      "title": "CPU utilisation",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ grafana_prometheus_datasource_uid }}"
+      },
+      "description": "Physical memory utilisation over time across Linux and Windows environments.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 1,
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Memory",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 16,
+            "gradientMode": "opacity",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
             },
-            {
-              "color": "orange",
-              "value": 80
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 4,
+            "scaleDistribution": {
+              "type": "linear"
             },
-            {
-              "color": "red",
-              "value": 95
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
             }
-          ]
-        },
-        "unit": "percent"
-      },
-      "overrides": []
-    },
-    "gridPos": {
-      "h": 6,
-      "w": 12,
-      "x": 0,
-      "y": 4
-    },
-    "id": 6,
-    "options": {
-      "legend": {
-        "calcs": [
-          "lastNotNull"
-        ],
-        "displayMode": "table",
-        "placement": "bottom",
-        "showLegend": true
-      },
-      "tooltip": {
-        "hideZeros": false,
-        "mode": "multi",
-        "sort": "desc"
-      }
-    },
-    "targets": [
-      {
-        "editorMode": "code",
-        "expr": "clamp_max(clamp_min(100 * (1 - avg by (monitor_host) (rate(node_cpu_seconds_total{mode=\"idle\",monitor_host!=\"\"}[5m]))), 0), 100)",
-        "legendFormat": "{% raw %}{{monitor_host}} · Linux{% endraw %}",
-        "refId": "A"
-      },
-      {
-        "editorMode": "code",
-        "expr": "clamp_max(clamp_min(100 * (1 - avg by (monitor_host) (rate(windows_cpu_time_seconds_total{mode=\"idle\",core!=\"_Total\",monitor_host!=\"\"}[5m]))), 0), 100)",
-        "legendFormat": "{% raw %}{{monitor_host}} · Windows{% endraw %}",
-        "refId": "B"
-      }
-    ],
-    "title": "CPU utilisation",
-    "type": "timeseries"
-  },
-  {
-    "datasource": {
-      "type": "prometheus",
-      "uid": "{{ grafana_prometheus_datasource_uid }}"
-    },
-    "description": "Physical memory utilisation over time across Linux and Windows environments.",
-    "fieldConfig": {
-      "defaults": {
-        "color": {
-          "mode": "palette-classic"
-        },
-        "decimals": 1,
-        "custom": {
-          "axisBorderShow": false,
-          "axisCenteredZero": false,
-          "axisColorMode": "text",
-          "axisLabel": "Memory",
-          "axisPlacement": "auto",
-          "barAlignment": 0,
-          "drawStyle": "line",
-          "fillOpacity": 16,
-          "gradientMode": "opacity",
-          "hideFrom": {
-            "legend": false,
-            "tooltip": false,
-            "viz": false
           },
-          "lineInterpolation": "smooth",
-          "lineWidth": 2,
-          "pointSize": 4,
-          "scaleDistribution": {
-            "type": "linear"
+          "max": 100,
+          "min": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 85
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
           },
-          "showPoints": "never",
-          "spanNulls": false,
-          "stacking": {
-            "group": "A",
-            "mode": "none"
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 5
+      },
+      "id": 7,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "clamp_max(clamp_min(100 * (1 - (node_memory_MemAvailable_bytes{monitor_host!=\"\"} / node_memory_MemTotal_bytes{monitor_host!=\"\"})), 0), 100)",
+          "legendFormat": "{% raw %}{{monitor_host}} · Linux{% endraw %}",
+          "refId": "A"
+        },
+        {
+          "editorMode": "code",
+          "expr": "clamp_max(clamp_min(100 * (1 - (windows_memory_available_bytes{monitor_host!=\"\"} / windows_memory_physical_total_bytes{monitor_host!=\"\"})), 0), 100)",
+          "legendFormat": "{% raw %}{{monitor_host}} · Windows{% endraw %}",
+          "refId": "B"
+        }
+      ],
+      "title": "Memory utilisation",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ grafana_prometheus_datasource_uid }}"
+      },
+      "description": "Current utilisation of Linux root and /data filesystems and the Windows C: volume. Temporary and system-only mounts are excluded.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
           },
-          "thresholdsStyle": {
-            "mode": "off"
-          }
+          "decimals": 1,
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "unit": "percent"
         },
-        "max": 100,
-        "min": 0,
-        "mappings": [],
-        "thresholds": {
-          "mode": "absolute",
-          "steps": [
-            {
-              "color": "green",
-              "value": null
-            },
-            {
-              "color": "orange",
-              "value": 85
-            },
-            {
-              "color": "red",
-              "value": 95
-            }
-          ]
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 15
+      },
+      "id": 8,
+      "options": {
+        "displayMode": "gradient",
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "namePlacement": "left",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
         },
-        "unit": "percent"
+        "showUnfilled": true,
+        "valueMode": "color"
       },
-      "overrides": []
-    },
-    "gridPos": {
-      "h": 6,
-      "w": 12,
-      "x": 12,
-      "y": 4
-    },
-    "id": 7,
-    "options": {
-      "legend": {
-        "calcs": [
-          "lastNotNull"
-        ],
-        "displayMode": "table",
-        "placement": "bottom",
-        "showLegend": true
-      },
-      "tooltip": {
-        "hideZeros": false,
-        "mode": "multi",
-        "sort": "desc"
-      }
-    },
-    "targets": [
-      {
-        "editorMode": "code",
-        "expr": "clamp_max(clamp_min(100 * (1 - (node_memory_MemAvailable_bytes{monitor_host!=\"\"} / node_memory_MemTotal_bytes{monitor_host!=\"\"})), 0), 100)",
-        "legendFormat": "{% raw %}{{monitor_host}} · Linux{% endraw %}",
-        "refId": "A"
-      },
-      {
-        "editorMode": "code",
-        "expr": "clamp_max(clamp_min(100 * (1 - (windows_memory_available_bytes{monitor_host!=\"\"} / windows_memory_physical_total_bytes{monitor_host!=\"\"})), 0), 100)",
-        "legendFormat": "{% raw %}{{monitor_host}} · Windows{% endraw %}",
-        "refId": "B"
-      }
-    ],
-    "title": "Memory utilisation",
-    "type": "timeseries"
-  },
-  {
-    "datasource": {
-      "type": "prometheus",
-      "uid": "{{ grafana_prometheus_datasource_uid }}"
-    },
-    "description": "Current utilisation of Linux root and /data filesystems and the Windows C: volume. Temporary and system-only mounts are excluded.",
-    "fieldConfig": {
-      "defaults": {
-        "color": {
-          "mode": "thresholds"
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "clamp_max(clamp_min(100 * (1 - (node_filesystem_avail_bytes{monitor_host!=\"\",mountpoint=~\"^/$|^/data$\",fstype!~\"tmpfs|squashfs|overlay|ramfs\"} / node_filesystem_size_bytes{monitor_host!=\"\",mountpoint=~\"^/$|^/data$\",fstype!~\"tmpfs|squashfs|overlay|ramfs\"})), 0), 100)",
+          "legendFormat": "{% raw %}{{monitor_host}} · {{mountpoint}}{% endraw %}",
+          "refId": "A"
         },
-        "decimals": 1,
-        "max": 100,
-        "min": 0,
-        "thresholds": {
-          "mode": "absolute",
-          "steps": [
-            {
-              "color": "green",
-              "value": null
-            },
-            {
-              "color": "orange",
-              "value": 80
-            },
-            {
-              "color": "red",
-              "value": 90
-            }
-          ]
-        },
-        "unit": "percent"
-      },
-      "overrides": []
-    },
-    "gridPos": {
-      "h": 5,
-      "w": 24,
-      "x": 0,
-      "y": 11
-    },
-    "id": 8,
-    "options": {
-      "displayMode": "gradient",
-      "minVizHeight": 10,
-      "minVizWidth": 0,
-      "namePlacement": "left",
-      "orientation": "horizontal",
-      "reduceOptions": {
-        "calcs": [
-          "lastNotNull"
-        ],
-        "fields": "",
-        "values": false
-      },
-      "showUnfilled": true,
-      "valueMode": "color"
-    },
-    "targets": [
-      {
-        "editorMode": "code",
-        "expr": "clamp_max(clamp_min(100 * (1 - (node_filesystem_avail_bytes{monitor_host!=\"\",mountpoint=~\"^/$|^/data$\",fstype!~\"tmpfs|squashfs|overlay|ramfs\"} / node_filesystem_size_bytes{monitor_host!=\"\",mountpoint=~\"^/$|^/data$\",fstype!~\"tmpfs|squashfs|overlay|ramfs\"})), 0), 100)",
-        "legendFormat": "{% raw %}{{monitor_host}} · {{mountpoint}}{% endraw %}",
-        "refId": "A"
-      },
-      {
-        "editorMode": "code",
-        "expr": "clamp_max(clamp_min(100 * (1 - (windows_logical_disk_free_bytes{monitor_host!=\"\",volume=\"C:\"} / windows_logical_disk_size_bytes{monitor_host!=\"\",volume=\"C:\"})), 0), 100)",
-        "legendFormat": "{% raw %}{{monitor_host}} · {{volume}}{% endraw %}",
-        "refId": "B"
-      }
-    ],
-    "title": "Disk utilisation by volume",
-    "type": "bargauge"
-  }
-],
+        {
+          "editorMode": "code",
+          "expr": "clamp_max(clamp_min(100 * (1 - (windows_logical_disk_free_bytes{monitor_host!=\"\",volume=\"C:\"} / windows_logical_disk_size_bytes{monitor_host!=\"\",volume=\"C:\"})), 0), 100)",
+          "legendFormat": "{% raw %}{{monitor_host}} · {{volume}}{% endraw %}",
+          "refId": "B"
+        }
+      ],
+      "title": "Disk utilisation by volume",
+      "type": "bargauge"
+    }
+  ],
   "refresh": "30s",
   "schemaVersion": 39,
   "tags": [
@@ -612,5 +612,5 @@
   "timezone": "browser",
   "title": "Infrastructure Overview",
   "uid": "infrastructure-overview",
-  "version": 4
+  "version": 5
 }
