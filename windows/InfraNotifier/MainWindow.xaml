@@ -105,7 +105,7 @@
 
     <Grid Background="{DynamicResource ColourCanvasBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="68" />
+            <RowDefinition Height="64" />
             <RowDefinition Height="*" />
             <RowDefinition Height="42" />
         </Grid.RowDefinitions>
@@ -115,7 +115,7 @@
                 BorderBrush="{DynamicResource ColourChromeBorderBrush}" BorderThickness="0,0,0,1">
             <Grid Margin="20,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="245" />
+                    <ColumnDefinition Width="230" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
@@ -124,7 +124,7 @@
                 <StackPanel Grid.Column="0" Orientation="Horizontal"
                             VerticalAlignment="Center">
                     <Image x:Name="ProductMarkImage"
-                           Width="30" Height="30"
+                           Width="27" Height="27"
                            Stretch="Uniform"
                            VerticalAlignment="Center"
                            HorizontalAlignment="Left"
@@ -134,16 +134,16 @@
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Infrastructure Notifier"
                                    Foreground="{DynamicResource ColourChromeForegroundBrush}"
-                                   FontSize="15" FontWeight="SemiBold" />
+                                   FontSize="14" FontWeight="SemiBold" />
                         <TextBlock Text="INFRASTRUCTURE OPERATIONS"
                                    Foreground="{DynamicResource ColourChromeMutedBrush}"
-                                   FontSize="8" FontWeight="Bold" Margin="1,3,0,0" />
+                                   FontSize="7" FontWeight="Bold" Margin="1,2,0,0" />
                     </StackPanel>
                 </StackPanel>
 
                 <!-- The complete Overall Infrastructure Health panel is now part of the top toolbar. -->
                 <Grid x:Name="OverviewStatusHeader" Grid.Column="1"
-                      Width="640" Height="60" Margin="0"
+                      Width="620" Height="56" Margin="0"
                       HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="True">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="1" />
@@ -152,7 +152,7 @@
                     </Grid.ColumnDefinitions>
 
                     <!-- Original decorative telemetry line art, now integrated into the toolbar. -->
-                    <Canvas Grid.ColumnSpan="3" Width="280" Height="58"
+                    <Canvas Grid.ColumnSpan="3" Width="260" Height="54"
                             HorizontalAlignment="Right" VerticalAlignment="Center"
                             IsHitTestVisible="False" Opacity="0.14">
                         <Path Data="M0,46 H48 L78,30 H122 L154,10 H264 M32,58 H82 L112,42 H174 L206,24 H280 M126,10 H150"
@@ -167,40 +167,40 @@
                     </Canvas>
 
                     <!-- Divider between product identity and infrastructure health. -->
-                    <Border Grid.Column="0" Width="1" Height="44"
+                    <Border Grid.Column="0" Width="1" Height="38"
                             VerticalAlignment="Center"
                             Background="{DynamicResource ColourChromeBorderBrush}" />
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center"
-                                Margin="18,0,16,0">
+                                Margin="14,0,12,0">
                         <TextBlock Text="OVERALL INFRASTRUCTURE HEALTH"
-                                   FontSize="9" FontWeight="Bold"
+                                   FontSize="8" FontWeight="Bold"
                                    Foreground="{DynamicResource ColourChromeMutedBrush}" />
                         <TextBlock x:Name="OverallHeadline"
                                    Text="Monitoring is starting"
-                                   FontSize="17" FontWeight="SemiBold"
+                                   FontSize="15" FontWeight="SemiBold"
                                    Foreground="{DynamicResource ColourChromeForegroundBrush}"
-                                   Margin="0,5,0,0"
+                                   Margin="0,3,0,0"
                                    TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="OverallDescription"
                                    Text="Waiting for the first successful monitoring poll."
-                                   FontSize="11"
+                                   FontSize="10"
                                    Foreground="{DynamicResource ColourChromeMutedBrush}"
-                                   Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Margin="0,2,0,0" TextWrapping="Wrap"
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
                     <Border x:Name="OverallBadge" Grid.Column="2"
-                            CornerRadius="16" Padding="11,6"
+                            CornerRadius="14" Padding="9,5"
                             Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
                             VerticalAlignment="Center" Margin="10,0,2,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="OverallGlyph" Text="?"
-                                       FontSize="14" FontWeight="Bold"
+                                       FontSize="12" FontWeight="Bold"
                                        Margin="0,0,7,0"
                                        Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
                             <TextBlock x:Name="OverallStatus" Text="UNKNOWN"
-                                       FontSize="11" FontWeight="Bold"
+                                       FontSize="10" FontWeight="Bold"
                                        Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
                         </StackPanel>
                     </Border>
@@ -211,9 +211,9 @@
                 <!-- Appearance and refresh remain on the same top row as infrastructure health. -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
-                        <TextBlock Text="APPEARANCE" FontSize="9" FontWeight="Bold"
+                        <TextBlock Text="APPEARANCE" FontSize="8" FontWeight="Bold"
                                    Foreground="{DynamicResource ColourChromeMutedBrush}" Margin="1,0,0,4" />
-                        <ComboBox x:Name="ThemeSelector" Width="132"
+                        <ComboBox x:Name="ThemeSelector" Width="124"
                                   Style="{StaticResource AppearanceComboBoxStyle}"
                                   SelectedValuePath="Tag"
                                   SelectionChanged="OnThemeSelectionChanged">
@@ -264,7 +264,8 @@
                         </ComboBox>
                     </StackPanel>
                     <Button x:Name="RefreshButton" Click="OnRefreshClick"
-                            Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Center">
+                            Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Center"
+                            MinHeight="34" Padding="10,6">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="↻" FontSize="17" Margin="0,0,7,0" />
                             <TextBlock Text="Refresh" />
