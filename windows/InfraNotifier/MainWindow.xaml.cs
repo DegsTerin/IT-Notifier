@@ -208,6 +208,11 @@ public partial class MainWindow : Window
         UpdateEmptyStates();
     }
 
+    public void SetNotificationWarning(string message)
+    {
+        LastRefresh.Text = "Notification warning: " + message;
+    }
+
     public void SetError(string message)
     {
         SetOverallStatus("Unknown");
