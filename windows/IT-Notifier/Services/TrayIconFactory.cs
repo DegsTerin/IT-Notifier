@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Media.Imaging;
 using WpfPixelFormats = System.Windows.Media.PixelFormats;
 
-namespace InfraNotifier.Services;
+namespace ITNotifier.Services;
 
 /// <summary>
 /// Single source of truth for the IT-Notifier mark. The rack fills most of the

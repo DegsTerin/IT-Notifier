@@ -1,10 +1,10 @@
 using System.IO;
 
 using System.Globalization;
-using InfraNotifier.Models;
+using ITNotifier.Models;
 using Microsoft.Data.Sqlite;
 
-namespace InfraNotifier.Services;
+namespace ITNotifier.Services;
 
 public sealed class AlertStore
 {
@@ -18,11 +18,14 @@ public sealed class AlertStore
         _retentionDays = Math.Clamp(retentionDays, 1, 3650);
         if (string.IsNullOrWhiteSpace(databasePath))
         {
-            var directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Infra-Notifier");
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var directory = Path.Combine(localAppData, "IT-Notifier");
+            var legacyDirectory = Path.Combine(localAppData, "Infra-Notifier");
             Directory.CreateDirectory(directory);
-            DatabasePath = Path.Combine(directory, "events.db");
+
+            var currentDatabasePath = Path.Combine(directory, "events.db");
+            var legacyDatabasePath = Path.Combine(legacyDirectory, "events.db");
+            DatabasePath = ResolveDatabasePath(currentDatabasePath, legacyDatabasePath);
         }
         else
         {
@@ -208,6 +211,38 @@ public sealed class AlertStore
         }
 
         return events;
+    }
+
+    private static string ResolveDatabasePath(string currentPath, string legacyPath)
+    {
+        if (File.Exists(currentPath) || !File.Exists(legacyPath))
+            return currentPath;
+
+        try
+        {
+            using var source = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = legacyPath,
+                Mode = SqliteOpenMode.ReadOnly
+            }.ToString());
+            using var destination = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = currentPath,
+                Mode = SqliteOpenMode.ReadWriteCreate
+            }.ToString());
+
+            source.Open();
+            destination.Open();
+            source.BackupDatabase(destination);
+            return currentPath;
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                "Could not migrate the legacy IT-Notifier incident database; continuing with the existing database: " +
+                ex.Message);
+            return legacyPath;
+        }
     }
 
     private SqliteConnection OpenConnection()

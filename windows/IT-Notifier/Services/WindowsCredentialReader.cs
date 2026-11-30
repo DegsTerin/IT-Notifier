@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace InfraNotifier.Services;
+namespace ITNotifier.Services;
 
 internal static class WindowsCredentialReader
 {
@@ -39,6 +39,19 @@ internal static class WindowsCredentialReader
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("Windows Credential Manager is only available on Windows.");
 
+        var credential = ReadCredential(target);
+        if (!string.IsNullOrWhiteSpace(credential))
+            return credential;
+
+        // Keep existing installations working after the product credential target was renamed.
+        if (string.Equals(target, "IT-Notifier/Grafana", StringComparison.OrdinalIgnoreCase))
+            return ReadCredential("InfraNotifier/Grafana");
+
+        return null;
+    }
+
+    private static string? ReadCredential(string target)
+    {
         if (!CredRead(target, GenericCredential, 0, out var credentialPointer))
             return null;
 
@@ -49,7 +62,7 @@ internal static class WindowsCredentialReader
                 return null;
 
             var characterCount = checked((int)credential.CredentialBlobSize / sizeof(char));
-            return Marshal.PtrToStringUni(credential.CredentialBlob, characterCount)?.TrimEnd('\0');
+            return Marshal.PtrToStringUni(credential.CredentialBlob, characterCount)?.TrimEnd('\\0');
         }
         finally
         {
