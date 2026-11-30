@@ -19,11 +19,13 @@ public partial class App : System.Windows.Application
     private Forms.ToolStripLabel? _overallMenuItem;
     private Forms.ToolStripLabel? _prometheusMenuItem;
     private Forms.ToolStripLabel? _grafanaMenuItem;
+    private Forms.ToolStripLabel? _environmentsMenuItem;
     private Forms.ToolStripLabel? _trayBrandMenuItem;
     private Forms.ContextMenuStrip? _trayMenu;
     private Bitmap? _overallStatusImage;
     private Bitmap? _prometheusStatusImage;
     private Bitmap? _grafanaStatusImage;
+    private Bitmap? _environmentStatusImage;
     private DispatcherTimer? _timer;
     private Icon? _currentIcon;
     private bool _isRefreshing;
@@ -188,6 +190,20 @@ public partial class App : System.Windows.Application
             Padding = new Forms.Padding(12, 5, 12, 7)
         };
 
+        var environmentsSection = new Forms.ToolStripLabel("MONITORED ENVIRONMENTS")
+        {
+            Tag = "section",
+            Font = new Font("Segoe UI Semibold", 8f),
+            Padding = new Forms.Padding(12, 7, 12, 3)
+        };
+        _environmentStatusImage = CreateStatusDot(Color.FromArgb(108, 124, 135));
+        _environmentsMenuItem = new Forms.ToolStripLabel("Waiting for Prometheus targets")
+        {
+            Tag = "environment",
+            Image = _environmentStatusImage,
+            Padding = new Forms.Padding(12, 5, 12, 7)
+        };
+
         menu.Items.Add(_trayBrandMenuItem);
         menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 3, 8, 3) });
         menu.Items.Add(overallSection);
@@ -196,6 +212,9 @@ public partial class App : System.Windows.Application
         menu.Items.Add(sourcesSection);
         menu.Items.Add(_prometheusMenuItem);
         menu.Items.Add(_grafanaMenuItem);
+        menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 3, 8, 3) });
+        menu.Items.Add(environmentsSection);
+        menu.Items.Add(_environmentsMenuItem);
 
         if (_demoMode)
         {
@@ -306,12 +325,17 @@ public partial class App : System.Windows.Application
         _isRefreshing = true;
         try
         {
-            var sources = await _poller.PollAsync();
+            var sourcesTask = _poller.PollAsync();
+            var environmentsTask = _poller.PollMonitoredEnvironmentsAsync();
+            await Task.WhenAll(sourcesTask, environmentsTask);
+
+            var sources = await sourcesTask;
+            var environmentStatus = await environmentsTask;
             var state = _store.ApplySnapshots(sources);
             var overallStatus = DetermineOverallStatus(sources, state.ActiveAlerts);
 
-            _window?.UpdateSnapshot(overallStatus, sources, state);
-            UpdateTray(overallStatus, sources, state.ActiveAlerts);
+            _window?.UpdateSnapshot(overallStatus, sources, state, environmentStatus);
+            UpdateTray(overallStatus, sources, state.ActiveAlerts, environmentStatus);
 
             foreach (var alertEvent in state.Changes)
             {
@@ -338,7 +362,11 @@ public partial class App : System.Windows.Application
         catch (Exception ex)
         {
             _window?.SetError(ex.Message);
-            UpdateTray("Unknown", [], []);
+            UpdateTray(
+                "Unknown",
+                [],
+                [],
+                MonitoredEnvironmentSnapshot.Unavailable("Monitoring refresh failed."));
         }
         finally
         {
@@ -432,14 +460,26 @@ public partial class App : System.Windows.Application
             ? "Unknown"
             : DetermineOverallStatus(sources, state.ActiveAlerts);
 
-        _window.UpdateSnapshot(overallStatus, sources, state);
-        UpdateTray(overallStatus, sources, state.ActiveAlerts);
+        var environmentStatus = status == "Unknown"
+            ? MonitoredEnvironmentSnapshot.Unavailable("Demo mode: simulated target status is unavailable.")
+            : new MonitoredEnvironmentSnapshot(
+                true,
+                [
+                    new MonitoredEnvironmentState("Ubuntu Server - Hyper-V", 1, 1),
+                    new MonitoredEnvironmentState("Ubuntu 24.04 - WSL2", 1, 1),
+                    new MonitoredEnvironmentState("Windows 11 - Notebook", 1, 1)
+                ],
+                null);
+
+        _window.UpdateSnapshot(overallStatus, sources, state, environmentStatus);
+        UpdateTray(overallStatus, sources, state.ActiveAlerts, environmentStatus);
     }
 
     private void UpdateTray(
         string overallStatus,
         IReadOnlyList<AlertSourceSnapshot> sources,
-        IReadOnlyList<MonitorAlert> activeAlerts)
+        IReadOnlyList<MonitorAlert> activeAlerts,
+        MonitoredEnvironmentSnapshot environmentStatus)
     {
         if (_trayIcon is null)
             return;
@@ -481,6 +521,24 @@ public partial class App : System.Windows.Application
                     : Color.FromArgb(108, 124, 135));
         }
 
+        if (_environmentsMenuItem is not null)
+        {
+            _environmentsMenuItem.Text = FormatEnvironmentMenuText(environmentStatus);
+            _environmentsMenuItem.ToolTipText = environmentStatus.Error ??
+                "Availability is grouped by the Prometheus monitor_host label.";
+            var environmentState = !environmentStatus.IsAvailable || environmentStatus.TotalCount == 0
+                ? "Unknown"
+                : environmentStatus.OnlineCount == environmentStatus.TotalCount
+                    ? "Healthy"
+                    : environmentStatus.OnlineCount > 0
+                        ? "Warning"
+                        : "Critical";
+            SetTrayStatusImage(
+                _environmentsMenuItem,
+                ref _environmentStatusImage,
+                TrayIconFactory.GetStatusColor(environmentState));
+        }
+
         var icon = TrayIconFactory.Create(colour);
         var previousIcon = _currentIcon;
         _currentIcon = icon;
@@ -499,6 +557,20 @@ public partial class App : System.Windows.Application
             return "Unavailable";
 
         return $"Connected  ·  {source.Alerts.Count} active";
+    }
+
+    private static string FormatEnvironmentMenuText(MonitoredEnvironmentSnapshot status)
+    {
+        if (!status.IsAvailable)
+            return "Status unavailable";
+
+        if (status.TotalCount == 0)
+            return "No labelled targets found";
+
+        var text = $"{status.OnlineCount} / {status.TotalCount} responding";
+        return status.UnhealthyTargetCount == 0
+            ? text
+            : $"{text}  ·  {status.UnhealthyTargetCount} target(s) down";
     }
 
     private static string FormatOverallMenuText(string status, int activeCount)
@@ -641,6 +713,7 @@ public partial class App : System.Windows.Application
         _overallStatusImage?.Dispose();
         _prometheusStatusImage?.Dispose();
         _grafanaStatusImage?.Dispose();
+        _environmentStatusImage?.Dispose();
 
         if (_trayIcon is not null)
         {
