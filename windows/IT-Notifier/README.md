@@ -64,11 +64,11 @@ Open **Windows Credential Manager → Windows Credentials → Add a generic cred
 
 | Field | Value |
 |---|---|
-| Internet or network address | `ITNotifier/Grafana` |
+| Internet or network address | `IT-Notifier/Grafana` |
 | User name | `token` |
 | Password | Grafana service-account token |
 
-The credential target deliberately retains its original identifier so the existing local credential continues to work after the product rebrand. The token is read at runtime through Windows Credential Manager. It must not be placed in `appsettings.json`, source code, command-line arguments or Git.
+The canonical credential target is `IT-Notifier/Grafana`. The reader also checks the legacy `InfraNotifier/Grafana` target so existing installations continue to work without re-entering the token. The token is read at runtime through Windows Credential Manager. It must not be placed in `appsettings.json`, source code, command-line arguments or Git.
 
 ## Configuration
 
@@ -79,7 +79,7 @@ Settings are in `appsettings.json`:
 | PrometheusBaseUrl | `http://127.0.0.1:9090/` |
 | GrafanaBaseUrl | `http://127.0.0.1:3000/` |
 | DashboardUrl | `http://127.0.0.1:3000/` |
-| GrafanaCredentialTarget | `ITNotifier/Grafana` |
+| GrafanaCredentialTarget | `IT-Notifier/Grafana` |
 | PollIntervalSeconds | 15 |
 | HistoryRetentionDays | 90 |
 | NotificationsEnabled | true |
@@ -97,7 +97,7 @@ The local SQLite database is deliberately retained at:
 %LOCALAPPDATA%\IT-Notifier\events.db
 ~~~
 
-The original directory name is retained to preserve the existing local history. A future migration to a product-named directory must move the database safely rather than silently creating a new one.
+On first startup, if the new database does not exist but `%LOCALAPPDATA%\\Infra-Notifier\\events.db` does, IT-Notifier copies the database through SQLite's backup API into the new directory. If migration fails, the application continues using the legacy database. Keep the old directory until the new history has been verified.
 
 ## Build and run
 
@@ -116,7 +116,7 @@ dotnet build --configuration Release
 dotnet run --configuration Release
 ~~~
 
-The folder and project file currently retain their original technical names: `windows/IT-Notifier/ITNotifier.csproj`. The C# namespace and assembly identifier also retain the `ITNotifier` name. The repository/project name is IT-Notifier; the user-facing application name and product metadata are IT-Notifier.
+The maintained project is `windows/IT-Notifier/IT-Notifier.csproj`. C# namespaces use the valid identifier `ITNotifier`; the application assembly is `IT-Notifier`.
 
 Run the application as the normal signed-in user, not elevated as Administrator. Windows App SDK app notifications are not supported for elevated processes.
 
@@ -132,7 +132,7 @@ The Appearance selector supports:
 - **Light:** forces the light palette.
 - **Dark:** forces the dark palette.
 
-The preference is stored locally in `%LOCALAPPDATA%\\IT-Notifier\\preferences.json`. It is separate from the tracked application configuration and does not contain secrets. The tray icon uses a custom server emblem with a status-coloured indicator.
+The preference is stored locally in `%LOCALAPPDATA%\\IT-Notifier\\preferences.json`. On first startup, the application copies the existing preference file from `%LOCALAPPDATA%\\Infra-Notifier` when needed. It is separate from tracked application configuration and does not contain secrets. The tray icon uses a custom server emblem with a status-coloured indicator.
 
 The main-window **Refresh** button requests an immediate poll without waiting for the configured interval.
 
@@ -171,9 +171,9 @@ A dedicated xUnit project is available at `windows/IT-Notifier.Tests`. It uses a
 Run the automated tests and build from the repository root:
 
 ~~~powershell
-dotnet restore .\\windows\\ITNotifier.Tests\\ITNotifier.Tests.csproj
+dotnet restore .\\windows\\IT-Notifier.Tests\\IT-Notifier.Tests.csproj
 dotnet test .\\windows\\ITNotifier.Tests\\ITNotifier.Tests.csproj --configuration Release
-dotnet build .\\windows\\ITNotifier\\ITNotifier.csproj --configuration Release
+dotnet build .\\windows\\IT-Notifier\\IT-Notifier.csproj --configuration Release
 ~~~
 
 GitHub Actions now runs the unit tests before building the WPF application. The manual Windows 11 acceptance sequence is in [the Windows acceptance test plan](../../docs/validation/windows-acceptance-test-plan.md). Automated test and CI results must be checked before the PR is considered ready. Native toast/sound delivery was reported working during the controlled exporter test; repeatable notification checks and theme switching on the target machine still require further interactive validation.
