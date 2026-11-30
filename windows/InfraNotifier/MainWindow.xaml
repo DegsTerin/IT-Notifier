@@ -673,7 +673,7 @@
                                         Background="{DynamicResource IncidentActivityCardBackgroundBrush}"
                                         BorderBrush="{DynamicResource IncidentActivityCardBorderBrush}"
                                         BorderThickness="1" CornerRadius="10" Padding="0"
-                                        Margin="0,0,8,0">
+                                        Height="310" Margin="0,0,8,0">
                                     <Grid>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
@@ -801,7 +801,7 @@
                                         Background="{DynamicResource IncidentActivityCardBackgroundBrush}"
                                         BorderBrush="{DynamicResource IncidentActivityCardBorderBrush}"
                                         BorderThickness="1" CornerRadius="10" Padding="0"
-                                        Margin="8,0,0,0">
+                                        Height="310" Margin="8,0,0,0">
                                     <Grid>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
