@@ -115,9 +115,11 @@ public partial class MainWindow : Window
 
         var availableSources = sources.Count(source => source.IsAvailable);
         SourcesMetric.Text = $"{availableSources} / {sources.Count}";
-        SourcesMetricCaption.Text = availableSources == sources.Count
-            ? "All sources connected"
-            : "Sources responding";
+        SourcesMetricCaption.Text = sources.Count == 0
+            ? "No monitoring APIs configured"
+            : availableSources == sources.Count
+                ? "Prometheus and Grafana responding"
+                : "One or more monitoring APIs unavailable";
 
         var critical = state.ActiveAlerts.Count(alert => alert.Severity == "Critical");
         var warning = state.ActiveAlerts.Count(alert => alert.Severity == "Warning");
@@ -145,7 +147,7 @@ public partial class MainWindow : Window
             ? "No active incidents"
             : $"{state.ActiveAlerts.Count} active incidents · {critical} critical · {warning} warning";
         OverallDescription.Text =
-            $"{availableSources} of {sources.Count} sources responding · {alertDescription}";
+            $"{availableSources} of {sources.Count} monitoring APIs responding · {alertDescription}";
 
         LastRefresh.Text = "Last checked: " + DateTimeOffset.Now.ToString("dd MMM yyyy, HH:mm:ss");
         ReloadHistory();
@@ -259,7 +261,7 @@ public partial class MainWindow : Window
             "Overview" => ("Infrastructure overview", "Operational health across your monitored environment."),
             "Alerts" => ("Active alerts", "Current incidents that require monitoring or action."),
             "History" => ("Incident history", "A local timeline of firing, escalation and recovery events."),
-            "Sources" => ("Monitoring sources", "Connectivity and status of the read-only monitoring APIs."),
+            "Sources" => ("Monitoring APIs", "Connectivity and status of the Prometheus and Grafana APIs."),
             "Settings" => ("Preferences", "Appearance and local incident-history information."),
             _ => ("Operations overview", "Live health, active incidents and source availability across your environment.")
         };
