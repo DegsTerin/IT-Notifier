@@ -338,7 +338,7 @@
                                 <Path Data="M12,3 L20,7.5 V16.5 L12,21 L4,16.5 V7.5 Z M4,7.5 L12,12 L20,7.5 M12,12 V21"
                                       Width="17" Height="17" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                       StrokeThickness="1.5" StrokeLineJoin="Round" Margin="0,0,11,0" />
-                                <TextBlock Text="Monitoring sources" VerticalAlignment="Center" />
+                                <TextBlock Text="Monitoring APIs" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="NavSettingsButton" Tag="Settings" Click="OnNavigateClick"
@@ -354,7 +354,7 @@
 
                     <StackPanel Grid.Row="2">
                         <Border Height="1" Background="{DynamicResource ColourBorderDefaultBrush}" Margin="4,0,4,14" />
-                        <TextBlock Text="CONNECTED SOURCES" FontSize="9" FontWeight="Bold"
+                        <TextBlock Text="MONITORING APIS" FontSize="9" FontWeight="Bold"
                                    Foreground="{DynamicResource ColourTextMutedBrush}" Margin="9,0,0,10" />
                         <StackPanel Orientation="Horizontal" Margin="9,0,0,9">
                             <Image Source="{StaticResource BrandPrometheus}" Width="14" Height="14"
@@ -436,11 +436,11 @@
                                         <Grid.RowDefinitions><RowDefinition Height="3"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                         <Border Background="{DynamicResource ColourStatusHealthyForegroundBrush}" CornerRadius="10,10,0,0" />
                                         <StackPanel Grid.Row="1" Margin="17,13,17,16">
-                                            <TextBlock Text="SOURCES ONLINE" FontSize="10" FontWeight="Bold"
+                                            <TextBlock Text="MONITORING APIS ONLINE" FontSize="10" FontWeight="Bold"
                                                        Foreground="{DynamicResource ColourTextMutedBrush}" />
                                             <TextBlock x:Name="SourcesMetric" Text="0 / 2" FontSize="29"
                                                        FontWeight="SemiBold" Margin="0,7,0,1" />
-                                            <TextBlock x:Name="SourcesMetricCaption" Text="All sources connected"
+                                            <TextBlock x:Name="SourcesMetricCaption" Text="Both monitoring APIs responding"
                                                        FontSize="11" Foreground="{DynamicResource ColourTextSecondaryBrush}" />
                                         </StackPanel>
                                     </Grid>
@@ -629,7 +629,7 @@
                             <Grid>
                                 <StackPanel Visibility="Collapsed">
                                     <TextBlock x:Name="OverviewAlertsEmpty"
-                                               Text="No active alerts. All monitored sources are currently clear." />
+                                               Text="No active alerts are being reported by Prometheus or Grafana." />
                                     <DataGrid x:Name="OverviewAlertsGrid" AutoGenerateColumns="False">
                                         <DataGrid.Columns>
                                             <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" />
@@ -780,7 +780,7 @@
                                 </Grid.RowDefinitions>
                                 <StackPanel Margin="3,0,3,11">
                                     <TextBlock Text="Current incidents" FontSize="14" FontWeight="SemiBold" />
-                                    <TextBlock Text="Alerts currently firing across the monitored sources."
+                                    <TextBlock Text="Alerts currently reported by Prometheus and Grafana."
                                                FontSize="10" Foreground="{DynamicResource ColourTextSecondaryBrush}" Margin="0,3,0,0" />
                                 </StackPanel>
                                 <Grid Grid.Row="1">
