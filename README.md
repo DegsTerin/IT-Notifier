@@ -43,10 +43,10 @@ Remaining validation includes cross-source duplicate delivery, severity escalati
 Prerequisites: Windows 11 and the .NET 10 SDK. Run PowerShell from the repository root:
 
 ```powershell
-dotnet restore .\windows\ITNotifier.Tests\IT-Notifier.Tests.csproj
-dotnet test .\windows\ITNotifier.Tests\IT-Notifier.Tests.csproj --configuration Release
-dotnet build .\windows\ITNotifier\IT-Notifier.csproj --configuration Release
-dotnet run --project .\windows\ITNotifier\IT-Notifier.csproj --configuration Release
+dotnet restore .\windows\IT-Notifier.Tests\IT-Notifier.Tests.csproj
+dotnet test .\windows\IT-Notifier.Tests\IT-Notifier.Tests.csproj --configuration Release
+dotnet build .\windows\IT-Notifier\IT-Notifier.csproj --configuration Release
+dotnet run --project .\windows\IT-Notifier\IT-Notifier.csproj --configuration Release
 ```
 
 Run the application as the normal signed-in user, not elevated as Administrator. The main window can be hidden to the system tray; use **Exit** in the tray menu to stop the application.
