@@ -1,8 +1,8 @@
 using System.IO;
 using System.Text.Json;
-using InfraNotifier.Models;
+using ITNotifier.Models;
 
-namespace InfraNotifier.Services;
+namespace ITNotifier.Services;
 
 /// <summary>
 /// Converts Prometheus active-target metadata into host-level availability.
