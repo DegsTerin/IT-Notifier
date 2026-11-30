@@ -1165,3 +1165,81 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 | 0.3.4 | 29/11/2026 | Increased summary, CPU, memory and storage panel heights to restore visual balance while retaining the seven-panel layout. |
 | 0.4.0 | 29/11/2026 | Added Loki-backed Grafana alert state history, four provisioned infrastructure alert rules, and a dashboard event-history panel; deployment and functional testing pending. |
 | 0.4.1 | 29/11/2026 | Deployed and validated the four alert rules and Loki state history with a controlled exporter outage/recovery test; changed the dashboard event-history panel to a structured table with separate event columns. |
+
+
+---
+
+# 19. Infrastructure Notifier Windows application
+
+## 19.1. Current implementation status
+
+The initial project scaffold is in `windows/InfrastructureNotifier`. It is **[CREATED, NOT VALIDATED]** until a Windows build and runtime test have succeeded.
+
+Current files provide:
+- WPF desktop window with an event table.
+- Windows system-tray icon and basic Open/Exit menu.
+- Embedded ASP.NET Core receiver on TCP port 8765.
+- Separate webhook routes for Grafana and Prometheus Alertmanager.
+- Shared `AlertEvent` model and SQLite persistence in the current user's LocalAppData directory.
+- First-pass parsing of the common `alerts[]`, `labels`, `annotations`, `fingerprint`, `status` and `startsAt` fields.
+- Duplicate delivery suppression using source, fingerprint, state and start time.
+- Initial system-tray balloon and system sound feedback.
+
+A Windows GitHub Actions workflow builds the WPF project on a Windows runner. A successful CI build is required before considering the code build-validated.
+
+## 19.2. Architecture decisions
+
+- Use **C# / .NET 10** and **WPF** for the Windows desktop application.
+- Host **ASP.NET Core Minimal API** in the desktop process to receive webhooks.
+- Keep Grafana and Alertmanager as separate source adapters, normalising into one event model.
+- Persist event history in **SQLite** under `%LOCALAPPDATA%\InfrastructureNotifier`.
+- Use separate endpoints:
+  - `POST /api/webhooks/grafana`
+  - `POST /api/webhooks/alertmanager`
+  - `GET /health`
+- Use a bearer token from `INFRA_NOTIFIER_WEBHOOK_TOKEN`. Never store a real token in Git.
+- Listen on TCP 8765 for WSL2-to-Windows delivery. Restrict the Windows Firewall rule to the WSL2 source address/subnet. The listener must not be exposed to the public Internet or unrestricted LAN.
+- WSL2 networking addresses can change after restart. Revalidate the route and firewall scope after WSL2 networking changes.
+
+## 19.3. Integration boundary
+
+The existing lab has Grafana-managed alert rules. Grafana webhook delivery is the first integration to configure and validate.
+
+Prometheus itself does not send Alertmanager webhook payloads directly. The second source requires deploying/configuring **Prometheus Alertmanager**, adding Prometheus alert rules or another supported event route, and configuring Alertmanager receivers. This is separate from the currently deployed Grafana-managed rules.
+
+Grafana and Alertmanager may deliver the same logical incident. The Notifier must deduplicate repeated deliveries while retaining source attribution. Do not assume that two events with the same alert title are necessarily duplicates; use stable fingerprints and resource labels.
+
+## 19.4. Notification maturity
+
+The current prototype uses a Windows system-tray balloon and system sounds. This is not the final Windows toast implementation. Native Windows toast notifications, notification activation, per-severity sounds, quiet hours and user settings remain **[PENDING]**.
+
+The initial payload parser is a compatibility baseline only. Capture real payload examples from the deployed Grafana version and the chosen Alertmanager version, add sanitised fixtures, and validate both adapters before configuring production delivery.
+
+## 19.5. Build and validation
+
+From Windows PowerShell with the .NET 10 SDK installed:
+
+```powershell
+$token = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+[Environment]::SetEnvironmentVariable("INFRA_NOTIFIER_WEBHOOK_TOKEN", $token, "User")
+```
+
+Open a new PowerShell session:
+
+```powershell
+cd windows/InfrastructureNotifier
+dotnet restore
+dotnet build
+dotnet run
+```
+
+The receiver health endpoint is `http://127.0.0.1:8765/health`. Before sending webhooks from WSL2:
+1. Determine the current Windows host gateway address from WSL2.
+2. Test TCP reachability to port 8765.
+3. Add a Windows Firewall rule restricted to the current WSL2 source address/subnet.
+4. Test unauthorised requests return HTTP 401.
+5. Test a valid, sanitised Grafana payload is accepted and persisted.
+6. Repeat with an Alertmanager fixture.
+7. Verify duplicate delivery is suppressed and a resolved transition is recorded.
+
+Do not mark the Notifier as **[APPLIED]** or **[VALIDATED]** until these steps have been executed and their output reviewed.
