@@ -321,23 +321,26 @@ public partial class MainWindow : Window
             label = "NOT FOUND";
             detail = "No active target with the expected monitor_host label";
         }
-        else if (environment.IsHealthy)
-        {
-            status = "Healthy";
-            label = "ONLINE";
-            detail = $"{environment.HealthyTargetCount}/{environment.TargetCount} targets responding";
-        }
-        else if (environment.IsDegraded)
-        {
-            status = "Warning";
-            label = "DEGRADED";
-            detail = $"{environment.HealthyTargetCount}/{environment.TargetCount} targets responding";
-        }
         else
         {
-            status = "Critical";
-            label = "OFFLINE";
-            detail = $"0/{environment.TargetCount} targets responding";
+            var targetLabel = environment.TargetCount == 1 ? "target" : "targets";
+            detail = $"{environmentName} · {environment.HealthyTargetCount}/{environment.TargetCount} {targetLabel} responding";
+
+            if (environment.IsHealthy)
+            {
+                status = "Healthy";
+                label = "ONLINE";
+            }
+            else if (environment.IsDegraded)
+            {
+                status = "Warning";
+                label = "DEGRADED";
+            }
+            else
+            {
+                status = "Critical";
+                label = "OFFLINE";
+            }
         }
 
         var (foreground, background) = StatusResources(status);
