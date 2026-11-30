@@ -17,12 +17,12 @@
     <SolidColorBrush x:Key="ColourFocusRingBrush" Color="#9A4A00" />
     <SolidColorBrush x:Key="ColourSelectionBackgroundBrush" Color="#DCEEFF" />
     <SolidColorBrush x:Key="ColourSelectionForegroundBrush" Color="#052C50" />
-    <SolidColorBrush x:Key="ColourStatusCriticalBackgroundBrush" Color="#FFF0F0" />
-    <SolidColorBrush x:Key="ColourStatusCriticalForegroundBrush" Color="#982B2B" />
-    <SolidColorBrush x:Key="ColourStatusWarningBackgroundBrush" Color="#FFF8D6" />
-    <SolidColorBrush x:Key="ColourStatusWarningForegroundBrush" Color="#7A5B00" />
-    <SolidColorBrush x:Key="ColourStatusHealthyBackgroundBrush" Color="#EDF8F1" />
-    <SolidColorBrush x:Key="ColourStatusHealthyForegroundBrush" Color="#17633A" />
+    <SolidColorBrush x:Key="ColourStatusCriticalBackgroundBrush" Color="#FBE9EA" />
+    <SolidColorBrush x:Key="ColourStatusCriticalForegroundBrush" Color="#8D2632" />
+    <SolidColorBrush x:Key="ColourStatusWarningBackgroundBrush" Color="#FFF4DC" />
+    <SolidColorBrush x:Key="ColourStatusWarningForegroundBrush" Color="#805B12" />
+    <SolidColorBrush x:Key="ColourStatusHealthyBackgroundBrush" Color="#EAF6EE" />
+    <SolidColorBrush x:Key="ColourStatusHealthyForegroundBrush" Color="#23643E" />
     <SolidColorBrush x:Key="ColourStatusInformationBackgroundBrush" Color="#EDF8FC" />
     <SolidColorBrush x:Key="ColourStatusInformationForegroundBrush" Color="#155B78" />
     <SolidColorBrush x:Key="ColourStatusNeutralBackgroundBrush" Color="#F0F3F5" />
@@ -43,10 +43,6 @@
     <SolidColorBrush x:Key="IncidentActivityAlternatingRowBackgroundBrush" Color="#F7F9FB" />
     <SolidColorBrush x:Key="IncidentActivityDividerBrush" Color="#E1E7ED" />
     <SolidColorBrush x:Key="IncidentActivityColumnHeaderForegroundBrush" Color="#425466" />
-    <SolidColorBrush x:Key="IncidentActivityCriticalRowBackgroundBrush" Color="#FFF0F0" />
-    <SolidColorBrush x:Key="IncidentActivityWarningRowBackgroundBrush" Color="#FFF6DB" />
-    <SolidColorBrush x:Key="IncidentActivityResolvedRowBackgroundBrush" Color="#EAF6EE" />
-    <SolidColorBrush x:Key="IncidentActivityEscalatedRowBackgroundBrush" Color="#FCE8EA" />
     <SolidColorBrush x:Key="ComponentCardBackgroundBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="ComponentCardBorderBrush" Color="#D9E0E7" />
     <SolidColorBrush x:Key="ComponentInputBackgroundBrush" Color="#FFFFFF" />
