@@ -1,7 +1,7 @@
-using InfraNotifier.Services;
+using ITNotifier.Services;
 using Xunit;
 
-namespace InfraNotifier.Tests;
+namespace ITNotifier.Tests;
 
 public sealed class PrometheusTargetParserTests
 {

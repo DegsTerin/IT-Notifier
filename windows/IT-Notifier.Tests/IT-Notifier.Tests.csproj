@@ -17,6 +17,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\InfraNotifier.Core\InfraNotifier.Core.csproj" />
+    <ProjectReference Include="..\ITNotifier.Core\ITNotifier.Core.csproj" />
   </ItemGroup>
 </Project>
