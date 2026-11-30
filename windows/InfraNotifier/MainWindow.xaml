@@ -547,6 +547,18 @@
                                                 <TextBlock Text="HYPER-V  /  LINUX VM" FontSize="8"
                                                            FontWeight="Bold" Foreground="#9BD4F5" />
                                             </Border>
+                                            <Border x:Name="HyperVEnvironmentBadge"
+                                                    Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
+                                                    CornerRadius="6" Padding="8,5" Margin="0,8,0,0"
+                                                    HorizontalAlignment="Left">
+                                                <TextBlock x:Name="HyperVEnvironmentStatus" Text="UNKNOWN"
+                                                           FontSize="8" FontWeight="Bold"
+                                                           Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
+                                            </Border>
+                                            <TextBlock x:Name="HyperVEnvironmentDetail"
+                                                       Text="Waiting for Prometheus target data"
+                                                       FontSize="9" Margin="1,5,0,0"
+                                                       Foreground="{DynamicResource ColourTextMutedBrush}" />
                                         </StackPanel>
                                     </Border>
 
@@ -582,6 +594,18 @@
                                                 <TextBlock Text="METRICS  /  ALERTING" FontSize="8"
                                                            FontWeight="Bold" Foreground="#FFC48B" />
                                             </Border>
+                                            <Border x:Name="WslEnvironmentBadge"
+                                                    Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
+                                                    CornerRadius="6" Padding="8,5" Margin="0,8,0,0"
+                                                    HorizontalAlignment="Left">
+                                                <TextBlock x:Name="WslEnvironmentStatus" Text="UNKNOWN"
+                                                           FontSize="8" FontWeight="Bold"
+                                                           Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
+                                            </Border>
+                                            <TextBlock x:Name="WslEnvironmentDetail"
+                                                       Text="Waiting for Prometheus target data"
+                                                       FontSize="9" Margin="1,5,0,0"
+                                                       Foreground="{DynamicResource ColourTextMutedBrush}" />
                                         </StackPanel>
                                     </Border>
 
@@ -618,6 +642,18 @@
                                                 <TextBlock Text="WINDOWS HOST" FontSize="8"
                                                            FontWeight="Bold" Foreground="#A7D8FF" />
                                             </Border>
+                                            <Border x:Name="WindowsEnvironmentBadge"
+                                                    Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
+                                                    CornerRadius="6" Padding="8,5" Margin="0,8,0,0"
+                                                    HorizontalAlignment="Left">
+                                                <TextBlock x:Name="WindowsEnvironmentStatus" Text="UNKNOWN"
+                                                           FontSize="8" FontWeight="Bold"
+                                                           Foreground="{DynamicResource ColourStatusNeutralForegroundBrush}" />
+                                            </Border>
+                                            <TextBlock x:Name="WindowsEnvironmentDetail"
+                                                       Text="Waiting for Prometheus target data"
+                                                       FontSize="9" Margin="1,5,0,0"
+                                                       Foreground="{DynamicResource ColourTextMutedBrush}" />
                                         </StackPanel>
                                     </Border>
                                 </UniformGrid>
