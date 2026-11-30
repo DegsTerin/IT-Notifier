@@ -345,7 +345,7 @@ public partial class App : System.Windows.Application
                 }
                 catch (Exception notificationError)
                 {
-                    _window?.SetError("Native notification failed; using tray fallback: " + notificationError.Message);
+                    _window?.SetNotificationWarning("Native notification failed; using tray fallback: " + notificationError.Message);
                     if (alertEvent.Transition != "Pending")
                     {
                         _trayIcon?.ShowBalloonTip(
