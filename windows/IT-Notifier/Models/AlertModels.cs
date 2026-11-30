@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace InfraNotifier.Models;
+namespace ITNotifier.Models;
 
 public sealed record MonitorAlert(
     string Fingerprint,
@@ -67,7 +67,7 @@ public sealed class NotifierOptions
     public string PrometheusBaseUrl { get; init; } = "http://127.0.0.1:9090/";
     public string GrafanaBaseUrl { get; init; } = "http://127.0.0.1:3000/";
     public string DashboardUrl { get; init; } = "http://127.0.0.1:3000/";
-    public string GrafanaCredentialTarget { get; init; } = "InfraNotifier/Grafana";
+    public string GrafanaCredentialTarget { get; init; } = "ITNotifier/Grafana";
     public int PollIntervalSeconds { get; init; } = 15;
     public int HistoryRetentionDays { get; init; } = 90;
     public bool NotificationsEnabled { get; init; } = true;

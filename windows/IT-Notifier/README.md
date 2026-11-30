@@ -1,8 +1,8 @@
-# Infrastructure Notifier for Windows
+# IT-Notifier for Windows
 
 **Repository/project:** IT-Notifier
 
-Infrastructure Notifier is a local Windows system-tray companion for the Prometheus and Grafana monitoring lab.
+IT-Notifier is a local Windows system-tray companion for the Prometheus and Grafana monitoring lab.
 
 ## Current status
 
@@ -37,7 +37,7 @@ The controlled Windows Exporter outage/recovery test has now been exercised manu
 | Secrets | Grafana read-only service-account token in Windows Credential Manager |
 | Network exposure | Outbound loopback requests only; no inbound receiver |
 
-Grafana remains the central metrics and incident-history interface. Loki stores Grafana alert state transitions. Infrastructure Notifier maintains its own local event history for quick review and notification delivery.
+Grafana remains the central metrics and incident-history interface. Loki stores Grafana alert state transitions. IT-Notifier maintains its own local event history for quick review and notification delivery.
 
 ## Sources and event handling
 
@@ -64,7 +64,7 @@ Open **Windows Credential Manager → Windows Credentials → Add a generic cred
 
 | Field | Value |
 |---|---|
-| Internet or network address | `InfraNotifier/Grafana` |
+| Internet or network address | `ITNotifier/Grafana` |
 | User name | `token` |
 | Password | Grafana service-account token |
 
@@ -79,7 +79,7 @@ Settings are in `appsettings.json`:
 | PrometheusBaseUrl | `http://127.0.0.1:9090/` |
 | GrafanaBaseUrl | `http://127.0.0.1:3000/` |
 | DashboardUrl | `http://127.0.0.1:3000/` |
-| GrafanaCredentialTarget | `InfraNotifier/Grafana` |
+| GrafanaCredentialTarget | `ITNotifier/Grafana` |
 | PollIntervalSeconds | 15 |
 | HistoryRetentionDays | 90 |
 | NotificationsEnabled | true |
@@ -94,7 +94,7 @@ Allowed sound names: Asterisk, Beep, Exclamation, Hand and Question. URLs must b
 The local SQLite database is deliberately retained at:
 
 ~~~text
-%LOCALAPPDATA%\Infra-Notifier\events.db
+%LOCALAPPDATA%\IT-Notifier\events.db
 ~~~
 
 The original directory name is retained to preserve the existing local history. A future migration to a product-named directory must move the database safely rather than silently creating a new one.
@@ -116,7 +116,7 @@ dotnet build --configuration Release
 dotnet run --configuration Release
 ~~~
 
-The folder and project file currently retain their original technical names: `windows/InfraNotifier/InfraNotifier.csproj`. The C# namespace and assembly identifier also retain the `InfraNotifier` name. The repository/project name is IT-Notifier; the user-facing application name and product metadata are Infrastructure Notifier.
+The folder and project file currently retain their original technical names: `windows/IT-Notifier/ITNotifier.csproj`. The C# namespace and assembly identifier also retain the `ITNotifier` name. The repository/project name is IT-Notifier; the user-facing application name and product metadata are IT-Notifier.
 
 Run the application as the normal signed-in user, not elevated as Administrator. Windows App SDK app notifications are not supported for elevated processes.
 
@@ -132,13 +132,13 @@ The Appearance selector supports:
 - **Light:** forces the light palette.
 - **Dark:** forces the dark palette.
 
-The preference is stored locally in `%LOCALAPPDATA%\\Infra-Notifier\\preferences.json`. It is separate from the tracked application configuration and does not contain secrets. The tray icon uses a custom server emblem with a status-coloured indicator.
+The preference is stored locally in `%LOCALAPPDATA%\\IT-Notifier\\preferences.json`. It is separate from the tracked application configuration and does not contain secrets. The tray icon uses a custom server emblem with a status-coloured indicator.
 
 The main-window **Refresh** button requests an immediate poll without waiting for the configured interval.
 
 ## Local networking
 
-The monitoring services run in Ubuntu on WSL2, while Infrastructure Notifier runs in Windows. The application expects Windows to reach WSL2 services through loopback forwarding at `127.0.0.1`. Validate these URLs in PowerShell before starting the application:
+The monitoring services run in Ubuntu on WSL2, while IT-Notifier runs in Windows. The application expects Windows to reach WSL2 services through loopback forwarding at `127.0.0.1`. Validate these URLs in PowerShell before starting the application:
 
 ~~~powershell
 Invoke-WebRequest http://127.0.0.1:9090/-/ready
@@ -166,18 +166,18 @@ The app registers with Windows App SDK during startup. Native notification and s
 
 ## Automated validation
 
-A dedicated xUnit project is available at `windows/InfraNotifier.Tests`. It uses an isolated temporary SQLite database and currently covers baseline initialisation, cross-source deduplication, severity escalation, recovery and preservation of last-known alerts while a source is unavailable.
+A dedicated xUnit project is available at `windows/IT-Notifier.Tests`. It uses an isolated temporary SQLite database and currently covers baseline initialisation, cross-source deduplication, severity escalation, recovery and preservation of last-known alerts while a source is unavailable.
 
 Run the automated tests and build from the repository root:
 
 ~~~powershell
-dotnet restore .\\windows\\InfraNotifier.Tests\\InfraNotifier.Tests.csproj
-dotnet test .\\windows\\InfraNotifier.Tests\\InfraNotifier.Tests.csproj --configuration Release
-dotnet build .\\windows\\InfraNotifier\\InfraNotifier.csproj --configuration Release
+dotnet restore .\\windows\\ITNotifier.Tests\\ITNotifier.Tests.csproj
+dotnet test .\\windows\\ITNotifier.Tests\\ITNotifier.Tests.csproj --configuration Release
+dotnet build .\\windows\\ITNotifier\\ITNotifier.csproj --configuration Release
 ~~~
 
 GitHub Actions now runs the unit tests before building the WPF application. The manual Windows 11 acceptance sequence is in [the Windows acceptance test plan](../../docs/validation/windows-acceptance-test-plan.md). Automated test and CI results must be checked before the PR is considered ready. Native toast/sound delivery was reported working during the controlled exporter test; repeatable notification checks and theme switching on the target machine still require further interactive validation.
 
 ## Independence
 
-Infrastructure Notifier is an independent implementation. It does not copy code, visual identity, icons, artwork or proprietary resources from MySQL Notifier and is not affiliated with Oracle or MySQL.
+IT-Notifier is an independent implementation. It does not copy code, visual identity, icons, artwork or proprietary resources from MySQL Notifier and is not affiliated with Oracle or MySQL.

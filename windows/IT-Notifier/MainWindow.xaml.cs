@@ -5,10 +5,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Shapes;
-using InfraNotifier.Models;
-using InfraNotifier.Services;
+using ITNotifier.Models;
+using ITNotifier.Services;
 
-namespace InfraNotifier;
+namespace ITNotifier;
 
 public partial class MainWindow : Window
 {
