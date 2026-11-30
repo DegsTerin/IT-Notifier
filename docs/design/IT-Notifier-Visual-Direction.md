@@ -12,7 +12,7 @@ The direction shares broad design principles with the user's DB-Notifier project
 
 ## Product mark
 
-The IT-Notifier mark depicts three open server units with a prominent notification bell in the foreground. The rack remains cyan-blue and the bell itself changes colour for Healthy, Warning, Critical or Unknown. The source SVG is `windows/InfraNotifier/Assets/IT-Notifier-Mark.svg`; the Windows header, window icon and tray icon share the geometry rendered by `TrayIconFactory`.
+The IT-Notifier mark depicts three open server units with a prominent notification bell in the foreground. The rack remains cyan-blue and the bell itself changes colour for Healthy, Warning, Critical or Unknown. The source SVG is `windows/IT-Notifier/Assets/IT-Notifier-Mark.svg`; the Windows header, window icon and tray icon share the geometry rendered by `TrayIconFactory`.
 
 The symbol deliberately differs from DB-Notifier's database-cylinder mark:
 
@@ -62,7 +62,7 @@ These topology cards are descriptive inventory, not independent health checks. T
 
 Use vendor colours only as brand accents on the identity marks and compact surfaces. Continue to use the semantic Healthy, Warning, Critical and Unknown palette for operational status. Brand orange or blue must never substitute for an alert severity.
 
-Asset source notes and trademark considerations are recorded in [Brand assets](../../windows/InfraNotifier/Assets/BrandAssets.md).
+Asset source notes and trademark considerations are recorded in [Brand assets](../../windows/IT-Notifier/Assets/BrandAssets.md).
 
 ## Application shell
 

@@ -39,7 +39,7 @@ Official platform and product references:
 
 ## 3. Exporters and monitoring path
 
-Infrastructure Notifier currently polls Prometheus `/api/v1/alerts` and Grafana Alertmanager's API. It does not connect to database engines directly. A database will become visible to the application only after its metrics are scraped by Prometheus, an alert rule is evaluated and the alert appears in Prometheus or Grafana Alertmanager.
+IT-Notifier currently polls Prometheus `/api/v1/alerts` and Grafana Alertmanager's API. It does not connect to database engines directly. A database will become visible to the application only after its metrics are scraped by Prometheus, an alert rule is evaluated and the alert appears in Prometheus or Grafana Alertmanager.
 
 ### PostgreSQL on Hyper-V Ubuntu
 
@@ -98,7 +98,7 @@ Implement and validate in this order:
 5. **Storage pressure:** use a dedicated test volume or controlled test data; do not fill the root filesystem.
 6. **Resource pressure:** use a bounded test workload and verify the alert clears after the workload ends.
 
-The alert payload should include `alertname`, `severity`, `monitor_host`, `database_engine`, `database_instance`, `environment` and a concise summary. This gives the existing Infrastructure Notifier a useful alert title, host and context without coupling its polling code to a specific DBMS.
+The alert payload should include `alertname`, `severity`, `monitor_host`, `database_engine`, `database_instance`, `environment` and a concise summary. This gives the existing IT-Notifier a useful alert title, host and context without coupling its polling code to a specific DBMS.
 
 ## 6. Safety and resource guardrails
 
@@ -121,7 +121,7 @@ The alert payload should include `alertname`, `severity`, `monitor_host`, `datab
 | 2 | MySQL 8.4 LTS + exporter on WSL2 | Prometheus scrapes MySQL metrics and an outage/recovery alert passes |
 | 3 | SQL Server 2025 Standard Developer + MSSQL collector on Windows | Windows Exporter exposes MSSQL metrics and the database outage/recovery alert passes |
 | 4 | Add Grafana dashboard and alert templates to Ansible | Rules and dashboard can be recreated from the repository |
-| 5 | Validate Infrastructure Notifier end to end for each engine | Firing, history, toast/sound and recovery are verified for PostgreSQL, MySQL and SQL Server |
+| 5 | Validate IT-Notifier end to end for each engine | Firing, history, toast/sound and recovery are verified for PostgreSQL, MySQL and SQL Server |
 | 6 | Optional engines such as MongoDB or Redis | Add only after resource headroom and exporter support are confirmed |
 
 Do not add a new database engine to the lab until the current phase has a reproducible install/configuration, a verified scrape and a controlled recovery test.
