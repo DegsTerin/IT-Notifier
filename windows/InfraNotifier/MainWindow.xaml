@@ -762,6 +762,9 @@
                                                     </Style>
                                                 </DataGrid.ColumnHeaderStyle>
                                                 <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="TIME"
+                                                                        Binding="{Binding StartsAt.LocalDateTime, StringFormat={}{0:dd/MM/yyyy HH:mm:ss}}"
+                                                                        Width="142" />
                                                     <DataGridTextColumn Header="SEVERITY"
                                                                         Binding="{Binding Severity}" Width="78" />
                                                     <DataGridTextColumn Header="ALERT"
@@ -897,8 +900,8 @@
                                                 </DataGrid.ColumnHeaderStyle>
                                                 <DataGrid.Columns>
                                                     <DataGridTextColumn Header="TIME"
-                                                        Binding="{Binding OccurredAt.LocalDateTime, StringFormat={}{0:HH:mm:ss}}"
-                                                        Width="78" />
+                                                        Binding="{Binding OccurredAt.LocalDateTime, StringFormat={}{0:dd/MM/yyyy HH:mm:ss}}"
+                                                        Width="142" />
                                                     <DataGridTextColumn Header="STATE"
                                                         Binding="{Binding Transition}" Width="92" />
                                                     <DataGridTextColumn Header="ALERT"
