@@ -40,8 +40,11 @@ public sealed record MonitoredEnvironmentState(
     int TargetCount,
     int HealthyTargetCount)
 {
-    // An environment is responding when at least one of its active targets is healthy.
     public bool IsOnline => HealthyTargetCount > 0;
+
+    public bool IsHealthy => TargetCount > 0 && HealthyTargetCount == TargetCount;
+
+    public bool IsDegraded => IsOnline && UnhealthyTargetCount > 0;
 
     public int UnhealthyTargetCount => Math.Max(0, TargetCount - HealthyTargetCount);
 }
