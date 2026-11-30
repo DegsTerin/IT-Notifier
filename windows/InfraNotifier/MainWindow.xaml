@@ -687,6 +687,26 @@
                                                       HorizontalGridLinesBrush="{DynamicResource IncidentActivityDividerBrush}"
                                                       VerticalGridLinesBrush="Transparent"
                                                       BorderThickness="0">
+                                                <DataGrid.RowStyle>
+                                                    <Style TargetType="{x:Type DataGridRow}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource ColourTextPrimaryBrush}" />
+                                                        <Setter Property="BorderThickness" Value="0" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Severity}" Value="Critical">
+                                                                <Setter Property="Background" Value="{DynamicResource IncidentActivityCriticalRowBackgroundBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Severity}" Value="Warning">
+                                                                <Setter Property="Background" Value="{DynamicResource IncidentActivityWarningRowBackgroundBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Transition}" Value="Resolved">
+                                                                <Setter Property="Background" Value="{DynamicResource IncidentActivityResolvedRowBackgroundBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Transition}" Value="Escalated">
+                                                                <Setter Property="Background" Value="{DynamicResource IncidentActivityEscalatedRowBackgroundBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </DataGrid.RowStyle>
                                                 <DataGrid.ColumnHeaderStyle>
                                                     <Style TargetType="{x:Type DataGridColumnHeader}">
                                                         <Setter Property="Background" Value="{DynamicResource IncidentActivityHeaderBackgroundBrush}" />
