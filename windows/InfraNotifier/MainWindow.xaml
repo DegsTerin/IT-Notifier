@@ -19,6 +19,43 @@
                 <ResourceDictionary Source="Assets/BrandIcons.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <DataTemplate x:Key="ServiceStatusTemplate">
+                <Grid Margin="0,3,0,3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Name}" FontSize="10"
+                               Foreground="{DynamicResource ColourTextSecondaryBrush}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Border Grid.Column="1" CornerRadius="5" Padding="6,3"
+                            Margin="6,0,0,0">
+                        <Border.Style>
+                            <Style TargetType="{x:Type Border}">
+                                <Setter Property="Background"
+                                        Value="{DynamicResource ColourStatusNeutralBackgroundBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Status}" Value="UP">
+                                        <Setter Property="Background"
+                                                Value="{DynamicResource ColourStatusHealthyBackgroundBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Status}" Value="DEGRADED">
+                                        <Setter Property="Background"
+                                                Value="{DynamicResource ColourStatusWarningBackgroundBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Status}" Value="DOWN">
+                                        <Setter Property="Background"
+                                                Value="{DynamicResource ColourStatusCriticalBackgroundBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Status}" FontSize="8" FontWeight="Bold"
+                                   Foreground="{DynamicResource ColourTextPrimaryBrush}" />
+                    </Border>
+                </Grid>
+            </DataTemplate>
+
             <Style x:Key="AppearanceComboBoxStyle" TargetType="{x:Type ComboBox}">
                 <Setter Property="MinHeight" Value="34" />
                 <Setter Property="Padding" Value="9,5" />
@@ -513,7 +550,12 @@
                                     <Border Background="{DynamicResource ComponentCardBackgroundBrush}"
                                             BorderBrush="{DynamicResource ComponentCardBorderBrush}" BorderThickness="1"
                                             CornerRadius="10" Padding="17" Margin="0,0,8,0">
-                                        <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.1*" />
+                                                <ColumnDefinition Width="0.9*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
                                             <StackPanel Orientation="Horizontal">
                                                 <Border Width="40" Height="40" CornerRadius="10"
                                                         Background="#1D3448" Padding="8">
@@ -555,12 +597,34 @@
                                                        FontSize="9" Margin="1,5,0,0"
                                                        Foreground="{DynamicResource ColourTextMutedBrush}" />
                                         </StackPanel>
+                                            <Border Grid.Column="1"
+                                                    BorderBrush="{DynamicResource ColourBorderDefaultBrush}"
+                                                    BorderThickness="1,0,0,0"
+                                                    Padding="12,0,0,0" Margin="12,0,0,0">
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="SERVICES" FontSize="8" FontWeight="Bold"
+                                                               Foreground="{DynamicResource ColourTextMutedBrush}"
+                                                               Margin="0,0,0,5" />
+                                                    <ItemsControl x:Name="HyperVServicesList"
+                                                                  ItemTemplate="{StaticResource ServiceStatusTemplate}" />
+                                                    <TextBlock x:Name="HyperVServicesEmpty" Text="No service targets found"
+                                                               FontSize="9" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource ColourTextMutedBrush}"
+                                                               Visibility="Collapsed" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
                                     </Border>
 
                                     <Border Background="{DynamicResource ComponentCardBackgroundBrush}"
                                             BorderBrush="{DynamicResource ComponentCardBorderBrush}" BorderThickness="1"
                                             CornerRadius="10" Padding="17" Margin="4,0">
-                                        <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.1*" />
+                                                <ColumnDefinition Width="0.9*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
                                             <StackPanel Orientation="Horizontal">
                                                 <Border Width="40" Height="40" CornerRadius="10"
                                                         Background="#153B68" Padding="5">
@@ -602,12 +666,34 @@
                                                        FontSize="9" Margin="1,5,0,0"
                                                        Foreground="{DynamicResource ColourTextMutedBrush}" />
                                         </StackPanel>
+                                            <Border Grid.Column="1"
+                                                    BorderBrush="{DynamicResource ColourBorderDefaultBrush}"
+                                                    BorderThickness="1,0,0,0"
+                                                    Padding="12,0,0,0" Margin="12,0,0,0">
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="SERVICES" FontSize="8" FontWeight="Bold"
+                                                               Foreground="{DynamicResource ColourTextMutedBrush}"
+                                                               Margin="0,0,0,5" />
+                                                    <ItemsControl x:Name="WslServicesList"
+                                                                  ItemTemplate="{StaticResource ServiceStatusTemplate}" />
+                                                    <TextBlock x:Name="WslServicesEmpty" Text="No service targets found"
+                                                               FontSize="9" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource ColourTextMutedBrush}"
+                                                               Visibility="Collapsed" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
                                     </Border>
 
                                     <Border Background="{DynamicResource ComponentCardBackgroundBrush}"
                                             BorderBrush="{DynamicResource ComponentCardBorderBrush}" BorderThickness="1"
                                             CornerRadius="10" Padding="17" Margin="8,0,0,0">
-                                        <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.1*" />
+                                                <ColumnDefinition Width="0.9*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
                                             <StackPanel Orientation="Horizontal">
                                                 <Border Width="40" Height="40" CornerRadius="10"
                                                         Background="#163D65" Padding="8">
@@ -650,6 +736,23 @@
                                                        FontSize="9" Margin="1,5,0,0"
                                                        Foreground="{DynamicResource ColourTextMutedBrush}" />
                                         </StackPanel>
+                                            <Border Grid.Column="1"
+                                                    BorderBrush="{DynamicResource ColourBorderDefaultBrush}"
+                                                    BorderThickness="1,0,0,0"
+                                                    Padding="12,0,0,0" Margin="12,0,0,0">
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="SERVICES" FontSize="8" FontWeight="Bold"
+                                                               Foreground="{DynamicResource ColourTextMutedBrush}"
+                                                               Margin="0,0,0,5" />
+                                                    <ItemsControl x:Name="WindowsServicesList"
+                                                                  ItemTemplate="{StaticResource ServiceStatusTemplate}" />
+                                                    <TextBlock x:Name="WindowsServicesEmpty" Text="No service targets found"
+                                                               FontSize="9" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource ColourTextMutedBrush}"
+                                                               Visibility="Collapsed" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
                                     </Border>
                                 </UniformGrid>
                                 <TextBlock Text="Platform cards describe the configured lab topology. Node availability is evaluated through Prometheus and exporter metrics, not by direct host polling in this client."
