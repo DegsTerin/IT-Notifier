@@ -146,13 +146,12 @@
                       Width="620" Height="56" Margin="0"
                       HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="True">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <!-- Original decorative telemetry line art, now integrated into the toolbar. -->
-                    <Canvas Grid.ColumnSpan="3" Width="260" Height="54"
+                    <Canvas Grid.ColumnSpan="2" Width="260" Height="54"
                             HorizontalAlignment="Right" VerticalAlignment="Center"
                             IsHitTestVisible="False" Opacity="0.14">
                         <Path Data="M0,46 H48 L78,30 H122 L154,10 H264 M32,58 H82 L112,42 H174 L206,24 H280 M126,10 H150"
@@ -166,12 +165,7 @@
                                  Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
                     </Canvas>
 
-                    <!-- Divider between product identity and infrastructure health. -->
-                    <Border Grid.Column="0" Width="1" Height="38"
-                            VerticalAlignment="Center"
-                            Background="{DynamicResource ColourChromeBorderBrush}" />
-
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center"
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center"
                                 Margin="14,0,12,0">
                         <TextBlock Text="OVERALL INFRASTRUCTURE HEALTH"
                                    FontSize="8" FontWeight="Bold"
@@ -190,7 +184,7 @@
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
-                    <Border x:Name="OverallBadge" Grid.Column="2"
+                    <Border x:Name="OverallBadge" Grid.Column="1"
                             CornerRadius="14" Padding="9,5"
                             Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
                             VerticalAlignment="Center" Margin="10,0,2,0">
