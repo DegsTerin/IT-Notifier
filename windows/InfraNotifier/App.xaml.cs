@@ -134,7 +134,7 @@ public partial class App : System.Windows.Application
             ShowImageMargin = true,
             ShowCheckMargin = false,
             ShowItemToolTips = true,
-            ImageScalingSize = new Size(14, 14),
+            ImageScalingSize = new System.Drawing.Size(14, 14),
             Padding = new Forms.Padding(6),
             Font = new Font("Segoe UI", 9.25f),
             Renderer = new Forms.ToolStripProfessionalRenderer(new TrayMenuColorTable(ThemeManager.IsDark))
