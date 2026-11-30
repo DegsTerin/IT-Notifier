@@ -87,7 +87,8 @@ public partial class MainWindow : Window
     public void UpdateSnapshot(
         string overallStatus,
         IReadOnlyList<AlertSourceSnapshot> sources,
-        AlertStateSnapshot state)
+        AlertStateSnapshot state,
+        MonitoredEnvironmentSnapshot environmentStatus)
     {
         SetOverallStatus(overallStatus);
 
@@ -114,12 +115,24 @@ public partial class MainWindow : Window
             grafana);
 
         var availableSources = sources.Count(source => source.IsAvailable);
-        SourcesMetric.Text = $"{availableSources} / {sources.Count}";
-        SourcesMetricCaption.Text = sources.Count == 0
-            ? "No monitoring APIs configured"
-            : availableSources == sources.Count
-                ? "Prometheus and Grafana responding"
-                : "One or more monitoring APIs unavailable";
+
+        if (!environmentStatus.IsAvailable)
+        {
+            EnvironmentsMetric.Text = "—";
+            EnvironmentsMetricCaption.Text = "Prometheus target status unavailable";
+        }
+        else if (environmentStatus.TotalCount == 0)
+        {
+            EnvironmentsMetric.Text = "—";
+            EnvironmentsMetricCaption.Text = "No targets labelled monitor_host";
+        }
+        else
+        {
+            EnvironmentsMetric.Text = $"{environmentStatus.OnlineCount} / {environmentStatus.TotalCount}";
+            EnvironmentsMetricCaption.Text = environmentStatus.UnhealthyTargetCount == 0
+                ? "All monitored targets responding"
+                : $"{environmentStatus.UnhealthyTargetCount} target(s) unavailable";
+        }
 
         var critical = state.ActiveAlerts.Count(alert => alert.Severity == "Critical");
         var warning = state.ActiveAlerts.Count(alert => alert.Severity == "Warning");
@@ -146,8 +159,13 @@ public partial class MainWindow : Window
         var alertDescription = state.ActiveAlerts.Count == 0
             ? "No active incidents"
             : $"{state.ActiveAlerts.Count} active incidents · {critical} critical · {warning} warning";
-        OverallDescription.Text =
-            $"{availableSources} of {sources.Count} monitoring APIs responding · {alertDescription}";
+        var environmentSummary = !environmentStatus.IsAvailable
+            ? "Environment status unavailable"
+            : environmentStatus.TotalCount == 0
+                ? "No monitored environments found"
+                : $"{environmentStatus.OnlineCount}/{environmentStatus.TotalCount} monitored environments responding";
+        var apiSummary = $"{availableSources}/{sources.Count} monitoring APIs responding";
+        OverallDescription.Text = $"{environmentSummary} · {apiSummary} · {alertDescription}";
 
         LastRefresh.Text = "Last checked: " + DateTimeOffset.Now.ToString("dd MMM yyyy, HH:mm:ss");
         ReloadHistory();
@@ -158,7 +176,9 @@ public partial class MainWindow : Window
     {
         SetOverallStatus("Unknown");
         OverallHeadline.Text = "Unable to refresh monitoring data";
-        OverallDescription.Text = "The last successful snapshot has been preserved where available.";
+        EnvironmentsMetric.Text = "—";
+        EnvironmentsMetricCaption.Text = "Prometheus target status unavailable";
+        OverallDescription.Text = "Environment status unavailable · The last successful snapshot has been preserved where available.";
         LastRefresh.Text = "Refresh failed: " + message;
     }
 
