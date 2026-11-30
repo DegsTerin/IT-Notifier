@@ -15,6 +15,16 @@ IT-Notifier is a local-first infrastructure monitoring project combining Ansible
 
 The Windows application is a companion, not a replacement for Prometheus or Grafana. It uses outbound API polling and does not expose an inbound webhook server.
 
+## Product documentation
+
+The current cross-platform direction is documented separately from the validated WPF baseline. The proposed migration must preserve all existing WPF capabilities and is not approved for cutover until feature parity is demonstrated.
+
+- [Feature inventory](docs/FEATURES.md) – current capabilities, planned cross-platform requirements and behavioural invariants.
+- [Architecture](docs/ARCHITECTURE.md) – current architecture, proposed target architecture, responsibilities and open technical decisions.
+- [Roadmap](docs/ROADMAP.md) – phased migration plan and exit criteria.
+- [Architecture decisions](docs/DECISIONS.md) – accepted product constraints and proposals awaiting validation.
+- [Notification requirements](docs/NOTIFICATIONS.md) – Windows, Android, iOS and browser notification behaviour and acceptance tests.
+
 ## Windows application
 
 The maintained WPF/.NET 10 application and its shared core/tests are:
@@ -55,7 +65,7 @@ Run the application as the normal signed-in user, not elevated as Administrator.
 
 - `AGENTS.md` – technical dossier and instructions for contributors and coding agents.
 - `inventory/`, `playbooks/`, `roles/` – Ansible inventory examples and automation.
-- `docs/` – design, lab and validation records.
+- `docs/` – product architecture, feature inventory, roadmap, design, lab and validation records.
 - `windows/InfraNotifier/`, `windows/InfraNotifier.Core/`, `windows/InfraNotifier.Tests/` – maintained Windows application.
 - `archive/InfrastructureNotifier/` – archived webhook prototype, retained for reference.
 - `.github/workflows/infra-notifier.yml` – single Windows test/build workflow.
