@@ -663,20 +663,17 @@
                             </StackPanel>
 
                             <Grid>
-                                <StackPanel Visibility="Collapsed">
-                                    <TextBlock x:Name="OverviewAlertsEmpty"
-                                               Text="No active alerts are being reported by Prometheus or Grafana." />
-                                    <DataGrid x:Name="OverviewAlertsGrid" AutoGenerateColumns="False">
-                                        <DataGrid.Columns>
-                                            <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" />
-                                            <DataGridTextColumn Header="Alert" Binding="{Binding Title}" />
-                                            <DataGridTextColumn Header="Host" Binding="{Binding Host}" />
-                                        </DataGrid.Columns>
-                                    </DataGrid>
-                                </StackPanel>
-                                <Border Background="{DynamicResource IncidentActivityCardBackgroundBrush}"
-                                        BorderBrush="{DynamicResource IncidentActivityCardBorderBrush}" BorderThickness="1"
-                                        CornerRadius="10" Padding="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Active alerts -->
+                                <Border Grid.Column="0"
+                                        Background="{DynamicResource IncidentActivityCardBackgroundBrush}"
+                                        BorderBrush="{DynamicResource IncidentActivityCardBorderBrush}"
+                                        BorderThickness="1" CornerRadius="10" Padding="0"
+                                        Margin="0,0,8,0">
                                     <Grid>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
@@ -687,40 +684,172 @@
                                                 BorderBrush="{DynamicResource IncidentActivityDividerBrush}"
                                                 BorderThickness="0,0,0,1"
                                                 CornerRadius="10,10,0,0">
-                                            <Grid Margin="20,16,20,13">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Text="Recent incident activity" FontSize="16"
-                                                           FontWeight="SemiBold" />
-                                                <TextBlock Text="Latest firing, escalation and recovery events"
-                                                           FontSize="11" Margin="0,4,0,0"
-                                                           Foreground="{DynamicResource ColourTextSecondaryBrush}" />
-                                            </StackPanel>
-                                            <Button Grid.Column="1" HorizontalAlignment="Right" Tag="History"
-                                                    Click="OnNavigateClick" Style="{StaticResource SecondaryButtonStyle}"
-                                                    Padding="12,6" MinHeight="32">
-                                                <TextBlock Text="View history  →" FontSize="11" />
-                                            </Button>
+                                            <Grid Margin="14,16,14,13">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="Active alerts" FontSize="16"
+                                                               FontWeight="SemiBold" />
+                                                    <TextBlock Text="Currently firing alerts from Prometheus and Grafana"
+                                                               FontSize="11" Margin="0,4,0,0"
+                                                               Foreground="{DynamicResource ColourTextSecondaryBrush}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <Button Grid.Column="1" HorizontalAlignment="Right" Tag="Alerts"
+                                                        Click="OnNavigateClick"
+                                                        Style="{StaticResource SecondaryButtonStyle}"
+                                                        Padding="9,6" MinHeight="32">
+                                                    <TextBlock Text="View alerts  →" FontSize="10" />
+                                                </Button>
                                             </Grid>
                                         </Border>
-                                        <Grid Grid.Row="1" Margin="10,0,10,12">
+                                        <Grid Grid.Row="1" Margin="8,0,8,12">
+                                            <TextBlock x:Name="OverviewAlertsEmpty"
+                                                       Text="No active alerts. Your monitored infrastructure is clear."
+                                                       FontSize="12" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource ColourTextSecondaryBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Margin="12" />
+                                            <DataGrid x:Name="OverviewAlertsGrid" Height="222"
+                                                      Visibility="Collapsed" AutoGenerateColumns="False"
+                                                      RowHeight="40" HeadersVisibility="Column"
+                                                      IsReadOnly="True" CanUserAddRows="False"
+                                                      Background="{DynamicResource IncidentActivityTableBackgroundBrush}"
+                                                      Foreground="{DynamicResource ColourTextPrimaryBrush}"
+                                                      HorizontalGridLinesBrush="{DynamicResource IncidentActivityDividerBrush}"
+                                                      VerticalGridLinesBrush="Transparent"
+                                                      BorderThickness="0"
+                                                      HorizontalScrollBarVisibility="Disabled">
+                                                <DataGrid.RowStyle>
+                                                    <Style TargetType="{x:Type DataGridRow}">
+                                                        <Setter Property="Background" Value="{DynamicResource IncidentActivityRowBackgroundBrush}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource ColourTextPrimaryBrush}" />
+                                                        <Setter Property="BorderThickness" Value="0" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Severity}" Value="Critical">
+                                                                <Setter Property="Background" Value="{DynamicResource ColourStatusCriticalBackgroundBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Severity}" Value="Warning">
+                                                                <Setter Property="Background" Value="{DynamicResource ColourStatusWarningBackgroundBrush}" />
+                                                            </DataTrigger>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Opacity" Value="0.94" />
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </DataGrid.RowStyle>
+                                                <DataGrid.CellStyle>
+                                                    <Style TargetType="{x:Type DataGridCell}">
+                                                        <Setter Property="Background"
+                                                                Value="{Binding Background, RelativeSource={RelativeSource AncestorType={x:Type DataGridRow}}}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource ColourTextPrimaryBrush}" />
+                                                        <Setter Property="Padding" Value="8,7" />
+                                                        <Setter Property="BorderThickness" Value="0" />
+                                                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                                    </Style>
+                                                </DataGrid.CellStyle>
+                                                <DataGrid.ColumnHeaderStyle>
+                                                    <Style TargetType="{x:Type DataGridColumnHeader}">
+                                                        <Setter Property="Background" Value="{DynamicResource IncidentActivityHeaderBackgroundBrush}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource IncidentActivityColumnHeaderForegroundBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource IncidentActivityDividerBrush}" />
+                                                        <Setter Property="BorderThickness" Value="0,0,0,1" />
+                                                        <Setter Property="Padding" Value="8,11" />
+                                                        <Setter Property="FontSize" Value="9" />
+                                                        <Setter Property="FontWeight" Value="Bold" />
+                                                    </Style>
+                                                </DataGrid.ColumnHeaderStyle>
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="SEVERITY"
+                                                                        Binding="{Binding Severity}" Width="78" />
+                                                    <DataGridTextColumn Header="ALERT"
+                                                                        Binding="{Binding Title}" Width="*" />
+                                                    <DataGridTextColumn Header="HOST"
+                                                                        Binding="{Binding Host}" Width="105" />
+                                                    <DataGridTemplateColumn Header="SOURCE" Width="92">
+                                                        <DataGridTemplateColumn.CellTemplate>
+                                                            <DataTemplate>
+                                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <Image Width="14" Height="14" Stretch="Uniform" Margin="0,0,5,0">
+                                                                        <Image.Style>
+                                                                            <Style TargetType="{x:Type Image}">
+                                                                                <Setter Property="Source" Value="{StaticResource BrandPrometheus}" />
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding Source}" Value="Grafana">
+                                                                                        <Setter Property="Source" Value="{StaticResource BrandGrafana}" />
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </Image.Style>
+                                                                    </Image>
+                                                                    <TextBlock Text="{Binding Source}" VerticalAlignment="Center"
+                                                                               FontSize="9" TextTrimming="CharacterEllipsis" />
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </DataGridTemplateColumn.CellTemplate>
+                                                    </DataGridTemplateColumn>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Recent incident activity -->
+                                <Border Grid.Column="1"
+                                        Background="{DynamicResource IncidentActivityCardBackgroundBrush}"
+                                        BorderBrush="{DynamicResource IncidentActivityCardBorderBrush}"
+                                        BorderThickness="1" CornerRadius="10" Padding="0"
+                                        Margin="8,0,0,0">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <Border Grid.Row="0"
+                                                Background="{DynamicResource IncidentActivityHeaderBackgroundBrush}"
+                                                BorderBrush="{DynamicResource IncidentActivityDividerBrush}"
+                                                BorderThickness="0,0,0,1"
+                                                CornerRadius="10,10,0,0">
+                                            <Grid Margin="14,16,14,13">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="Recent incident activity" FontSize="16"
+                                                               FontWeight="SemiBold" />
+                                                    <TextBlock Text="Latest firing, escalation and recovery events"
+                                                               FontSize="11" Margin="0,4,0,0"
+                                                               Foreground="{DynamicResource ColourTextSecondaryBrush}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <Button Grid.Column="1" HorizontalAlignment="Right" Tag="History"
+                                                        Click="OnNavigateClick"
+                                                        Style="{StaticResource SecondaryButtonStyle}"
+                                                        Padding="9,6" MinHeight="32">
+                                                    <TextBlock Text="View history  →" FontSize="10" />
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                        <Grid Grid.Row="1" Margin="8,0,8,12">
                                             <TextBlock x:Name="OverviewEventsEmpty"
                                                        Text="Incident activity will appear here when an alert changes state."
                                                        FontSize="12" TextWrapping="Wrap"
                                                        Foreground="{DynamicResource ColourTextSecondaryBrush}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                                        Margin="12" />
-                                            <DataGrid x:Name="OverviewEventsGrid" Height="222" Visibility="Collapsed"
-                                                      AutoGenerateColumns="False" RowHeight="40"
-                                                      HeadersVisibility="Column"
+                                            <DataGrid x:Name="OverviewEventsGrid" Height="222"
+                                                      Visibility="Collapsed" AutoGenerateColumns="False"
+                                                      RowHeight="40" HeadersVisibility="Column"
+                                                      IsReadOnly="True" CanUserAddRows="False"
                                                       Background="{DynamicResource IncidentActivityTableBackgroundBrush}"
                                                       Foreground="{DynamicResource ColourTextPrimaryBrush}"
                                                       HorizontalGridLinesBrush="{DynamicResource IncidentActivityDividerBrush}"
                                                       VerticalGridLinesBrush="Transparent"
-                                                      BorderThickness="0">
+                                                      BorderThickness="0"
+                                                      HorizontalScrollBarVisibility="Disabled">
                                                 <DataGrid.RowStyle>
                                                     <Style TargetType="{x:Type DataGridRow}">
                                                         <Setter Property="Background" Value="{DynamicResource IncidentActivityRowBackgroundBrush}" />
@@ -750,7 +879,7 @@
                                                         <Setter Property="Background"
                                                                 Value="{Binding Background, RelativeSource={RelativeSource AncestorType={x:Type DataGridRow}}}" />
                                                         <Setter Property="Foreground" Value="{DynamicResource ColourTextPrimaryBrush}" />
-                                                        <Setter Property="Padding" Value="12,8" />
+                                                        <Setter Property="Padding" Value="8,7" />
                                                         <Setter Property="BorderThickness" Value="0" />
                                                         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                                                     </Style>
@@ -761,40 +890,41 @@
                                                         <Setter Property="Foreground" Value="{DynamicResource IncidentActivityColumnHeaderForegroundBrush}" />
                                                         <Setter Property="BorderBrush" Value="{DynamicResource IncidentActivityDividerBrush}" />
                                                         <Setter Property="BorderThickness" Value="0,0,0,1" />
-                                                        <Setter Property="Padding" Value="12,11" />
-                                                        <Setter Property="FontSize" Value="10" />
+                                                        <Setter Property="Padding" Value="8,11" />
+                                                        <Setter Property="FontSize" Value="9" />
                                                         <Setter Property="FontWeight" Value="Bold" />
                                                     </Style>
                                                 </DataGrid.ColumnHeaderStyle>
                                                 <DataGrid.Columns>
                                                     <DataGridTextColumn Header="TIME"
                                                         Binding="{Binding OccurredAt.LocalDateTime, StringFormat={}{0:HH:mm:ss}}"
-                                                        Width="128" />
+                                                        Width="78" />
                                                     <DataGridTextColumn Header="STATE"
-                                                        Binding="{Binding Transition}" Width="142" />
+                                                        Binding="{Binding Transition}" Width="92" />
                                                     <DataGridTextColumn Header="ALERT"
                                                         Binding="{Binding Title}" Width="*" />
-                                                    <DataGridTemplateColumn Header="Source" Width="160">
-    <DataGridTemplateColumn.CellTemplate>
-        <DataTemplate>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Image Width="16" Height="16" Stretch="Uniform" Margin="0,0,7,0">
-                    <Image.Style>
-                        <Style TargetType="{x:Type Image}">
-                            <Setter Property="Source" Value="{StaticResource BrandPrometheus}" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Source}" Value="Grafana">
-                                    <Setter Property="Source" Value="{StaticResource BrandGrafana}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Image.Style>
-                </Image>
-                <TextBlock Text="{Binding Source}" VerticalAlignment="Center" FontSize="10" />
-            </StackPanel>
-        </DataTemplate>
-    </DataGridTemplateColumn.CellTemplate>
-</DataGridTemplateColumn>
+                                                    <DataGridTemplateColumn Header="SOURCE" Width="92">
+                                                        <DataGridTemplateColumn.CellTemplate>
+                                                            <DataTemplate>
+                                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <Image Width="14" Height="14" Stretch="Uniform" Margin="0,0,5,0">
+                                                                        <Image.Style>
+                                                                            <Style TargetType="{x:Type Image}">
+                                                                                <Setter Property="Source" Value="{StaticResource BrandPrometheus}" />
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding Source}" Value="Grafana">
+                                                                                        <Setter Property="Source" Value="{StaticResource BrandGrafana}" />
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </Image.Style>
+                                                                    </Image>
+                                                                    <TextBlock Text="{Binding Source}" VerticalAlignment="Center"
+                                                                               FontSize="9" TextTrimming="CharacterEllipsis" />
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </DataGridTemplateColumn.CellTemplate>
+                                                    </DataGridTemplateColumn>
                                                 </DataGrid.Columns>
                                             </DataGrid>
                                         </Grid>
