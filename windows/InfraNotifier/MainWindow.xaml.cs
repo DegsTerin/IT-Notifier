@@ -81,6 +81,26 @@ public partial class MainWindow : Window
             GrafanaSourceState,
             GrafanaSourceDescription,
             null);
+        var initialEnvironmentStatus = MonitoredEnvironmentSnapshot.Unavailable(
+            "Waiting for the first Prometheus target poll.");
+        SetEnvironmentState(
+            HyperVEnvironmentBadge,
+            HyperVEnvironmentStatus,
+            HyperVEnvironmentDetail,
+            initialEnvironmentStatus,
+            "Ubuntu Server - Hyper-V");
+        SetEnvironmentState(
+            WslEnvironmentBadge,
+            WslEnvironmentStatus,
+            WslEnvironmentDetail,
+            initialEnvironmentStatus,
+            "Ubuntu 24.04 - WSL2");
+        SetEnvironmentState(
+            WindowsEnvironmentBadge,
+            WindowsEnvironmentStatus,
+            WindowsEnvironmentDetail,
+            initialEnvironmentStatus,
+            "Windows 11 - Notebook");
         UpdateEmptyStates();
     }
 
@@ -132,6 +152,25 @@ public partial class MainWindow : Window
                 : $"{environmentStatus.UnhealthyTargetCount} target(s) unavailable";
         }
 
+        SetEnvironmentState(
+            HyperVEnvironmentBadge,
+            HyperVEnvironmentStatus,
+            HyperVEnvironmentDetail,
+            environmentStatus,
+            "Ubuntu Server - Hyper-V");
+        SetEnvironmentState(
+            WslEnvironmentBadge,
+            WslEnvironmentStatus,
+            WslEnvironmentDetail,
+            environmentStatus,
+            "Ubuntu 24.04 - WSL2");
+        SetEnvironmentState(
+            WindowsEnvironmentBadge,
+            WindowsEnvironmentStatus,
+            WindowsEnvironmentDetail,
+            environmentStatus,
+            "Windows 11 - Notebook");
+
         var critical = state.ActiveAlerts.Count(alert => alert.Severity == "Critical");
         var warning = state.ActiveAlerts.Count(alert => alert.Severity == "Warning");
         ActiveAlertsMetric.Text = state.ActiveAlerts.Count.ToString();
@@ -175,6 +214,26 @@ public partial class MainWindow : Window
         OverallHeadline.Text = "Unable to refresh monitoring data";
         EnvironmentsMetric.Text = "—";
         EnvironmentsMetricCaption.Text = "Prometheus target status unavailable";
+        var unavailableEnvironmentStatus = MonitoredEnvironmentSnapshot.Unavailable(
+            "Prometheus target status could not be refreshed.");
+        SetEnvironmentState(
+            HyperVEnvironmentBadge,
+            HyperVEnvironmentStatus,
+            HyperVEnvironmentDetail,
+            unavailableEnvironmentStatus,
+            "Ubuntu Server - Hyper-V");
+        SetEnvironmentState(
+            WslEnvironmentBadge,
+            WslEnvironmentStatus,
+            WslEnvironmentDetail,
+            unavailableEnvironmentStatus,
+            "Ubuntu 24.04 - WSL2");
+        SetEnvironmentState(
+            WindowsEnvironmentBadge,
+            WindowsEnvironmentStatus,
+            WindowsEnvironmentDetail,
+            unavailableEnvironmentStatus,
+            "Windows 11 - Notebook");
         OverallDescription.Text = "Environment status unavailable · The last successful snapshot has been preserved where available.";
         LastRefresh.Text = "Refresh failed: " + message;
     }
@@ -229,6 +288,59 @@ public partial class MainWindow : Window
         detailsDescription.Text = connected
             ? $"API responded successfully · {source!.Alerts.Count} active alerts"
             : source?.Error ?? "The source has not completed a successful poll.";
+    }
+
+    private static void SetEnvironmentState(
+        Border badge,
+        TextBlock statusText,
+        TextBlock detailText,
+        MonitoredEnvironmentSnapshot snapshot,
+        string environmentName)
+    {
+        var environment = snapshot.Environments.FirstOrDefault(item =>
+            string.Equals(item.Name, environmentName, StringComparison.OrdinalIgnoreCase));
+
+        string status;
+        string label;
+        string detail;
+
+        if (!snapshot.IsAvailable)
+        {
+            status = "Unknown";
+            label = "UNKNOWN";
+            detail = "Prometheus target status unavailable";
+        }
+        else if (environment is null)
+        {
+            status = "Unknown";
+            label = "NOT FOUND";
+            detail = "No active target with the expected monitor_host label";
+        }
+        else if (environment.IsHealthy)
+        {
+            status = "Healthy";
+            label = "ONLINE";
+            detail = $"{environment.HealthyTargetCount}/{environment.TargetCount} targets responding";
+        }
+        else if (environment.IsDegraded)
+        {
+            status = "Warning";
+            label = "DEGRADED";
+            detail = $"{environment.HealthyTargetCount}/{environment.TargetCount} targets responding";
+        }
+        else
+        {
+            status = "Critical";
+            label = "OFFLINE";
+            detail = $"0/{environment.TargetCount} targets responding";
+        }
+
+        var (foreground, background) = StatusResources(status);
+        badge.SetResourceReference(Border.BackgroundProperty, background);
+        statusText.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+        statusText.Text = label;
+        detailText.Text = detail;
+        badge.ToolTip = $"{environmentName}: {detail}";
     }
 
     private static (string Foreground, string Background) StatusResources(string status) =>
