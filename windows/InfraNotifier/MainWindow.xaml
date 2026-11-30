@@ -105,7 +105,7 @@
 
     <Grid Background="{DynamicResource ColourCanvasBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="100" />
+            <RowDefinition Height="88" />
             <RowDefinition Height="*" />
             <RowDefinition Height="42" />
         </Grid.RowDefinitions>
@@ -124,7 +124,7 @@
                 <StackPanel Grid.Column="0" Orientation="Horizontal"
                             VerticalAlignment="Center">
                     <Image x:Name="ProductMarkImage"
-                           Width="40" Height="40"
+                           Width="36" Height="36"
                            Stretch="Uniform"
                            VerticalAlignment="Center"
                            HorizontalAlignment="Left"
@@ -143,7 +143,7 @@
 
                 <!-- The complete Overall Infrastructure Health panel is now part of the top toolbar. -->
                 <Grid x:Name="OverviewStatusHeader" Grid.Column="1"
-                      Height="88" Margin="8,0,18,0"
+                      Height="76" Margin="8,0,18,0"
                       VerticalAlignment="Center" ClipToBounds="True">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="1" />
@@ -167,7 +167,7 @@
                     </Canvas>
 
                     <!-- Divider between product identity and infrastructure health. -->
-                    <Border Grid.Column="0" Width="1" Height="60"
+                    <Border Grid.Column="0" Width="1" Height="52"
                             VerticalAlignment="Center"
                             Background="{DynamicResource ColourChromeBorderBrush}" />
 
