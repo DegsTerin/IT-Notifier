@@ -34,6 +34,19 @@
     <SolidColorBrush x:Key="ColourTextPrimaryBrush" Color="#17202A" />
     <SolidColorBrush x:Key="ColourTextSecondaryBrush" Color="#526273" />
     <SolidColorBrush x:Key="ColourTextMutedBrush" Color="#6F818E" />
+    <!-- Incident activity uses neutral surfaces with semantic alert colours. -->
+    <SolidColorBrush x:Key="IncidentActivityCardBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="IncidentActivityCardBorderBrush" Color="#D9E0E7" />
+    <SolidColorBrush x:Key="IncidentActivityHeaderBackgroundBrush" Color="#F5F8FB" />
+    <SolidColorBrush x:Key="IncidentActivityTableBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="IncidentActivityRowBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="IncidentActivityAlternatingRowBackgroundBrush" Color="#F7F9FB" />
+    <SolidColorBrush x:Key="IncidentActivityDividerBrush" Color="#E1E7ED" />
+    <SolidColorBrush x:Key="IncidentActivityColumnHeaderForegroundBrush" Color="#425466" />
+    <SolidColorBrush x:Key="IncidentActivityCriticalRowBackgroundBrush" Color="#FFF0F0" />
+    <SolidColorBrush x:Key="IncidentActivityWarningRowBackgroundBrush" Color="#FFF6DB" />
+    <SolidColorBrush x:Key="IncidentActivityResolvedRowBackgroundBrush" Color="#EAF6EE" />
+    <SolidColorBrush x:Key="IncidentActivityEscalatedRowBackgroundBrush" Color="#FCE8EA" />
     <SolidColorBrush x:Key="ComponentCardBackgroundBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="ComponentCardBorderBrush" Color="#D9E0E7" />
     <SolidColorBrush x:Key="ComponentInputBackgroundBrush" Color="#FFFFFF" />
