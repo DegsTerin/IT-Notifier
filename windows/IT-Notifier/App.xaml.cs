@@ -2,12 +2,12 @@ using System.IO;
 using System.Drawing;
 using System.Windows;
 using System.Windows.Threading;
-using InfraNotifier.Models;
-using InfraNotifier.Services;
+using ITNotifier.Models;
+using ITNotifier.Services;
 using Microsoft.Windows.AppNotifications;
 using Forms = System.Windows.Forms;
 
-namespace InfraNotifier;
+namespace ITNotifier;
 
 public partial class App : System.Windows.Application
 {
@@ -58,7 +58,7 @@ public partial class App : System.Windows.Application
         {
             System.Windows.MessageBox.Show(
                 "Windows notifications could not be registered. Tray notifications will still be available.\n\n" + ex.Message,
-                "Infrastructure Notifier",
+                "IT-Notifier",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
@@ -118,8 +118,8 @@ public partial class App : System.Windows.Application
         catch (Exception ex)
         {
             System.Windows.MessageBox.Show(
-                "Infrastructure Notifier could not start.\n\n" + ex.Message,
-                "Infrastructure Notifier",
+                "IT-Notifier could not start.\n\n" + ex.Message,
+                "IT-Notifier",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown();
@@ -144,7 +144,7 @@ public partial class App : System.Windows.Application
         _trayMenu = menu;
 
         _trayBrandMenuItem = new Forms.ToolStripLabel(
-            _demoMode ? "Infrastructure Notifier  ·  DEMO" : "Infrastructure Notifier")
+            _demoMode ? "IT-Notifier  ·  DEMO" : "IT-Notifier")
         {
             Tag = "brand",
             Font = new Font("Segoe UI Semibold", 10f),
@@ -245,7 +245,7 @@ public partial class App : System.Windows.Application
         }
 
         menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 3, 8, 3) });
-        menu.Items.Add(new Forms.ToolStripMenuItem("Open Infrastructure Notifier", null, (_, _) => ShowWindow())
+        menu.Items.Add(new Forms.ToolStripMenuItem("Open IT-Notifier", null, (_, _) => ShowWindow())
         {
             Tag = "primary-action",
             Padding = new Forms.Padding(12, 8, 12, 8),
@@ -260,7 +260,7 @@ public partial class App : System.Windows.Application
             Padding = new Forms.Padding(12, 8, 12, 8)
         });
         menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 3, 8, 3) });
-        menu.Items.Add(new Forms.ToolStripMenuItem("Exit Infrastructure Notifier", null, (_, _) => Shutdown())
+        menu.Items.Add(new Forms.ToolStripMenuItem("Exit IT-Notifier", null, (_, _) => Shutdown())
         {
             Tag = "exit",
             Padding = new Forms.Padding(12, 8, 12, 8)
@@ -272,7 +272,7 @@ public partial class App : System.Windows.Application
         _trayIcon = new Forms.NotifyIcon
         {
             Icon = _currentIcon,
-            Text = "Infrastructure Notifier · Unknown",
+            Text = "IT-Notifier · Unknown",
             ContextMenuStrip = menu,
             Visible = true
         };
@@ -546,8 +546,8 @@ public partial class App : System.Windows.Application
         previousIcon?.Dispose();
 
         var tooltip = _demoMode
-            ? "Infrastructure Notifier · DEMO · " + overallStatus + " · " + activeAlerts.Count + " active"
-            : "Infrastructure Notifier · " + overallStatus + " · " + activeAlerts.Count + " active";
+            ? "IT-Notifier · DEMO · " + overallStatus + " · " + activeAlerts.Count + " active"
+            : "IT-Notifier · " + overallStatus + " · " + activeAlerts.Count + " active";
         _trayIcon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
     }
 
