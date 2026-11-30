@@ -4,9 +4,9 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using InfraNotifier.Models;
+using ITNotifier.Models;
 
-namespace InfraNotifier.Services;
+namespace ITNotifier.Services;
 
 public sealed class AlertPoller : IDisposable
 {

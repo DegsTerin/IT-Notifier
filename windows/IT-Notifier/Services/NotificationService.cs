@@ -1,9 +1,9 @@
 using System.Media;
-using InfraNotifier.Models;
+using ITNotifier.Models;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
 
-namespace InfraNotifier.Services;
+namespace ITNotifier.Services;
 
 public sealed class NotificationService
 {

@@ -3,15 +3,19 @@ using System.Text.Json;
 using Microsoft.Win32;
 using System.Windows;
 
-namespace InfraNotifier.Services;
+namespace ITNotifier.Services;
 
 internal static class ThemeManager
 {
     private const int SettingsSchemaVersion = 3;
     private const string ThemeRegistryPath =
         @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
-    private static readonly string SettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+    private static readonly string LocalAppData =
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    private static readonly string SettingsDirectory = Path.Combine(LocalAppData, "IT-Notifier");
+    private static readonly string SettingsPath = Path.Combine(SettingsDirectory, "preferences.json");
+    private static readonly string LegacySettingsPath = Path.Combine(
+        LocalAppData,
         "Infra-Notifier",
         "preferences.json");
 
@@ -28,6 +32,12 @@ internal static class ThemeManager
 
         try
         {
+            if (!File.Exists(SettingsPath) && File.Exists(LegacySettingsPath))
+            {
+                Directory.CreateDirectory(SettingsDirectory);
+                File.Copy(LegacySettingsPath, SettingsPath, overwrite: false);
+            }
+
             if (File.Exists(SettingsPath))
             {
                 using var document = JsonDocument.Parse(File.ReadAllText(SettingsPath));
