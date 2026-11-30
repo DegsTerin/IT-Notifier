@@ -5,10 +5,10 @@
 **Project:** IT-Notifier  
 **Product:** Infrastructure Notifier  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 0.9.0  
-**Reference date:** 29 November 2026  
+**Document version:** 1.0.0  
+**Reference date:** 30 November 2026  
 **Language:** English (United Kingdom)  
-**Status:** The monitoring lab is [APPLIED] and operational: Ansible, Prometheus, Grafana and Loki. Infrastructure Overview dashboard version 0.3.4 is restored and applied. Four Grafana-managed alert rules and Loki-backed alert state history are [VALIDATED] with a controlled exporter outage/recovery. The Loki systemd group correction is [APPLIED]. The Infrastructure Notifier WPF MVP is [BUILD-VALIDATED] on Windows 11 with .NET SDK 10.0.404. Application startup and basic Prometheus/Grafana API connectivity are [RUNTIME-VALIDATED]: both sources reported Connected with zero active alerts and the overall status was Healthy. One controlled Windows Exporter alert lifecycle has been manually validated on Windows 11: Critical firing appeared in Active alerts, Firing/Resolved transitions were recorded, notification and sound were reported working, the exporter was restored to Running and the application returned to Healthy with zero active alerts. Cross-source deduplication, severity escalation, Prometheus-only alert behaviour and monitoring-source outages remain to be validated. The GitHub repository has been renamed to IT-Notifier; its canonical clone URL is `https://github.com/DegsTerin/IT-Notifier.git`. The WPF interface currently has an initial System/Light/Dark theme implementation, status-aware cards and a custom server tray icon. A further professional visual redesign is planned using the shared visual direction from DB-Notifier while preserving a distinct IT-Notifier brand. An xUnit project covers the alert store's baseline, deduplication, escalation, recovery and source-unavailability behaviour; the updated Windows CI workflow runs these tests before the application build. CI and target-machine interactive validation are pending.
+**Status:** The monitoring lab is [APPLIED] and operational: Ansible, Prometheus, Grafana and Loki. Infrastructure Overview dashboard version 0.3.4 is restored and applied. Four Grafana-managed alert rules and Loki-backed alert state history are [VALIDATED] with a controlled exporter outage/recovery. The Loki systemd group correction is [APPLIED]. The Infrastructure Notifier WPF MVP is [BUILD-VALIDATED] on Windows 11 with .NET SDK 10.0.404. Application startup and basic Prometheus/Grafana API connectivity are [RUNTIME-VALIDATED]: both sources reported Connected with zero active alerts and the overall status was Healthy. One controlled Windows Exporter alert lifecycle has been manually validated on Windows 11: Critical firing appeared in Active alerts, Firing/Resolved transitions were recorded, notification and sound were reported working, the exporter was restored to Running and the application returned to Healthy with zero active alerts. Cross-source deduplication, severity escalation, Prometheus-only alert behaviour and monitoring-source outages remain to be validated. The GitHub repository has been renamed to IT-Notifier; its canonical clone URL is `https://github.com/DegsTerin/IT-Notifier.git`. The maintained WPF application is in `windows/InfraNotifier`, with shared logic in `windows/InfraNotifier.Core` and xUnit tests in `windows/InfraNotifier.Tests`. It has System/Light/Dark themes, status-aware cards, a custom tray icon, Prometheus target grouping and a local incident history. A controlled Windows Exporter firing/recovery lifecycle was manually observed on Windows 11; notification and sound delivery were reported working. Cross-source deduplication, severity escalation, Prometheus-only alert behaviour and monitoring-source outage/recovery remain to be validated. The single Windows CI workflow is `.github/workflows/infra-notifier.yml`; its result must be checked for each commit. The earlier webhook-based WPF prototype is preserved under `archive/InfrastructureNotifier` and is not maintained.
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards or the Windows application.
 
@@ -760,7 +760,7 @@ The .NET 10 and Windows App SDK project restored and built successfully on the t
 
 ## 10.5. MVP scope and implementation status
 
-[IMPLEMENTED] The WPF project is under `windows/InfraNotifier` (legacy technical path retained during the IT-Notifier rebrand) and currently includes:
+[IMPLEMENTED] The maintained WPF project is under `windows/InfraNotifier` (legacy technical path retained during the IT-Notifier rebrand). The separate webhook-based prototype from the `main` branch has been archived under `archive/InfrastructureNotifier` and is not part of the supported application. The maintained project includes:
 
 - WPF shell with separate Active alerts and Incident history tabs, local source status and system-tray menu.
 - Green/amber/red/grey tray state indicators.
@@ -770,7 +770,7 @@ The .NET 10 and Windows App SDK project restored and built successfully on the t
 - Local JSON settings for URLs, polling interval, history retention and notification preferences.
 - Windows Credential Manager reader for the Grafana token.
 
-[BUILD-VALIDATED] The project builds on the Windows GitHub Actions runner and on the target Windows 11 machine with .NET SDK 10.0.404. The application opened on Windows 11; Prometheus and Grafana APIs were reachable and both sources displayed Connected with zero active alerts. The local SQLite database was created. End-to-end alert firing, severity escalation, recovery, native Windows toast delivery, sound playback and source-outage handling remain pending.
+[BUILD-VALIDATED] The project was built on the target Windows 11 machine with .NET SDK 10.0.404; application startup and basic Prometheus/Grafana connectivity were confirmed. A controlled Windows Exporter failure/recovery lifecycle was also manually observed: Critical firing, Firing/Resolved history and return to Healthy after the exporter restarted. Notification and sound delivery were reported working by the user. Cross-source deduplication, severity escalation, Prometheus-only alerts and monitoring-source outage/recovery remain pending. The consolidated CI workflow must be checked after each new commit.
 
 ---
 
@@ -1052,7 +1052,7 @@ The expected result in this lab is three environments with a value of `1`.
 - [VALIDATED] Previous Infrastructure Overview dashboard layout restored and applied.
 - [ ] Contact point and notification policy.
 - [x] Exporter outage and recovery test for `Pending`, `Alerting` and `Normal` transitions.
-- [RUNTIME-VALIDATED] Infrastructure Notifier WPF application: Windows 11 build, startup, Prometheus/Grafana connectivity and initial Healthy state confirmed. Alert lifecycle and native notification tests remain pending.
+- [RUNTIME-VALIDATED] Infrastructure Notifier WPF application: Windows 11 build/startup, Prometheus/Grafana connectivity and a controlled Windows Exporter firing/recovery lifecycle confirmed; notification and sound were user-reported working. Cross-source, escalation and source-outage cases remain pending.
 - [ ] Notifier detection of Prometheus/Grafana unavailability.
 - [ ] Database integrations.
 - [ ] SNMP integration for switches, routers and other IP devices.
@@ -1120,7 +1120,7 @@ Only introduce these directories when their contents are implemented and validat
 
 ## 14.3. Naming and intellectual property
 
-`IT-Notifier` is the repository and project name; `Infrastructure Notifier` is the product and Windows application name. The GitHub repository rename to `IT-Notifier` is complete. Internal project paths, C# namespace, SQLite directory and Windows Credential Manager target retain their original `InfraNotifier` identifiers for compatibility with the existing local database and Grafana token. Internal project paths, C# namespace, SQLite directory and Windows Credential Manager target retain their original `InfraNotifier` identifiers for compatibility with the existing local database and Grafana token.
+`IT-Notifier` is the repository and project name; `Infrastructure Notifier` is the product and Windows application name. The GitHub repository rename to `IT-Notifier` is complete. The maintained application path, C# namespace, SQLite directory and Windows Credential Manager target retain their original `InfraNotifier` identifiers for compatibility with the existing local database and Grafana token. The earlier webhook-based prototype is archived under `archive/InfrastructureNotifier`; only the maintained application is built and tested by CI.
 
 The project may take inspiration from the user experience of a system-tray notifier, but it must have:
 
@@ -1191,4 +1191,5 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 | 0.5.0 | 29/11/2026 | Defined the local Infrastructure Notifier architecture and created the initial WPF/.NET 10 MVP scaffold on a feature branch. |
 | 0.6.0 | 29/11/2026 | Rebranded the repository/project as IT-Notifier; recorded Windows 11 restore/build, WPF startup, Prometheus/Grafana connectivity and initial Healthy state. Alert lifecycle and native notification tests remain pending. |
 | 0.7.0 | 29/11/2026 | Standardised the product name as Infrastructure Notifier, updated the WPF visible branding and replaced the legacy Infrastructure Monitor wording in current project documentation. |
-| 0.8.0 | 29/11/2026 | Recorded the completed GitHub repository rename to IT-Notifier and synchronised repository/clone references with the canonical URL. |\n| 0.9.0 | 29/11/2026 | Redesigned the WPF status dashboard, added Windows-aware System/Light/Dark themes and a custom status tray emblem, introduced isolated SQLite unit tests, updated Windows CI to run tests and added a manual acceptance plan. Execution and interactive validation remain pending. |
+| 0.8.0 | 29/11/2026 | Recorded the completed GitHub repository rename to IT-Notifier and synchronised repository/clone references with the canonical URL. |\n| 0.9.0 | 29/11/2026 | Redesigned the WPF status dashboard, added Windows-aware System/Light/Dark themes and a custom status tray emblem, introduced isolated SQLite unit tests, updated Windows CI to run tests and added a manual acceptance plan. |
+| 1.0.0 | 30/11/2026 | Consolidated the maintained Windows application structure, archived the separate webhook prototype, retained a single Windows CI workflow and aligned repository documentation with the supported architecture and observed validation. |
