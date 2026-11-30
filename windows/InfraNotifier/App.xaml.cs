@@ -165,7 +165,7 @@ public partial class App : System.Windows.Application
             Font = new Font("Segoe UI Semibold", 9.5f)
         };
 
-        var sourcesSection = new Forms.ToolStripLabel("MONITORING SOURCES")
+        var sourcesSection = new Forms.ToolStripLabel("MONITORING APIS")
         {
             Tag = "section",
             Font = new Font("Segoe UI Semibold", 8f),
