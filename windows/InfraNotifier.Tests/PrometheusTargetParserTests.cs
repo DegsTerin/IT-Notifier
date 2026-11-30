@@ -54,6 +54,8 @@ public sealed class PrometheusTargetParserTests
 
         var wsl = Assert.Single(result.Environments, item => item.Name == "Ubuntu 24.04 - WSL2");
         Assert.False(wsl.IsOnline);
+        Assert.False(wsl.IsHealthy);
+        Assert.False(wsl.IsDegraded);
 
         var windows = Assert.Single(result.Environments, item => item.Name == "Windows 11 - Notebook");
         Assert.True(windows.IsOnline);
