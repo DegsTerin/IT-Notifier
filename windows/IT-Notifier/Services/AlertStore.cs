@@ -218,26 +218,46 @@ public sealed class AlertStore
         if (File.Exists(currentPath) || !File.Exists(legacyPath))
             return currentPath;
 
+        var migrationPath = currentPath + ".migration";
         try
         {
-            using var source = new SqliteConnection(new SqliteConnectionStringBuilder
+            if (File.Exists(migrationPath))
+                File.Delete(migrationPath);
+
+            using (var source = new SqliteConnection(new SqliteConnectionStringBuilder
             {
                 DataSource = legacyPath,
                 Mode = SqliteOpenMode.ReadOnly
-            }.ToString());
-            using var destination = new SqliteConnection(new SqliteConnectionStringBuilder
+            }.ToString()))
+            using (var destination = new SqliteConnection(new SqliteConnectionStringBuilder
             {
-                DataSource = currentPath,
+                DataSource = migrationPath,
                 Mode = SqliteOpenMode.ReadWriteCreate
-            }.ToString());
+            }.ToString()))
+            {
+                source.Open();
+                destination.Open();
+                source.BackupDatabase(destination);
+            }
 
-            source.Open();
-            destination.Open();
-            source.BackupDatabase(destination);
+            File.Move(migrationPath, currentPath, overwrite: false);
             return currentPath;
         }
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
         {
+            try
+            {
+                if (File.Exists(migrationPath))
+                    File.Delete(migrationPath);
+            }
+            catch (Exception cleanupException) when (
+                cleanupException is IOException or UnauthorizedAccessException)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    "Could not clean up the temporary IT-Notifier database migration file: " +
+                    cleanupException.Message);
+            }
+
             System.Diagnostics.Debug.WriteLine(
                 "Could not migrate the legacy IT-Notifier incident database; continuing with the existing database: " +
                 ex.Message);
