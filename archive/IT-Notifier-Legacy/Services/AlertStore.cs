@@ -1,7 +1,7 @@
-using InfrastructureNotifier.Models;
+using ITNotifier.Models;
 using Microsoft.Data.Sqlite;
 
-namespace InfrastructureNotifier.Services;
+namespace ITNotifier.Services;
 
 public sealed class AlertStore
 {
@@ -11,7 +11,7 @@ public sealed class AlertStore
     {
         var directory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "InfrastructureNotifier");
+            "ITNotifier");
 
         Directory.CreateDirectory(directory);
         var databasePath = Path.Combine(directory, "events.db");

@@ -1,13 +1,13 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using InfrastructureNotifier.Models;
+using ITNotifier.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 
-namespace InfrastructureNotifier.Services;
+namespace ITNotifier.Services;
 
 public sealed class WebhookServer : IAsyncDisposable
 {

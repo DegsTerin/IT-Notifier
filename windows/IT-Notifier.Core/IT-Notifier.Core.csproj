@@ -3,8 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>InfraNotifier</RootNamespace>
-    <AssemblyName>InfraNotifier.Core</AssemblyName>
+    <RootNamespace>ITNotifier</RootNamespace>
+    <AssemblyName>ITNotifier.Core</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
@@ -12,7 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\InfraNotifier\Models\**\*.cs" Link="Models\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\InfraNotifier\Services\AlertStore.cs" Link="Services\AlertStore.cs" />
+    <Compile Include="..\ITNotifier\Models\**\*.cs" Link="Models\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\ITNotifier\Services\AlertStore.cs" Link="Services\AlertStore.cs" />
   </ItemGroup>
 </Project>
