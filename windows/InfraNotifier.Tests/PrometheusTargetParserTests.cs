@@ -49,12 +49,16 @@ public sealed class PrometheusTargetParserTests
         Assert.Equal(2, hyperV.TargetCount);
         Assert.Equal(1, hyperV.HealthyTargetCount);
         Assert.True(hyperV.IsOnline);
+        Assert.False(hyperV.IsHealthy);
+        Assert.True(hyperV.IsDegraded);
 
         var wsl = Assert.Single(result.Environments, item => item.Name == "Ubuntu 24.04 - WSL2");
         Assert.False(wsl.IsOnline);
 
         var windows = Assert.Single(result.Environments, item => item.Name == "Windows 11 - Notebook");
         Assert.True(windows.IsOnline);
+        Assert.True(windows.IsHealthy);
+        Assert.False(windows.IsDegraded);
     }
 
     [Fact]
