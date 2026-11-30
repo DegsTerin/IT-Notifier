@@ -172,7 +172,7 @@ Run the automated tests and build from the repository root:
 
 ~~~powershell
 dotnet restore .\\windows\\IT-Notifier.Tests\\IT-Notifier.Tests.csproj
-dotnet test .\\windows\\ITNotifier.Tests\\ITNotifier.Tests.csproj --configuration Release
+dotnet test .\\windows\\IT-Notifier.Tests\\ITNotifier.Tests.csproj --configuration Release
 dotnet build .\\windows\\IT-Notifier\\IT-Notifier.csproj --configuration Release
 ~~~
 
