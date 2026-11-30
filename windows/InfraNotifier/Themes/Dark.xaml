@@ -35,6 +35,14 @@
     <SolidColorBrush x:Key="ColourTextSecondaryBrush" Color="#B8C5CF" />
     <SolidColorBrush x:Key="ColourTextMutedBrush" Color="#94A6B2" />
     <SolidColorBrush x:Key="ComponentCardBackgroundBrush" Color="#111C24" />
+    <SolidColorBrush x:Key="IncidentActivityCardBackgroundBrush" Color="#14232D" />
+    <SolidColorBrush x:Key="IncidentActivityCardBorderBrush" Color="#405665" />
+    <SolidColorBrush x:Key="IncidentActivityHeaderBackgroundBrush" Color="#1C303C" />
+    <SolidColorBrush x:Key="IncidentActivityTableBackgroundBrush" Color="#101B23" />
+    <SolidColorBrush x:Key="IncidentActivityRowBackgroundBrush" Color="#142530" />
+    <SolidColorBrush x:Key="IncidentActivityAlternatingRowBackgroundBrush" Color="#1B303C" />
+    <SolidColorBrush x:Key="IncidentActivityDividerBrush" Color="#344B5A" />
+    <SolidColorBrush x:Key="IncidentActivityColumnHeaderForegroundBrush" Color="#D9E5EC" />
     <SolidColorBrush x:Key="ComponentCardBorderBrush" Color="#334650" />
     <SolidColorBrush x:Key="ComponentInputBackgroundBrush" Color="#111C24" />
     <SolidColorBrush x:Key="ComponentInputBorderBrush" Color="#58707D" />
