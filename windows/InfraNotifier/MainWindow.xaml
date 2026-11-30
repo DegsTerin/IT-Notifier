@@ -436,11 +436,11 @@
                                         <Grid.RowDefinitions><RowDefinition Height="3"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                         <Border Background="{DynamicResource ColourStatusHealthyForegroundBrush}" CornerRadius="10,10,0,0" />
                                         <StackPanel Grid.Row="1" Margin="17,13,17,16">
-                                            <TextBlock Text="MONITORING APIS ONLINE" FontSize="10" FontWeight="Bold"
+                                            <TextBlock Text="ENVIRONMENTS ONLINE" FontSize="10" FontWeight="Bold"
                                                        Foreground="{DynamicResource ColourTextMutedBrush}" />
-                                            <TextBlock x:Name="SourcesMetric" Text="0 / 2" FontSize="29"
+                                            <TextBlock x:Name="EnvironmentsMetric" Text="—" FontSize="29"
                                                        FontWeight="SemiBold" Margin="0,7,0,1" />
-                                            <TextBlock x:Name="SourcesMetricCaption" Text="Both monitoring APIs responding"
+                                            <TextBlock x:Name="EnvironmentsMetricCaption" Text="Waiting for Prometheus targets"
                                                        FontSize="11" Foreground="{DynamicResource ColourTextSecondaryBrush}" />
                                         </StackPanel>
                                     </Grid>
