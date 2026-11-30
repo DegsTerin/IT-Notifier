@@ -35,6 +35,30 @@ public sealed record AlertStateSnapshot(
     IReadOnlyList<MonitorAlert> ActiveAlerts,
     IReadOnlyList<AlertEvent> Changes);
 
+public sealed record MonitoredEnvironmentState(
+    string Name,
+    int TargetCount,
+    int HealthyTargetCount)
+{
+    // An environment is responding when at least one of its active targets is healthy.
+    public bool IsOnline => HealthyTargetCount > 0;
+
+    public int UnhealthyTargetCount => Math.Max(0, TargetCount - HealthyTargetCount);
+}
+
+public sealed record MonitoredEnvironmentSnapshot(
+    bool IsAvailable,
+    IReadOnlyList<MonitoredEnvironmentState> Environments,
+    string? Error)
+{
+    public int OnlineCount => Environments.Count(environment => environment.IsOnline);
+    public int TotalCount => Environments.Count;
+    public int UnhealthyTargetCount => Environments.Sum(environment => environment.UnhealthyTargetCount);
+
+    public static MonitoredEnvironmentSnapshot Unavailable(string? error) =>
+        new(false, [], error);
+}
+
 public sealed class NotifierOptions
 {
     public string PrometheusBaseUrl { get; init; } = "http://127.0.0.1:9090/";
