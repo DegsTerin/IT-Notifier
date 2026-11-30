@@ -62,7 +62,7 @@ internal static class WindowsCredentialReader
                 return null;
 
             var characterCount = checked((int)credential.CredentialBlobSize / sizeof(char));
-            return Marshal.PtrToStringUni(credential.CredentialBlob, characterCount)?.TrimEnd('\\0');
+            return Marshal.PtrToStringUni(credential.CredentialBlob, characterCount)?.TrimEnd('\0');
         }
         finally
         {
