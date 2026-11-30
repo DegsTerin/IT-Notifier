@@ -1,0 +1,231 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="ColourActionPrimaryActiveBrush" Color="#063A6C" />
+    <SolidColorBrush x:Key="ColourActionPrimaryBackgroundBrush" Color="#0B5CAD" />
+    <SolidColorBrush x:Key="ColourActionPrimaryForegroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ColourActionPrimaryHoverBrush" Color="#084B8A" />
+    <SolidColorBrush x:Key="ColourBorderDefaultBrush" Color="#D9E0E7" />
+    <SolidColorBrush x:Key="ColourBorderStrongBrush" Color="#9AACBC" />
+    <SolidColorBrush x:Key="ColourCanvasBrush" Color="#F4F7FA" />
+    <SolidColorBrush x:Key="ColourChromeBackgroundBrush" Color="#10283B" />
+    <SolidColorBrush x:Key="ColourChromeBorderBrush" Color="#3B586C" />
+    <SolidColorBrush x:Key="ColourChromeForegroundBrush" Color="#F4F7FA" />
+    <SolidColorBrush x:Key="ColourChromeMutedBrush" Color="#C7D3DC" />
+    <SolidColorBrush x:Key="ColourChromeSelectedBackgroundBrush" Color="#DCEEFF" />
+    <SolidColorBrush x:Key="ColourChromeSelectedForegroundBrush" Color="#052C50" />
+    <SolidColorBrush x:Key="ColourChromeSurfaceBrush" Color="#18384F" />
+    <SolidColorBrush x:Key="ColourFocusRingBrush" Color="#9A4A00" />
+    <SolidColorBrush x:Key="ColourSelectionBackgroundBrush" Color="#DCEEFF" />
+    <SolidColorBrush x:Key="ColourSelectionForegroundBrush" Color="#052C50" />
+    <SolidColorBrush x:Key="ColourStatusCriticalBackgroundBrush" Color="#FBE9EA" />
+    <SolidColorBrush x:Key="ColourStatusCriticalForegroundBrush" Color="#8D2632" />
+    <SolidColorBrush x:Key="ColourStatusWarningBackgroundBrush" Color="#FFF4DC" />
+    <SolidColorBrush x:Key="ColourStatusWarningForegroundBrush" Color="#805B12" />
+    <SolidColorBrush x:Key="ColourStatusHealthyBackgroundBrush" Color="#EAF6EE" />
+    <SolidColorBrush x:Key="ColourStatusHealthyForegroundBrush" Color="#23643E" />
+    <SolidColorBrush x:Key="ColourStatusInformationBackgroundBrush" Color="#EDF8FC" />
+    <SolidColorBrush x:Key="ColourStatusInformationForegroundBrush" Color="#155B78" />
+    <SolidColorBrush x:Key="ColourStatusNeutralBackgroundBrush" Color="#F0F3F5" />
+    <SolidColorBrush x:Key="ColourStatusNeutralForegroundBrush" Color="#4E5C69" />
+    <SolidColorBrush x:Key="ColourSurfaceDefaultBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ColourSurfaceRaisedBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ColourSurfaceSubtleBrush" Color="#F8FAFC" />
+    <SolidColorBrush x:Key="ColourSurfaceSunkenBrush" Color="#E8EDF2" />
+    <SolidColorBrush x:Key="ColourTextPrimaryBrush" Color="#17202A" />
+    <SolidColorBrush x:Key="ColourTextSecondaryBrush" Color="#526273" />
+    <SolidColorBrush x:Key="ColourTextMutedBrush" Color="#6F818E" />
+    <!-- Incident activity uses neutral surfaces with semantic alert colours. -->
+    <SolidColorBrush x:Key="IncidentActivityCardBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="IncidentActivityCardBorderBrush" Color="#D9E0E7" />
+    <SolidColorBrush x:Key="IncidentActivityHeaderBackgroundBrush" Color="#F5F8FB" />
+    <SolidColorBrush x:Key="IncidentActivityTableBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="IncidentActivityRowBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="IncidentActivityAlternatingRowBackgroundBrush" Color="#F7F9FB" />
+    <SolidColorBrush x:Key="IncidentActivityDividerBrush" Color="#E1E7ED" />
+    <SolidColorBrush x:Key="IncidentActivityColumnHeaderForegroundBrush" Color="#425466" />
+    <SolidColorBrush x:Key="ComponentCardBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ComponentCardBorderBrush" Color="#D9E0E7" />
+    <SolidColorBrush x:Key="ComponentInputBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ComponentInputBorderBrush" Color="#9AACBC" />
+    <SolidColorBrush x:Key="ComponentInputForegroundBrush" Color="#17202A" />
+
+    <Style x:Key="PrimaryButtonStyle" TargetType="{x:Type Button}">
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="14,8" />
+        <Setter Property="Background" Value="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ColourActionPrimaryForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ButtonSurface" Property="Background" Value="{DynamicResource ColourActionPrimaryHoverBrush}" />
+                            <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{DynamicResource ColourActionPrimaryHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="ButtonSurface" Property="Background" Value="{DynamicResource ColourActionPrimaryActiveBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{DynamicResource ColourFocusRingBrush}" />
+                            <Setter TargetName="ButtonSurface" Property="BorderThickness" Value="2" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.55" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="SecondaryButtonStyle" TargetType="{x:Type Button}">
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="13,7" />
+        <Setter Property="Background" Value="{DynamicResource ComponentCardBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ColourTextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ColourBorderStrongBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ButtonSurface" Property="Background" Value="{DynamicResource ColourSelectionBackgroundBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{DynamicResource ColourFocusRingBrush}" />
+                            <Setter TargetName="ButtonSurface" Property="BorderThickness" Value="2" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="NavigationButtonStyle" TargetType="{x:Type Button}">
+        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="Margin" Value="0,2" />
+        <Setter Property="Padding" Value="12,9" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource ColourTextSecondaryBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="3,0,0,0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="NavigationSurface" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="5" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="NavigationSurface" Property="Background" Value="{DynamicResource ColourSurfaceSubtleBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource ColourTextPrimaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="NavigationSurface" Property="BorderBrush" Value="{DynamicResource ColourFocusRingBrush}" />
+                            <Setter TargetName="NavigationSurface" Property="BorderThickness" Value="3,2,2,2" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="NavigationButtonActiveStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource NavigationButtonStyle}">
+        <Setter Property="Background" Value="{DynamicResource ColourSelectionBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ColourSelectionForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
+        <Setter Property="BorderThickness" Value="3,0,0,0" />
+    </Style>
+
+    <Style TargetType="{x:Type ComboBox}">
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="Padding" Value="9,5" />
+        <Setter Property="Background" Value="{DynamicResource ComponentInputBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ComponentInputForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ComponentInputBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style TargetType="{x:Type DataGrid}">
+        <Setter Property="Background" Value="{DynamicResource ComponentCardBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ColourTextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ColourBorderDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="RowBackground" Value="{DynamicResource ColourSurfaceDefaultBrush}" />
+        <Setter Property="AlternatingRowBackground" Value="{DynamicResource ColourSurfaceSubtleBrush}" />
+        <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource ColourBorderDefaultBrush}" />
+        <Setter Property="VerticalGridLinesBrush" Value="Transparent" />
+        <Setter Property="GridLinesVisibility" Value="Horizontal" />
+        <Setter Property="HeadersVisibility" Value="Column" />
+        <Setter Property="RowHeaderWidth" Value="0" />
+        <Setter Property="CanUserAddRows" Value="False" />
+        <Setter Property="CanUserDeleteRows" Value="False" />
+        <Setter Property="CanUserResizeRows" Value="False" />
+        <Setter Property="IsReadOnly" Value="True" />
+        <Setter Property="SelectionMode" Value="Single" />
+        <Setter Property="SelectionUnit" Value="FullRow" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <Style TargetType="{x:Type DataGridColumnHeader}">
+        <Setter Property="Background" Value="{DynamicResource ColourSurfaceSubtleBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ColourTextSecondaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ColourBorderDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="12,11" />
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+
+    <Style TargetType="{x:Type DataGridCell}">
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource ColourTextPrimaryBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    </Style>
+
+    <Style TargetType="{x:Type DataGridRow}">
+        <Setter Property="Foreground" Value="{DynamicResource ColourTextPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Severity}" Value="Critical">
+                <Setter Property="Background" Value="{DynamicResource ColourStatusCriticalBackgroundBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Severity}" Value="Warning">
+                <Setter Property="Background" Value="{DynamicResource ColourStatusWarningBackgroundBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Transition}" Value="Resolved">
+                <Setter Property="Background" Value="{DynamicResource ColourStatusHealthyBackgroundBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Transition}" Value="Escalated">
+                <Setter Property="Background" Value="{DynamicResource ColourStatusCriticalBackgroundBrush}" />
+            </DataTrigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Opacity" Value="0.88" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+</ResourceDictionary>

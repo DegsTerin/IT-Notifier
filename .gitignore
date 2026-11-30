@@ -46,3 +46,5 @@ inventory/group_vars/local.yml
 # Windows security metadata
 *:Zone.Identifier
 *:mshield
+**/bin/
+**/obj/

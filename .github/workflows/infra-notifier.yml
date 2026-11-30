@@ -1,0 +1,83 @@
+name: IT-Notifier Windows build and tests
+
+concurrency:
+  group: it-notifier-windows-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "windows/InfraNotifier/**"
+      - "windows/InfraNotifier.Core/**"
+      - "windows/InfraNotifier.Tests/**"
+      - ".github/workflows/infra-notifier.yml"
+  pull_request:
+    paths:
+      - "windows/InfraNotifier/**"
+      - "windows/InfraNotifier.Core/**"
+      - "windows/InfraNotifier.Tests/**"
+      - ".github/workflows/infra-notifier.yml"
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore test project and application dependencies
+        shell: pwsh
+        run: |
+          dotnet restore windows/InfraNotifier.Tests/InfraNotifier.Tests.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet restore windows/InfraNotifier/InfraNotifier.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run unit tests with hang diagnostics
+        run: dotnet test windows/InfraNotifier.Tests/InfraNotifier.Tests.csproj --configuration Release --no-restore --logger "console;verbosity=detailed" --logger "trx;LogFileName=tests.trx" --blame-hang-timeout 3m --blame-hang-dump-type mini
+
+      - name: Analyse testhost dump
+        if: always()
+        shell: pwsh
+        run: |
+          $resultsPath = "windows/InfraNotifier.Tests/TestResults"
+          $dump = Get-ChildItem $resultsPath -Filter "*.dmp" -File -Recurse | Select-Object -First 1
+          if ($null -eq $dump) {
+            Write-Host "No testhost dump was generated."
+            exit 0
+          }
+
+          try {
+            dotnet tool install --global dotnet-dump
+            $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
+            $analysisPath = Join-Path $resultsPath "dump-analysis.txt"
+            dotnet-dump analyze $dump.FullName --command "clrstack -all" --command "threads" --command "syncblk" --command "exit" 2>&1 |
+              Tee-Object -FilePath $analysisPath
+          }
+          catch {
+            Write-Warning "Dump analysis could not be completed: $($_.Exception.Message)"
+          }
+
+      - name: Upload test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: it-notifier-test-diagnostics
+          path: |
+            windows/InfraNotifier.Tests/TestResults/**/*.dmp
+            windows/InfraNotifier.Tests/TestResults/**/*.xml
+            windows/InfraNotifier.Tests/TestResults/**/*.trx
+            windows/InfraNotifier.Tests/TestResults/**/*.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Build Windows application
+        run: dotnet build windows/InfraNotifier/InfraNotifier.csproj --configuration Release --no-restore
