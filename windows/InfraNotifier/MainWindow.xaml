@@ -105,7 +105,7 @@
 
     <Grid Background="{DynamicResource ColourCanvasBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="116" />
+            <RowDefinition Height="100" />
             <RowDefinition Height="*" />
             <RowDefinition Height="42" />
         </Grid.RowDefinitions>
@@ -124,7 +124,7 @@
                 <StackPanel Grid.Column="0" Orientation="Horizontal"
                             VerticalAlignment="Center">
                     <Image x:Name="ProductMarkImage"
-                           Width="43" Height="43"
+                           Width="40" Height="40"
                            Stretch="Uniform"
                            VerticalAlignment="Center"
                            HorizontalAlignment="Left"
@@ -143,7 +143,7 @@
 
                 <!-- The complete Overall Infrastructure Health panel is now part of the top toolbar. -->
                 <Grid x:Name="OverviewStatusHeader" Grid.Column="1"
-                      Height="100" Margin="8,0,18,0"
+                      Height="88" Margin="8,0,18,0"
                       VerticalAlignment="Center" ClipToBounds="True">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="1" />
@@ -155,19 +155,19 @@
                     <Canvas Grid.ColumnSpan="3" Width="310"
                             HorizontalAlignment="Right" VerticalAlignment="Stretch"
                             IsHitTestVisible="False" Opacity="0.14">
-                        <Path Data="M0,76 H54 L88,47 H138 L174,15 H294 M36,94 H92 L128,68 H194 L230,40 H310 M142,15 H170"
+                        <Path Data="M0,64 H54 L88,40 H138 L174,13 H294 M36,79 H92 L128,57 H194 L230,33 H310 M142,13 H170"
                               Stroke="{DynamicResource ColourActionPrimaryBackgroundBrush}"
                               StrokeThickness="2" Fill="Transparent" />
-                        <Ellipse Canvas.Left="49" Canvas.Top="70" Width="8" Height="8"
+                        <Ellipse Canvas.Left="49" Canvas.Top="59" Width="8" Height="8"
                                  Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
-                        <Ellipse Canvas.Left="132" Canvas.Top="41" Width="8" Height="8"
+                        <Ellipse Canvas.Left="132" Canvas.Top="34" Width="8" Height="8"
                                  Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
-                        <Ellipse Canvas.Left="287" Canvas.Top="11" Width="8" Height="8"
+                        <Ellipse Canvas.Left="287" Canvas.Top="9" Width="8" Height="8"
                                  Fill="{DynamicResource ColourActionPrimaryBackgroundBrush}" />
                     </Canvas>
 
                     <!-- Divider between product identity and infrastructure health. -->
-                    <Border Grid.Column="0" Width="1" Height="70"
+                    <Border Grid.Column="0" Width="1" Height="60"
                             VerticalAlignment="Center"
                             Background="{DynamicResource ColourChromeBorderBrush}" />
 
@@ -178,7 +178,7 @@
                                    Foreground="{DynamicResource ColourChromeMutedBrush}" />
                         <TextBlock x:Name="OverallHeadline"
                                    Text="Monitoring is starting"
-                                   FontSize="18" FontWeight="SemiBold"
+                                   FontSize="17" FontWeight="SemiBold"
                                    Foreground="{DynamicResource ColourChromeForegroundBrush}"
                                    Margin="0,5,0,0"
                                    TextTrimming="CharacterEllipsis" />
@@ -191,7 +191,7 @@
                     </StackPanel>
 
                     <Border x:Name="OverallBadge" Grid.Column="2"
-                            CornerRadius="16" Padding="13,7"
+                            CornerRadius="16" Padding="11,6"
                             Background="{DynamicResource ColourStatusNeutralBackgroundBrush}"
                             VerticalAlignment="Center" Margin="10,0,2,0">
                         <StackPanel Orientation="Horizontal">
