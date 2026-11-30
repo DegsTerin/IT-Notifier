@@ -114,8 +114,6 @@ public partial class MainWindow : Window
             GrafanaSourceDescription,
             grafana);
 
-        var availableSources = sources.Count(source => source.IsAvailable);
-
         if (!environmentStatus.IsAvailable)
         {
             EnvironmentsMetric.Text = "—";
@@ -164,8 +162,7 @@ public partial class MainWindow : Window
             : environmentStatus.TotalCount == 0
                 ? "No monitored environments found"
                 : $"{environmentStatus.OnlineCount}/{environmentStatus.TotalCount} monitored environments responding";
-        var apiSummary = $"{availableSources}/{sources.Count} monitoring APIs responding";
-        OverallDescription.Text = $"{environmentSummary} · {apiSummary} · {alertDescription}";
+        OverallDescription.Text = $"{environmentSummary} · {alertDescription}";
 
         LastRefresh.Text = "Last checked: " + DateTimeOffset.Now.ToString("dd MMM yyyy, HH:mm:ss");
         ReloadHistory();
