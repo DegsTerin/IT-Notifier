@@ -16,10 +16,14 @@ public partial class App : System.Windows.Application
     private NotificationService? _notifications;
     private MainWindow? _window;
     private Forms.NotifyIcon? _trayIcon;
-    private Forms.ToolStripMenuItem? _overallMenuItem;
-    private Forms.ToolStripMenuItem? _prometheusMenuItem;
-    private Forms.ToolStripMenuItem? _grafanaMenuItem;
+    private Forms.ToolStripLabel? _overallMenuItem;
+    private Forms.ToolStripLabel? _prometheusMenuItem;
+    private Forms.ToolStripLabel? _grafanaMenuItem;
+    private Forms.ToolStripLabel? _trayBrandMenuItem;
     private Forms.ContextMenuStrip? _trayMenu;
+    private Bitmap? _overallStatusImage;
+    private Bitmap? _prometheusStatusImage;
+    private Bitmap? _grafanaStatusImage;
     private DispatcherTimer? _timer;
     private Icon? _currentIcon;
     private bool _isRefreshing;
@@ -127,48 +131,80 @@ public partial class App : System.Windows.Application
     {
         var menu = new Forms.ContextMenuStrip
         {
-            ShowImageMargin = false,
+            ShowImageMargin = true,
             ShowCheckMargin = false,
-            Padding = new Forms.Padding(5),
-            Font = new Font("Segoe UI", 9.5f),
-            Renderer = new Forms.ToolStripProfessionalRenderer(new TrayMenuColorTable(ThemeManager.IsDark)),
-            BackColor = ThemeManager.IsDark ? Color.FromArgb(17, 29, 39) : Color.FromArgb(250, 252, 254),
-            ForeColor = ThemeManager.IsDark ? Color.FromArgb(235, 242, 247) : Color.FromArgb(28, 43, 56)
+            ShowItemToolTips = true,
+            ImageScalingSize = new Size(14, 14),
+            Padding = new Forms.Padding(6),
+            Font = new Font("Segoe UI", 9.25f),
+            Renderer = new Forms.ToolStripProfessionalRenderer(new TrayMenuColorTable(ThemeManager.IsDark))
         };
         _trayMenu = menu;
 
-        _overallMenuItem = new Forms.ToolStripMenuItem("●  OVERALL STATUS     UNKNOWN")
+        _trayBrandMenuItem = new Forms.ToolStripLabel(
+            _demoMode ? "Infrastructure Notifier  ·  DEMO" : "Infrastructure Notifier")
         {
-            Enabled = false,
-            ForeColor = Color.FromArgb(145, 158, 175),
-            Font = new Font("Segoe UI Semibold", 9.5f),
+            Tag = "brand",
+            Font = new Font("Segoe UI Semibold", 10f),
             Padding = new Forms.Padding(12, 8, 12, 8)
         };
-        _prometheusMenuItem = new Forms.ToolStripMenuItem("●  PROMETHEUS         Connecting")
+
+        var overallSection = new Forms.ToolStripLabel("OVERALL HEALTH")
         {
-            Enabled = false,
-            ForeColor = Color.Gray,
-            Padding = new Forms.Padding(12, 6, 12, 6)
-        };
-        _grafanaMenuItem = new Forms.ToolStripMenuItem("●  GRAFANA                Connecting")
-        {
-            Enabled = false,
-            ForeColor = Color.Gray,
-            Padding = new Forms.Padding(12, 6, 12, 6)
+            Tag = "section",
+            Font = new Font("Segoe UI Semibold", 8f),
+            Padding = new Forms.Padding(12, 7, 12, 2)
         };
 
+        _overallStatusImage = CreateStatusDot(TrayIconFactory.GetStatusColor("Unknown"));
+        _overallMenuItem = new Forms.ToolStripLabel("Unknown  ·  No active incidents")
+        {
+            Tag = "status",
+            Image = _overallStatusImage,
+            Padding = new Forms.Padding(12, 4, 12, 10),
+            Font = new Font("Segoe UI Semibold", 9.5f)
+        };
+
+        var sourcesSection = new Forms.ToolStripLabel("MONITORING SOURCES")
+        {
+            Tag = "section",
+            Font = new Font("Segoe UI Semibold", 8f),
+            Padding = new Forms.Padding(12, 7, 12, 3)
+        };
+
+        _prometheusStatusImage = CreateStatusDot(Color.FromArgb(108, 124, 135));
+        _prometheusMenuItem = new Forms.ToolStripLabel("Prometheus  ·  Connecting")
+        {
+            Tag = "source",
+            Image = _prometheusStatusImage,
+            Padding = new Forms.Padding(12, 5, 12, 5)
+        };
+
+        _grafanaStatusImage = CreateStatusDot(Color.FromArgb(108, 124, 135));
+        _grafanaMenuItem = new Forms.ToolStripLabel("Grafana  ·  Connecting")
+        {
+            Tag = "source",
+            Image = _grafanaStatusImage,
+            Padding = new Forms.Padding(12, 5, 12, 7)
+        };
+
+        menu.Items.Add(_trayBrandMenuItem);
+        menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 3, 8, 3) });
+        menu.Items.Add(overallSection);
         menu.Items.Add(_overallMenuItem);
+        menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 3, 8, 3) });
+        menu.Items.Add(sourcesSection);
         menu.Items.Add(_prometheusMenuItem);
         menu.Items.Add(_grafanaMenuItem);
-        menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 5, 8, 5) });
 
         if (_demoMode)
         {
-            menu.Items.Add(new Forms.ToolStripMenuItem("DEMO MODE · SIMULATE STATUS")
+            menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 3, 8, 3) });
+            menu.Items.Add(new Forms.ToolStripLabel("SIMULATE OVERALL STATUS")
             {
-                Enabled = false,
-                Font = new Font("Segoe UI Semibold", 9f),
-                Padding = new Forms.Padding(12, 7, 12, 7)
+                Tag = "section",
+                Font = new Font("Segoe UI Semibold", 8f),
+                Padding = new Forms.Padding(12, 7, 12, 3)
             });
 
             foreach (var status in new[] { "Healthy", "Warning", "Critical", "Unknown" })
@@ -181,20 +217,20 @@ public partial class App : System.Windows.Application
                 });
             }
 
-            menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 5, 8, 5) });
-            menu.Items.Add(new Forms.ToolStripMenuItem("Exit demo mode and restart normally", null,
+            menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 3, 8, 3) });
+            menu.Items.Add(new Forms.ToolStripMenuItem("Restart in normal mode", null,
                 (_, _) => RestartWithoutDemoMode())
             {
-                Padding = new Forms.Padding(12, 8, 12, 8),
-                Font = new Font("Segoe UI Semibold", 9f)
+                Padding = new Forms.Padding(12, 8, 12, 8)
             });
-            menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 5, 8, 5) });
         }
 
+        menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 3, 8, 3) });
         menu.Items.Add(new Forms.ToolStripMenuItem("Open Infrastructure Notifier", null, (_, _) => ShowWindow())
         {
+            Tag = "primary-action",
             Padding = new Forms.Padding(12, 8, 12, 8),
-            Font = new Font("Segoe UI Semibold", 9.5f)
+            Font = new Font("Segoe UI Semibold", 9.25f)
         });
         menu.Items.Add(new Forms.ToolStripMenuItem("Open Grafana dashboard", null, (_, _) => OpenUrl(dashboardUrl))
         {
@@ -204,11 +240,14 @@ public partial class App : System.Windows.Application
         {
             Padding = new Forms.Padding(12, 8, 12, 8)
         });
-        menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 5, 8, 5) });
+        menu.Items.Add(new Forms.ToolStripSeparator { Margin = new Forms.Padding(8, 3, 8, 3) });
         menu.Items.Add(new Forms.ToolStripMenuItem("Exit Infrastructure Notifier", null, (_, _) => Shutdown())
         {
+            Tag = "exit",
             Padding = new Forms.Padding(12, 8, 12, 8)
         });
+
+        ApplyTrayMenuTheme();
 
         _currentIcon = TrayIconFactory.Create(TrayIconFactory.GetStatusColor("Unknown"));
         _trayIcon = new Forms.NotifyIcon
@@ -221,19 +260,33 @@ public partial class App : System.Windows.Application
         _trayIcon.DoubleClick += (_, _) => ShowWindow();
     }
 
-    private void OnThemeChanged(object? sender, EventArgs e)
+    private void OnThemeChanged(object? sender, EventArgs e) =>
+        ApplyTrayMenuTheme();
+
+    private void ApplyTrayMenuTheme()
     {
         if (_trayMenu is null)
             return;
 
-        _trayMenu.Renderer = new Forms.ToolStripProfessionalRenderer(
-            new TrayMenuColorTable(ThemeManager.IsDark));
-        _trayMenu.BackColor = ThemeManager.IsDark
+        var dark = ThemeManager.IsDark;
+        _trayMenu.Renderer = new Forms.ToolStripProfessionalRenderer(new TrayMenuColorTable(dark));
+        _trayMenu.BackColor = dark
             ? Color.FromArgb(17, 29, 39)
             : Color.FromArgb(250, 252, 254);
-        _trayMenu.ForeColor = ThemeManager.IsDark
-            ? Color.FromArgb(235, 242, 247)
-            : Color.FromArgb(28, 43, 56);
+        _trayMenu.ForeColor = dark
+            ? Color.FromArgb(229, 237, 243)
+            : Color.FromArgb(35, 53, 68);
+
+        foreach (Forms.ToolStripItem item in _trayMenu.Items)
+        {
+            item.ForeColor = item.Tag?.ToString() switch
+            {
+                "brand" => dark ? Color.FromArgb(245, 248, 251) : Color.FromArgb(20, 43, 58),
+                "section" => dark ? Color.FromArgb(139, 160, 176) : Color.FromArgb(105, 125, 141),
+                "exit" => dark ? Color.FromArgb(224, 160, 160) : Color.FromArgb(164, 62, 62),
+                _ => _trayMenu.ForeColor
+            };
+        }
     }
 
     private async Task RefreshAsync()
@@ -398,26 +451,34 @@ public partial class App : System.Windows.Application
 
         if (_overallMenuItem is not null)
         {
-            _overallMenuItem.Text = _demoMode
-                ? "●  DEMO · " + overallStatus.ToUpperInvariant()
-                : "●  OVERALL STATUS     " + overallStatus.ToUpperInvariant();
-            _overallMenuItem.ForeColor = colour;
+            _overallMenuItem.Text = FormatOverallMenuText(overallStatus, activeAlerts.Count);
+            SetTrayStatusImage(_overallMenuItem, ref _overallStatusImage, colour);
         }
 
         if (_prometheusMenuItem is not null)
         {
-            _prometheusMenuItem.Text = "●  PROMETHEUS         " + SourceMenuText(prometheus);
-            _prometheusMenuItem.ForeColor = prometheus?.IsAvailable == true
-                ? Color.FromArgb(40, 165, 100)
-                : Color.Gray;
+            _prometheusMenuItem.Text = "Prometheus  ·  " + SourceMenuText(prometheus);
+            _prometheusMenuItem.ToolTipText = prometheus?.Error ??
+                (prometheus?.IsAvailable == true ? "Prometheus is connected." : "Prometheus is unavailable.");
+            SetTrayStatusImage(
+                _prometheusMenuItem,
+                ref _prometheusStatusImage,
+                prometheus?.IsAvailable == true
+                    ? Color.FromArgb(35, 158, 104)
+                    : Color.FromArgb(108, 124, 135));
         }
 
         if (_grafanaMenuItem is not null)
         {
-            _grafanaMenuItem.Text = "●  GRAFANA                " + SourceMenuText(grafana);
-            _grafanaMenuItem.ForeColor = grafana?.IsAvailable == true
-                ? Color.FromArgb(40, 165, 100)
-                : Color.Gray;
+            _grafanaMenuItem.Text = "Grafana  ·  " + SourceMenuText(grafana);
+            _grafanaMenuItem.ToolTipText = grafana?.Error ??
+                (grafana?.IsAvailable == true ? "Grafana is connected." : "Grafana is unavailable.");
+            SetTrayStatusImage(
+                _grafanaMenuItem,
+                ref _grafanaStatusImage,
+                grafana?.IsAvailable == true
+                    ? Color.FromArgb(35, 158, 104)
+                    : Color.FromArgb(108, 124, 135));
         }
 
         var icon = TrayIconFactory.Create(colour);
@@ -437,7 +498,51 @@ public partial class App : System.Windows.Application
         if (source is null || !source.IsAvailable)
             return "Unavailable";
 
-        return source.Alerts.Count + " active";
+        return $"Connected  ·  {source.Alerts.Count} active";
+    }
+
+    private static string FormatOverallMenuText(string status, int activeCount)
+    {
+        var incidentText = activeCount == 0
+            ? "No active incidents"
+            : $"{activeCount} active incident{(activeCount == 1 ? string.Empty : "s")}";
+
+        var statusText = status switch
+        {
+            "Healthy" => "Healthy",
+            "Warning" => "Warning",
+            "Critical" => "Critical",
+            _ => "Unknown"
+        };
+
+        return $"{statusText}  ·  {incidentText}";
+    }
+
+    private static Bitmap CreateStatusDot(Color colour)
+    {
+        var bitmap = new Bitmap(14, 14);
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        graphics.Clear(Color.Transparent);
+
+        using var halo = new SolidBrush(Color.FromArgb(42, colour));
+        using var dot = new SolidBrush(colour);
+        graphics.FillEllipse(halo, 1, 1, 12, 12);
+        graphics.FillEllipse(dot, 3.5f, 3.5f, 7, 7);
+
+        return bitmap;
+    }
+
+    private static void SetTrayStatusImage(
+        Forms.ToolStripLabel menuItem,
+        ref Bitmap? currentImage,
+        Color colour)
+    {
+        var nextImage = CreateStatusDot(colour);
+        var previousImage = currentImage;
+        currentImage = nextImage;
+        menuItem.Image = nextImage;
+        previousImage?.Dispose();
     }
 
     private static string DetermineOverallStatus(
@@ -505,21 +610,21 @@ public partial class App : System.Windows.Application
         public override Color ToolStripDropDownBackground =>
             _dark ? Color.FromArgb(17, 29, 39) : Color.FromArgb(250, 252, 254);
         public override Color MenuBorder =>
-            _dark ? Color.FromArgb(57, 82, 99) : Color.FromArgb(204, 216, 226);
+            _dark ? Color.FromArgb(48, 68, 83) : Color.FromArgb(211, 222, 231);
         public override Color MenuItemBorder =>
-            _dark ? Color.FromArgb(62, 124, 158) : Color.FromArgb(160, 198, 222);
+            _dark ? Color.FromArgb(70, 111, 137) : Color.FromArgb(174, 201, 218);
         public override Color MenuItemSelected =>
-            _dark ? Color.FromArgb(31, 67, 91) : Color.FromArgb(225, 240, 250);
+            _dark ? Color.FromArgb(31, 53, 69) : Color.FromArgb(233, 242, 248);
         public override Color MenuItemSelectedGradientBegin =>
-            _dark ? Color.FromArgb(31, 67, 91) : Color.FromArgb(225, 240, 250);
+            _dark ? Color.FromArgb(31, 53, 69) : Color.FromArgb(233, 242, 248);
         public override Color MenuItemSelectedGradientEnd =>
-            _dark ? Color.FromArgb(25, 54, 75) : Color.FromArgb(215, 234, 247);
+            _dark ? Color.FromArgb(31, 53, 69) : Color.FromArgb(233, 242, 248);
         public override Color MenuItemPressedGradientBegin =>
-            _dark ? Color.FromArgb(18, 47, 67) : Color.FromArgb(204, 227, 243);
+            _dark ? Color.FromArgb(25, 45, 60) : Color.FromArgb(222, 235, 243);
         public override Color MenuItemPressedGradientMiddle =>
-            _dark ? Color.FromArgb(18, 47, 67) : Color.FromArgb(204, 227, 243);
+            _dark ? Color.FromArgb(25, 45, 60) : Color.FromArgb(222, 235, 243);
         public override Color MenuItemPressedGradientEnd =>
-            _dark ? Color.FromArgb(18, 47, 67) : Color.FromArgb(204, 227, 243);
+            _dark ? Color.FromArgb(25, 45, 60) : Color.FromArgb(222, 235, 243);
         public override Color ImageMarginGradientBegin => ToolStripDropDownBackground;
         public override Color ImageMarginGradientMiddle => ToolStripDropDownBackground;
         public override Color ImageMarginGradientEnd => ToolStripDropDownBackground;
@@ -533,6 +638,9 @@ public partial class App : System.Windows.Application
         ThemeManager.ThemeChanged -= OnThemeChanged;
         ThemeManager.Dispose();
         _trayMenu?.Dispose();
+        _overallStatusImage?.Dispose();
+        _prometheusStatusImage?.Dispose();
+        _grafanaStatusImage?.Dispose();
 
         if (_trayIcon is not null)
         {
