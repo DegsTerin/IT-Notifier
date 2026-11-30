@@ -760,7 +760,7 @@ The .NET 10 and Windows App SDK project restored and built successfully on the t
 
 ## 10.5. MVP scope and implementation status
 
-[IMPLEMENTED] The maintained WPF project is under `windows/IT-Notifier` (legacy technical path retained during the IT-Notifier rebrand). The separate webhook-based prototype from the `main` branch has been archived under `archive/IT-Notifier-Legacy` and is not part of the supported application. The maintained project includes:
+[IMPLEMENTED] The maintained WPF project is under `windows/IT-Notifier`, shared logic is under `windows/IT-Notifier.Core`, and automated tests are under `windows/IT-Notifier.Tests`. The separate webhook-based prototype from the `main` branch has been archived under `archive/IT-Notifier-Legacy` and is not part of the supported application. The maintained project includes:
 
 - WPF shell with separate Active alerts and Incident history tabs, local source status and system-tray menu.
 - Green/amber/red/grey tray state indicators.
@@ -1120,7 +1120,7 @@ Only introduce these directories when their contents are implemented and validat
 
 ## 14.3. Naming and intellectual property
 
-`IT-Notifier` is the repository and project name; `IT-Notifier` is the product and Windows application name. The GitHub repository rename to `IT-Notifier` is complete. The maintained application path, C# namespace, SQLite directory and Windows Credential Manager target retain their original `ITNotifier` identifiers for compatibility with the existing local database and Grafana token. The earlier webhook-based prototype is archived under `archive/IT-Notifier-Legacy`; only the maintained application is built and tested by CI.
+`IT-Notifier` is the repository, project and Windows application name. The maintained application and project paths use `IT-Notifier`; C# namespaces use the valid identifier `ITNotifier`, and the main assembly is `IT-Notifier`. On first startup, the application migrates the existing SQLite history and theme preferences from `%LOCALAPPDATA%\\Infra-Notifier` to `%LOCALAPPDATA%\\IT-Notifier`. The credential reader checks the new `IT-Notifier/Grafana` target first and falls back to `InfraNotifier/Grafana` for existing installations. The earlier webhook-based prototype is archived under `archive/IT-Notifier-Legacy`; only the maintained application is built and tested by CI.
 
 The project may take inspiration from the user experience of a system-tray notifier, but it must have:
 
