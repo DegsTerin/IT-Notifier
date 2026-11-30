@@ -638,15 +638,20 @@
                                         </DataGrid.Columns>
                                     </DataGrid>
                                 </StackPanel>
-                                <Border Background="{DynamicResource ComponentCardBackgroundBrush}"
-                                        BorderBrush="{DynamicResource ComponentCardBorderBrush}" BorderThickness="1"
+                                <Border Background="{DynamicResource IncidentActivityCardBackgroundBrush}"
+                                        BorderBrush="{DynamicResource IncidentActivityCardBorderBrush}" BorderThickness="1"
                                         CornerRadius="10" Padding="0">
                                     <Grid>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="*" />
                                         </Grid.RowDefinitions>
-                                        <Grid Margin="20,16,20,13">
+                                        <Border Grid.Row="0"
+                                                Background="{DynamicResource IncidentActivityHeaderBackgroundBrush}"
+                                                BorderBrush="{DynamicResource IncidentActivityDividerBrush}"
+                                                BorderThickness="0,0,0,1"
+                                                CornerRadius="10,10,0,0">
+                                            <Grid Margin="20,16,20,13">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
@@ -663,7 +668,8 @@
                                                     Padding="12,6" MinHeight="32">
                                                 <TextBlock Text="View history  →" FontSize="11" />
                                             </Button>
-                                        </Grid>
+                                            </Grid>
+                                        </Border>
                                         <Grid Grid.Row="1" Margin="10,0,10,12">
                                             <TextBlock x:Name="OverviewEventsEmpty"
                                                        Text="Incident activity will appear here when an alert changes state."
@@ -673,7 +679,25 @@
                                                        Margin="12" />
                                             <DataGrid x:Name="OverviewEventsGrid" Height="222" Visibility="Collapsed"
                                                       AutoGenerateColumns="False" RowHeight="40"
-                                                      HeadersVisibility="Column" AlternationCount="2">
+                                                      HeadersVisibility="Column" AlternationCount="2"
+                                                      Background="{DynamicResource IncidentActivityTableBackgroundBrush}"
+                                                      Foreground="{DynamicResource ColourTextPrimaryBrush}"
+                                                      RowBackground="{DynamicResource IncidentActivityRowBackgroundBrush}"
+                                                      AlternatingRowBackground="{DynamicResource IncidentActivityAlternatingRowBackgroundBrush}"
+                                                      HorizontalGridLinesBrush="{DynamicResource IncidentActivityDividerBrush}"
+                                                      VerticalGridLinesBrush="Transparent"
+                                                      BorderThickness="0">
+                                                <DataGrid.ColumnHeaderStyle>
+                                                    <Style TargetType="{x:Type DataGridColumnHeader}">
+                                                        <Setter Property="Background" Value="{DynamicResource IncidentActivityHeaderBackgroundBrush}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource IncidentActivityColumnHeaderForegroundBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource IncidentActivityDividerBrush}" />
+                                                        <Setter Property="BorderThickness" Value="0,0,0,1" />
+                                                        <Setter Property="Padding" Value="12,11" />
+                                                        <Setter Property="FontSize" Value="10" />
+                                                        <Setter Property="FontWeight" Value="Bold" />
+                                                    </Style>
+                                                </DataGrid.ColumnHeaderStyle>
                                                 <DataGrid.Columns>
                                                     <DataGridTextColumn Header="TIME"
                                                         Binding="{Binding OccurredAt.LocalDateTime, StringFormat={}{0:HH:mm:ss}}"
