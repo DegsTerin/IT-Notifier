@@ -12,7 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\ITNotifier\Models\**\*.cs" Link="Models\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\ITNotifier\Services\AlertStore.cs" Link="Services\AlertStore.cs" />
+    <Compile Include="..\IT-Notifier\Models\**\*.cs" Link="Models\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\IT-Notifier\Services\AlertStore.cs" Link="Services\AlertStore.cs" />
   </ItemGroup>
 </Project>

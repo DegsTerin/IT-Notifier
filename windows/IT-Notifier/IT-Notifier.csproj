@@ -21,7 +21,7 @@
   <ItemGroup>
     <Compile Remove="Models\**\*.cs" />
     <Compile Remove="Services\AlertStore.cs" />
-    <ProjectReference Include="..\ITNotifier.Core\ITNotifier.Core.csproj" />
+    <ProjectReference Include="..\IT-Notifier.Core\IT-Notifier.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
