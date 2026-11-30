@@ -1,7 +1,7 @@
-# IT-Notifier
+# Infrastructure Notifier
 
-**Product and application:** Infrastructure Notifier  
-**GitHub repository:** `IT-Notifier` (renamed from `infra-notifier`)  
+**Product and application:** IT-Notifier  
+**GitHub repository:** `IT-Notifier`   
 **Repository rename:** completed on GitHub. Canonical repository: `https://github.com/DegsTerin/IT-Notifier`.
 
 IT-Notifier is the repository and project name. Infrastructure Notifier is the Windows application and product. It is a local-first infrastructure monitoring solution. It combines Ansible, Prometheus, Grafana and Loki with a Windows desktop companion that displays monitoring status, active alerts and a local incident history.
