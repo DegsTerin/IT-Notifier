@@ -298,14 +298,16 @@
                                Value="{TemplateBinding Value}"
                                ViewportSize="{TemplateBinding ViewportSize}">
                             <Track.DecreaseRepeatButton>
-                                <RepeatButton Style="{StaticResource DarkScrollBarRepeatButtonStyle}"
+                                <RepeatButton x:Name="PART_DecreaseButton"
+                                              Style="{StaticResource DarkScrollBarRepeatButtonStyle}"
                                               Command="ScrollBar.PageUpCommand" />
                             </Track.DecreaseRepeatButton>
                             <Track.Thumb>
                                 <Thumb Style="{StaticResource DarkScrollBarThumbStyle}" />
                             </Track.Thumb>
                             <Track.IncreaseRepeatButton>
-                                <RepeatButton Style="{StaticResource DarkScrollBarRepeatButtonStyle}"
+                                <RepeatButton x:Name="PART_IncreaseButton"
+                                              Style="{StaticResource DarkScrollBarRepeatButtonStyle}"
                                               Command="ScrollBar.PageDownCommand" />
                             </Track.IncreaseRepeatButton>
                         </Track>
@@ -315,6 +317,8 @@
                             <Setter Property="Width" Value="Auto" />
                             <Setter Property="Height" Value="12" />
                             <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                            <Setter TargetName="PART_DecreaseButton" Property="Command" Value="ScrollBar.PageLeftCommand" />
+                            <Setter TargetName="PART_IncreaseButton" Property="Command" Value="ScrollBar.PageRightCommand" />
                         </Trigger>
                         <Trigger Property="Orientation" Value="Vertical">
                             <Setter Property="Width" Value="12" />
