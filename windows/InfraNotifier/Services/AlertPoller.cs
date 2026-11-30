@@ -31,6 +31,28 @@ public sealed class AlertPoller : IDisposable
         return await Task.WhenAll(prometheusTask, grafanaTask);
     }
 
+    public async Task<MonitoredEnvironmentSnapshot> PollMonitoredEnvironmentsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var uri = BuildUri(_options.PrometheusBaseUrl, "api/v1/targets?state=active");
+            using var response = await _httpClient.GetAsync(uri, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
+            return PrometheusTargetParser.Parse(json);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return MonitoredEnvironmentSnapshot.Unavailable(SafeError(ex));
+        }
+    }
+
     private async Task<AlertSourceSnapshot> FetchPrometheusAsync(CancellationToken cancellationToken)
     {
         try
