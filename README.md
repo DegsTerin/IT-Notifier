@@ -73,6 +73,7 @@ Implemented in the current branch:
 - Windows-aware System theme plus selectable Light and Dark appearances.
 - Status cards, severity-aware alert rows, incident history and manual refresh control.
 - Independent Prometheus and Grafana polling, using `GET /api/v1/alerts` and `GET /api/alertmanager/grafana/api/v2/alerts`.
+- Prometheus active-target polling through `GET /api/v1/targets?state=active`, grouping targets by the `monitor_host` label to report unique environment availability separately from API connectivity.
 - Common alert model and cross-source deduplication.
 - SQLite storage for current alert state and incident transitions.
 - Windows App SDK notification integration and configurable Windows system sounds.
