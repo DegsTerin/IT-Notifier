@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ITNotifier</RootNamespace>
-    <AssemblyName>ITNotifier.Core</AssemblyName>
+    <AssemblyName>IT-Notifier.Core</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
