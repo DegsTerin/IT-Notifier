@@ -54,7 +54,7 @@ Overall status rules:
 - **Critical / red:** an active critical alert exists while at least one source is reachable.
 - **Unknown / grey:** neither source is reachable.
 
-These transitions are implemented in the MVP. Actual alert firing, escalation, recovery and source-outage behaviour still require end-to-end tests.
+These transitions are implemented in the MVP. A controlled Windows Exporter failure/recovery cycle has been manually observed, including Critical alert display, Firing/Resolved history and return to Healthy. Notification and sound delivery were user-reported working. Cross-source deduplication, escalation, Prometheus-only alerts and Prometheus/Grafana source-outage behaviour still require dedicated end-to-end tests.
 
 ## Grafana authentication
 
@@ -176,7 +176,7 @@ dotnet test .\\windows\\InfraNotifier.Tests\\InfraNotifier.Tests.csproj --config
 dotnet build .\\windows\\InfraNotifier\\InfraNotifier.csproj --configuration Release
 ~~~
 
-GitHub Actions now runs the unit tests before building the WPF application. The manual Windows 11 acceptance sequence is in [the Windows acceptance test plan](../../docs/validation/windows-acceptance-test-plan.md). Automated test and CI results must be checked before the PR is considered ready. Native toast/sound delivery, theme switching on the target machine and the real exporter outage/recovery workflow still require interactive validation.
+GitHub Actions now runs the unit tests before building the WPF application. The manual Windows 11 acceptance sequence is in [the Windows acceptance test plan](../../docs/validation/windows-acceptance-test-plan.md). Automated test and CI results must be checked before the PR is considered ready. Native toast/sound delivery was reported working during the controlled exporter test; repeatable notification checks and theme switching on the target machine still require further interactive validation.
 
 ## Independence
 
