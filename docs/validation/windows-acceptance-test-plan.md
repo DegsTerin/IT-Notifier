@@ -1,4 +1,4 @@
-# Infrastructure Notifier acceptance test plan
+# IT-Notifier acceptance test plan
 
 **Scope:** Windows 11 desktop application, alert-state engine and local incident history.  
 **Status:** Automated tests and visual smoke checks are added to the feature branch; execution results must be recorded after the Windows build and CI run.
@@ -8,9 +8,9 @@
 Run from the repository root in PowerShell:
 
 ```powershell
-dotnet restore .\windows\InfraNotifier.Tests\InfraNotifier.Tests.csproj
-dotnet test .\windows\InfraNotifier.Tests\InfraNotifier.Tests.csproj --configuration Release
-dotnet build .\windows\InfraNotifier\InfraNotifier.csproj --configuration Release
+dotnet restore .\windows\ITNotifier.Tests\IT-Notifier.Tests.csproj
+dotnet test .\windows\ITNotifier.Tests\IT-Notifier.Tests.csproj --configuration Release
+dotnet build .\windows\ITNotifier\IT-Notifier.csproj --configuration Release
 ```
 
 The test project uses a temporary SQLite database per test. It does not open or modify the user's production history database.
@@ -26,7 +26,7 @@ Current coverage:
 
 ## 2. UI and appearance smoke tests
 
-Run Infrastructure Notifier as the normal signed-in Windows user, not as Administrator.
+Run IT-Notifier as the normal signed-in Windows user, not as Administrator.
 
 1. Start the application and confirm both Prometheus and Grafana show Connected.
 2. Select **System**, **Light** and **Dark** in the Appearance selector. Confirm text, cards, tables, tabs and status colours remain legible.
@@ -40,7 +40,7 @@ Run Infrastructure Notifier as the normal signed-in Windows user, not as Adminis
 
 This test briefly stops only the Windows Exporter service. Do not stop Prometheus or Grafana for this test.
 
-Keep Infrastructure Notifier running as the normal signed-in user. Open a separate PowerShell window **as Administrator** only for the service stop/start commands.
+Keep IT-Notifier running as the normal signed-in user. Open a separate PowerShell window **as Administrator** only for the service stop/start commands.
 
 ### Before the test
 
@@ -73,7 +73,7 @@ Wait up to 120 seconds. Prometheus scrapes every 30 seconds, Grafana evaluates t
 Expected result:
 
 - Grafana reports **Infrastructure exporter unavailable** for the Windows host.
-- Infrastructure Notifier changes to **Critical**.
+- IT-Notifier changes to **Critical**.
 - The alert appears once in **Active alerts**.
 - One new event appears in **Incident history**.
 - A native Windows notification and the configured critical sound are delivered, subject to Windows notification settings.
@@ -92,7 +92,7 @@ Wait up to 90 seconds for the next scrape, Grafana evaluation and application po
 Expected result:
 
 - The Grafana alert returns to Normal.
-- The active alert disappears from Infrastructure Notifier.
+- The active alert disappears from IT-Notifier.
 - Incident history contains a **Resolved** event for the same alert.
 - The overall status returns to Healthy if no other alerts or source failures exist.
 
