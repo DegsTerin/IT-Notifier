@@ -7,8 +7,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>InfrastructureNotifier</RootNamespace>
-    <AssemblyName>InfrastructureNotifier</AssemblyName>
+    <RootNamespace>ITNotifier</RootNamespace>
+    <AssemblyName>IT-Notifier-Legacy</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

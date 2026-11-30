@@ -1,11 +1,11 @@
 using System.Drawing;
 using System.Media;
 using System.Windows;
-using InfrastructureNotifier.Models;
-using InfrastructureNotifier.Services;
+using ITNotifier.Models;
+using ITNotifier.Services;
 using Forms = System.Windows.Forms;
 
-namespace InfrastructureNotifier;
+namespace ITNotifier;
 
 public partial class App : Application
 {
@@ -29,7 +29,7 @@ public partial class App : Application
         _trayIcon = new Forms.NotifyIcon
         {
             Icon = SystemIcons.Application,
-            Text = "Infrastructure Notifier",
+            Text = "IT-Notifier",
             Visible = true,
             ContextMenuStrip = new Forms.ContextMenuStrip()
         };
