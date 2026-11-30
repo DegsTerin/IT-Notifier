@@ -1,4 +1,4 @@
-# Infrastructure Notifier brand assets
+# IT-Notifier brand assets
 
 This directory contains the application's own mark and the vendor identity drawings used by the WPF interface.
 
@@ -28,6 +28,6 @@ The brand drawings are packaged as WPF `DrawingImage` resources in `BrandIcons.x
 
 Simple Icons distributes its icon collection under CC0, but explicitly states that its CC0 dedication does not waive any brand or trademark rights. Microsoft and Canonical also retain rights in their marks. The source notes above are not a trademark licence or legal opinion.
 
-The Windows trademark guidelines state that a trademark-use licence is required to use Windows logos, symbols or icons in covered materials. Before distributing Infrastructure Notifier outside this private lab, review the applicable Microsoft, Canonical, Prometheus and Grafana brand requirements and obtain any permissions that are necessary.
+The Windows trademark guidelines state that a trademark-use licence is required to use Windows logos, symbols or icons in covered materials. Before distributing IT-Notifier outside this private lab, review the applicable Microsoft, Canonical, Prometheus and Grafana brand requirements and obtain any permissions that are necessary.
 
 Do not recolour, distort or combine vendor marks with the IT-Notifier server-and-bell product mark. Keep brand colours confined to vendor identity; use the application semantic palette for Healthy, Warning, Critical and Unknown.

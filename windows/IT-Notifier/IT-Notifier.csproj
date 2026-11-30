@@ -8,9 +8,9 @@
     <WindowsPackageType>None</WindowsPackageType>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>InfraNotifier</RootNamespace>
-    <AssemblyName>InfraNotifier</AssemblyName>
-    <Product>Infrastructure Notifier</Product>
+    <RootNamespace>ITNotifier</RootNamespace>
+    <AssemblyName>IT-Notifier</AssemblyName>
+    <Product>IT-Notifier</Product>
     <Version>0.1.0</Version>
   </PropertyGroup>
 
@@ -21,7 +21,7 @@
   <ItemGroup>
     <Compile Remove="Models\**\*.cs" />
     <Compile Remove="Services\AlertStore.cs" />
-    <ProjectReference Include="..\InfraNotifier.Core\InfraNotifier.Core.csproj" />
+    <ProjectReference Include="..\ITNotifier.Core\ITNotifier.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
