@@ -1,10 +1,10 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
-using InfrastructureNotifier.Models;
-using InfrastructureNotifier.Services;
+using ITNotifier.Models;
+using ITNotifier.Services;
 
-namespace InfrastructureNotifier;
+namespace ITNotifier;
 
 public partial class MainWindow : Window
 {

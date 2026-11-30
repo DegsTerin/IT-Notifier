@@ -1,4 +1,4 @@
-namespace InfrastructureNotifier.Models;
+namespace ITNotifier.Models;
 
 public sealed record AlertEvent(
     string EventKey,

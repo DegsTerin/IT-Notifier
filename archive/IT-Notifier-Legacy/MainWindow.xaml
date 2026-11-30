@@ -1,7 +1,7 @@
-<Window x:Class="InfrastructureNotifier.MainWindow"
+<Window x:Class="ITNotifier.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Infrastructure Notifier"
+        Title="IT-Notifier"
         Height="620"
         Width="1000"
         MinHeight="420"
@@ -10,7 +10,7 @@
         Closing="OnClosing">
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
-            <TextBlock FontSize="24" FontWeight="SemiBold" Text="Infrastructure Notifier" />
+            <TextBlock FontSize="24" FontWeight="SemiBold" Text="IT-Notifier" />
             <TextBlock Margin="0,6,0,0" Foreground="Gray"
                        Text="Local alert receiver · Grafana and Prometheus Alertmanager" />
         </StackPanel>
