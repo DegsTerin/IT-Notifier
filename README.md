@@ -5,6 +5,13 @@ IT-Notifier is a local-first infrastructure monitoring project combining Ansible
 **Windows application:** IT-Notifier  
 **Canonical repository:** https://github.com/DegsTerin/IT-Notifier
 
+
+## Mandatory infrastructure workflow
+
+**Ansible must be prepared and validated before installing or configuring any database, monitoring platform, exporter, infrastructure service or application dependency in a new or rebuilt environment.** Remote access and connectivity must be verified for every environment in scope before deployment begins.
+
+Follow the [Ansible-first infrastructure workflow](docs/ansible-first.md). This is a prerequisite for future provisioning and changes; it does not require reinstalling the existing, operational monitoring lab.
+
 ## Architecture
 
 - **Automation:** Ansible provisions and configures the Linux monitoring stack.
