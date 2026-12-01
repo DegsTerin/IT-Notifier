@@ -101,6 +101,11 @@ public sealed class PrometheusTargetParserTests
             wsl.Services.OrderBy(item => item.Name),
             service =>
             {
+                Assert.Equal("MySQL", service.Name);
+                Assert.Equal("UNKNOWN", service.Status);
+            },
+            service =>
+            {
                 Assert.Equal("MySQL Exporter", service.Name);
                 Assert.Equal("UP", service.Status);
             },
