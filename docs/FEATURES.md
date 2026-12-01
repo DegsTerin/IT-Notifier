@@ -21,7 +21,7 @@ This document is the functional reference for preserving existing behaviour duri
 | Loki-backed Grafana alert-state history | [VALIDATED] | Alert transitions are retained in Loki. |
 | Linux host monitoring | [IMPLEMENTED] | Node Exporter on WSL2 and Hyper-V Ubuntu VM. |
 | Windows host monitoring | [IMPLEMENTED] | windows_exporter on Windows 11. |
-| Database monitoring | [PARTIAL] | MySQL 8.4 and mysqld_exporter are running in WSL2; PostgreSQL and SQL Server exporters are not yet integrated into the notifier. |
+| Database monitoring | [PARTIAL] | MySQL and PostgreSQL exporter target availability is integrated into the notifier; database-level metrics/health and SQL Server exporter integration remain incomplete. |
 | Additional database, network and application integrations | [PLANNED] | Must use suitable exporters, agents, SNMP, probes or APIs. |
 
 ## 2. Current Windows Notifier capabilities
@@ -41,7 +41,7 @@ This document is the functional reference for preserving existing behaviour duri
 | Local incident history | [IMPLEMENTED] | SQLite in LocalAppData; default retention 90 days. |
 | Source outage state preservation | [IMPLEMENTED] | Last known alerts are retained when a source becomes unavailable. Dedicated end-to-end validation remains pending. |
 | System/Light/Dark appearance | [IMPLEMENTED] | Preference is stored locally. |
-| Status-aware dashboard cards | [IMPLEMENTED] | Overall, Prometheus and Grafana; Infrastructure footprint service lists are proposed in open PR #5. |
+| Status-aware dashboard cards | [IMPLEMENTED] | Overall, Prometheus and Grafana, with service availability grouped under the WSL2, Hyper-V and Windows environments. |
 | System tray icon and context menu | [IMPLEMENTED] | Status-aware icon; closing the window hides the app to tray. |
 | Native Windows notifications | [IMPLEMENTED] | Windows App SDK AppNotificationManager; delivery was user-reported during a controlled test. |
 | Severity-specific notification sounds | [IMPLEMENTED] | Windows system sounds for critical and warning events; optional recovery sound. |
