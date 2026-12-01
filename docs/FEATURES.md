@@ -21,7 +21,7 @@ This document is the functional reference for preserving existing behaviour duri
 | Loki-backed Grafana alert-state history | [VALIDATED] | Alert transitions are retained in Loki. |
 | Linux host monitoring | [IMPLEMENTED] | Node Exporter on WSL2 and Hyper-V Ubuntu VM. |
 | Windows host monitoring | [IMPLEMENTED] | windows_exporter on Windows 11. |
-| Database monitoring | [PARTIAL] | PostgreSQL database reachability is read from `pg_up` separately from exporter availability; MySQL database-level health and SQL Server exporter integration remain incomplete. |
+| Database monitoring | [PARTIAL] | PostgreSQL (`pg_up`) and MySQL (`mysql_up`) database reachability are polled separately from their exporter availability. MySQL support is implemented in the current PR branch but still requires build and live validation; SQL Server exporter integration remains incomplete. |
 | Additional database, network and application integrations | [PLANNED] | Must use suitable exporters, agents, SNMP, probes or APIs. |
 
 ## 2. Current Windows Notifier capabilities
@@ -43,7 +43,7 @@ This document is the functional reference for preserving existing behaviour duri
 | System/Light/Dark appearance | [IMPLEMENTED] | Preference is stored locally. |
 | Status-aware dashboard cards | [IMPLEMENTED] | Overall, Prometheus and Grafana, with service availability grouped under the WSL2, Hyper-V and Windows environments. |
 | System tray icon and context menu | [IMPLEMENTED] | Status-aware icon; closing the window hides the app to tray. |
-| Native Windows notifications | [IMPLEMENTED] | Windows App SDK AppNotificationManager; delivery was user-reported during a controlled test. |
+| Native Windows notifications | [PARTIAL] | Windows App SDK AppNotificationManager is registered and invoked for incident transitions; a recent MySQL exporter incident was recorded without a user-visible notification, so delivery regression investigation and live acceptance testing remain open. |
 | Severity-specific notification sounds | [IMPLEMENTED] | Windows system sounds for critical and warning events; optional recovery sound. |
 | Global notification and sound toggles | [IMPLEMENTED] | Configurable. |
 | Manual refresh | [IMPLEMENTED] | Requests an immediate poll. |
