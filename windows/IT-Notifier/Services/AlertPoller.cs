@@ -279,7 +279,7 @@ public sealed class AlertPoller : IDisposable
             }
 
             var alerts = new List<MonitorAlert>();
-            var observedPostgresInstances = 0;
+            var observedMySqlInstances = 0;
             var now = DateTimeOffset.UtcNow;
 
             foreach (var result in results.EnumerateArray())
@@ -287,8 +287,7 @@ public sealed class AlertPoller : IDisposable
                 if (!result.TryGetProperty("metric", out var metric) ||
                     metric.ValueKind != JsonValueKind.Object ||
                     !TryGetString(metric, "job", out var job) ||
-                    (!string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase) &&
-                     !string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase)) ||
+                    !string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase) ||
                     !TryGetString(metric, "instance", out var instance) ||
                     !result.TryGetProperty("value", out var value) ||
                     value.ValueKind != JsonValueKind.Array ||
@@ -308,7 +307,7 @@ public sealed class AlertPoller : IDisposable
                     continue;
                 }
 
-                observedPostgresInstances++;
+                observedMySqlInstances++;
                 if (databaseUp == 1d)
                     continue;
 
@@ -328,7 +327,7 @@ public sealed class AlertPoller : IDisposable
                     false));
             }
 
-            if (observedPostgresInstances == 0)
+            if (observedMySqlInstances == 0)
             {
                 return new AlertSourceSnapshot(
                     "MySQL",
@@ -356,7 +355,7 @@ public sealed class AlertPoller : IDisposable
         {
             var uri = BuildUri(
                 _options.PrometheusBaseUrl,
-                "api/v1/query?query=up%7Bjob%3D~%22mysql%7Cmysql%22%7D");
+                "api/v1/query?query=up%7Bjob%3D%22mysql%22%7D");
             using var response = await _httpClient.GetAsync(uri, cancellationToken);
             response.EnsureSuccessStatusCode();
 
@@ -381,8 +380,7 @@ public sealed class AlertPoller : IDisposable
                 if (!result.TryGetProperty("metric", out var metric) ||
                     metric.ValueKind != JsonValueKind.Object ||
                     !TryGetString(metric, "job", out var job) ||
-                    (!string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase) &&
-                     !string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase)) ||
+                    !string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase) ||
                     !TryGetString(metric, "instance", out var instance) ||
                     !result.TryGetProperty("value", out var value) ||
                     value.ValueKind != JsonValueKind.Array ||
