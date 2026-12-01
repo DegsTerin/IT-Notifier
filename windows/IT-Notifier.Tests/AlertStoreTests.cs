@@ -152,6 +152,34 @@ public sealed class AlertStoreTests : IDisposable
         Assert.Equal("Resolved", Assert.Single(recovered.Changes).Transition);
     }
 
+    [Fact]
+    public void PostgreSql_exporter_outage_and_recovery_create_one_alert_and_one_resolution_event()
+    {
+        _store.ApplySnapshots([Available("PostgreSQL Exporter")]);
+
+        var exporterDown = _store.ApplySnapshots(
+        [
+            Available("PostgreSQL Exporter", CreatePostgresExporterAlert())
+        ]);
+
+        Assert.Single(exporterDown.ActiveAlerts);
+        var firing = Assert.Single(exporterDown.Changes);
+        Assert.Equal("Firing", firing.Transition);
+        Assert.Equal("PostgreSQLExporterDown", firing.Title);
+        Assert.Equal("Critical", firing.Severity);
+
+        var stillDown = _store.ApplySnapshots(
+        [
+            Available("PostgreSQL Exporter", CreatePostgresExporterAlert())
+        ]);
+        Assert.Empty(stillDown.Changes);
+        Assert.Single(stillDown.ActiveAlerts);
+
+        var recovered = _store.ApplySnapshots([Available("PostgreSQL Exporter")]);
+        Assert.Empty(recovered.ActiveAlerts);
+        Assert.Equal("Resolved", Assert.Single(recovered.Changes).Transition);
+    }
+
     public void Dispose()
     {
         try
@@ -173,6 +201,18 @@ public sealed class AlertStoreTests : IDisposable
 
     private static AlertSourceSnapshot Unavailable(string source) =>
         new(source, false, [], "Simulated endpoint outage");
+
+    private static MonitorAlert CreatePostgresExporterAlert() =>
+        new(
+            "postgres-exporter-down:172.24.112.1:9187",
+            "PostgreSQLExporterDown",
+            "Critical",
+            "Firing",
+            "PostgreSQL 18 - Ubuntu Server - Hyper-V",
+            "Prometheus cannot scrape the PostgreSQL Exporter.",
+            DateTimeOffset.UtcNow,
+            "PostgreSQL Exporter",
+            false);
 
     private static MonitorAlert CreatePostgresAlert() =>
         new(
