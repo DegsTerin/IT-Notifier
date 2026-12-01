@@ -125,6 +125,59 @@ public sealed class AlertStoreTests : IDisposable
     }
 
     [Fact]
+    public void Different_services_and_environments_keep_independent_incident_lifecycles()
+    {
+        var wslNode = CreateServiceAlert(
+            "node-exporter-down:Ubuntu 24.04 - WSL2:node:172.24.119.38:9100",
+            "NodeExporterDown",
+            "Ubuntu 24.04 - WSL2",
+            "Node Exporter",
+            "Prometheus");
+        var windowsExporter = CreateServiceAlert(
+            "windows-exporter-down:Windows 11 - Notebook:windows:192.168.1.20:9182",
+            "WindowsExporterDown",
+            "Windows 11 - Notebook",
+            "Windows Exporter",
+            "Prometheus");
+
+        _store.ApplySnapshots([Available("Prometheus"), Available("Grafana")]);
+
+        var bothFailed = _store.ApplySnapshots(
+        [
+            Available("Prometheus", wslNode, windowsExporter),
+            Available("Grafana", wslNode with { Source = "Grafana" },
+                windowsExporter with { Source = "Grafana" })
+        ]);
+
+        Assert.Equal(2, bothFailed.ActiveAlerts.Count);
+        Assert.Equal(2, bothFailed.Changes.Count);
+        Assert.All(bothFailed.Changes, item => Assert.Equal("Firing", item.Transition));
+
+        var windowsRecovered = _store.ApplySnapshots(
+        [
+            Available("Prometheus", wslNode),
+            Available("Grafana", wslNode with { Source = "Grafana" })
+        ]);
+
+        Assert.Single(windowsRecovered.ActiveAlerts);
+        var windowsResolution = Assert.Single(windowsRecovered.Changes);
+        Assert.Equal("Resolved", windowsResolution.Transition);
+        Assert.Equal("WindowsExporterDown", windowsResolution.Title);
+        Assert.Equal("Ubuntu 24.04 - WSL2", Assert.Single(windowsRecovered.ActiveAlerts).Host);
+
+        var wslRecovered = _store.ApplySnapshots(
+        [
+            Available("Prometheus"),
+            Available("Grafana")
+        ]);
+
+        Assert.Empty(wslRecovered.ActiveAlerts);
+        var wslResolution = Assert.Single(wslRecovered.Changes);
+        Assert.Equal("Resolved", wslResolution.Transition);
+        Assert.Equal("NodeExporterDown", wslResolution.Title);
+    }
+
+    [Fact]
     public void PostgreSql_down_and_recovery_create_one_alert_and_one_resolution_event()
     {
         _store.ApplySnapshots([Available("PostgreSQL")]);
@@ -201,6 +254,23 @@ public sealed class AlertStoreTests : IDisposable
 
     private static AlertSourceSnapshot Unavailable(string source) =>
         new(source, false, [], "Simulated endpoint outage");
+
+    private static MonitorAlert CreateServiceAlert(
+        string fingerprint,
+        string title,
+        string host,
+        string summary,
+        string source) =>
+        new(
+            fingerprint,
+            title,
+            "Critical",
+            "Firing",
+            host,
+            summary,
+            DateTimeOffset.UtcNow,
+            source,
+            false);
 
     private static MonitorAlert CreatePostgresExporterAlert() =>
         new(
