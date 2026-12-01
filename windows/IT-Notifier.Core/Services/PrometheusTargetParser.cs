@@ -11,7 +11,7 @@ namespace ITNotifier.Services;
 /// </summary>
 public static class PrometheusTargetParser
 {
-    public static MonitoredEnvironmentSnapshot Parse(string json, string? postgresHealthJson = null)
+    public static MonitoredEnvironmentSnapshot Parse(string json, string? postgresHealthJson = null, string? mysqlHealthJson = null)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
@@ -31,6 +31,7 @@ public static class PrometheusTargetParser
         }
 
         var postgresHealthByInstance = ParsePostgresHealth(postgresHealthJson);
+        var mysqlHealthByInstance = ParseMySqlHealth(mysqlHealthJson);
         var groupedTargets = new Dictionary<string, EnvironmentBuilder>(
             StringComparer.OrdinalIgnoreCase);
 
@@ -106,6 +107,34 @@ public static class PrometheusTargetParser
                     databaseService.IsAvailable = false;
                 }
             }
+
+            if (string.Equals(jobName, "mysql", StringComparison.OrdinalIgnoreCase))
+            {
+                const string databaseServiceName = "MySQL";
+                if (!environment.Services.TryGetValue(databaseServiceName, out var databaseService))
+                {
+                    databaseService = new ServiceBuilder();
+                    environment.Services.Add(databaseServiceName, databaseService);
+                }
+
+                if (TryGetString(labels, "instance", out var instance) &&
+                    mysqlHealthByInstance.TryGetValue(instance, out var databaseHealthy))
+                {
+                    databaseService.IsAvailable = true;
+                    databaseService.Total++;
+                    if (databaseHealthy)
+                        databaseService.Healthy++;
+
+                    environment.Total++;
+                    if (databaseHealthy)
+                        environment.Healthy++;
+                }
+                else
+                {
+                    // Missing mysql_up means database health is unknown, not DOWN.
+                    databaseService.IsAvailable = false;
+                }
+            }
         }
 
         var environments = groupedTargets
@@ -156,6 +185,51 @@ public static class PrometheusTargetParser
                 !TryGetString(metric, "job", out var job) ||
                 (!string.Equals(job, "postgres", StringComparison.OrdinalIgnoreCase) &&
                  !string.Equals(job, "postgresql", StringComparison.OrdinalIgnoreCase)) ||
+                !TryGetString(metric, "instance", out var instance) ||
+                !result.TryGetProperty("value", out var value) ||
+                value.ValueKind != JsonValueKind.Array ||
+                value.GetArrayLength() < 2)
+            {
+                continue;
+            }
+
+            var sample = value[1];
+            var sampleText = sample.ValueKind == JsonValueKind.String
+                ? sample.GetString()
+                : sample.ToString();
+
+            if (double.TryParse(sampleText, NumberStyles.Float, CultureInfo.InvariantCulture, out var numericValue))
+                healthByInstance[instance] = numericValue == 1d;
+        }
+
+        return healthByInstance;
+    }
+
+    private static IReadOnlyDictionary<string, bool> ParseMySqlHealth(string? json)
+    {
+        var healthByInstance = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(json))
+            return healthByInstance;
+
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (!TryGetString(root, "status", out var status) ||
+            !string.Equals(status, "success", StringComparison.OrdinalIgnoreCase) ||
+            !root.TryGetProperty("data", out var data) ||
+            data.ValueKind != JsonValueKind.Object ||
+            !data.TryGetProperty("result", out var results) ||
+            results.ValueKind != JsonValueKind.Array)
+        {
+            throw new InvalidDataException("Prometheus mysql_up response does not contain a successful result array.");
+        }
+
+        foreach (var result in results.EnumerateArray())
+        {
+            if (!result.TryGetProperty("metric", out var metric) ||
+                metric.ValueKind != JsonValueKind.Object ||
+                !TryGetString(metric, "job", out var job) ||
+                (!string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase) &&
+                 !string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase)) ||
                 !TryGetString(metric, "instance", out var instance) ||
                 !result.TryGetProperty("value", out var value) ||
                 value.ValueKind != JsonValueKind.Array ||
