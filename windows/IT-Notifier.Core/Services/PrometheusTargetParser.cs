@@ -274,7 +274,7 @@ public static class PrometheusTargetParser
         {
             "node" or "wsl" => "Node Exporter",
             "windows" => "Windows Exporter",
-            "mysql" => "MySQL Exporter",
+            "mysql" or "mysql-exporter" => "MySQL Exporter",
             "postgres" or "postgresql" => "PostgreSQL Exporter",
             _ => jobName
         };
