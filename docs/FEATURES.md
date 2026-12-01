@@ -21,7 +21,7 @@ This document is the functional reference for preserving existing behaviour duri
 | Loki-backed Grafana alert-state history | [VALIDATED] | Alert transitions are retained in Loki. |
 | Linux host monitoring | [IMPLEMENTED] | Node Exporter on WSL2 and Hyper-V Ubuntu VM. |
 | Windows host monitoring | [IMPLEMENTED] | windows_exporter on Windows 11. |
-| Database monitoring | [PARTIAL] | MySQL and PostgreSQL exporter target availability is integrated into the notifier; database-level metrics/health and SQL Server exporter integration remain incomplete. |
+| Database monitoring | [PARTIAL] | PostgreSQL database reachability is read from `pg_up` separately from exporter availability; MySQL database-level health and SQL Server exporter integration remain incomplete. |
 | Additional database, network and application integrations | [PLANNED] | Must use suitable exporters, agents, SNMP, probes or APIs. |
 
 ## 2. Current Windows Notifier capabilities
