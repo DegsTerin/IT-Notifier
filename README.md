@@ -62,7 +62,7 @@ Run the application as the normal signed-in user, not elevated as Administrator.
 
 - `AGENTS.md` – technical dossier and instructions for contributors and coding agents.
 - `inventory/`, `playbooks/`, `roles/` – Ansible inventory examples and automation.
-- `docs/` – design, lab and validation records.
+- `docs/` – product architecture, feature inventory, roadmap, design, lab and validation records.
 - `windows/IT-Notifier/`, `windows/IT-Notifier.Core/`, `windows/IT-Notifier.Tests/` – maintained Windows application.
 - `archive/IT-Notifier-Legacy/` – archived webhook prototype, retained for reference.
 - `.github/workflows/infra-notifier.yml` – single Windows test/build workflow.
