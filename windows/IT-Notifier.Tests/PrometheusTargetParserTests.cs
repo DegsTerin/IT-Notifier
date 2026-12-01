@@ -516,4 +516,51 @@ public sealed class PrometheusTargetParserTests
         Assert.Equal("UP", Assert.Single(wsl.Services, item => item.Name == "MySQL Exporter").Status);
         Assert.Equal("UP", Assert.Single(wsl.Services, item => item.Name == "MySQL").Status);
     }
+
+    [Fact]
+    public void Adds_mysql_database_service_when_exporter_uses_mysql_exporter_job_name()
+    {
+        const string targetsJson = """
+        {
+          "status": "success",
+          "data": {
+            "activeTargets": [
+              {
+                "labels": {
+                  "job": "mysql-exporter",
+                  "instance": "127.0.0.1:9104",
+                  "monitor_host": "MySQL - Ubuntu 24.04 - WSL2"
+                },
+                "health": "up"
+              }
+            ]
+          }
+        }
+        """;
+        const string mysqlHealthJson = """
+        {
+          "status": "success",
+          "data": {
+            "resultType": "vector",
+            "result": [
+              {
+                "metric": {
+                  "__name__": "mysql_up",
+                  "instance": "127.0.0.1:9104",
+                  "job": "mysql-exporter"
+                },
+                "value": [1796141709.774, "0"]
+              }
+            ]
+          }
+        }
+        """;
+
+        var result = PrometheusTargetParser.Parse(targetsJson, null, mysqlHealthJson);
+
+        var wsl = Assert.Single(result.Environments, item => item.Name == "Ubuntu 24.04 - WSL2");
+        Assert.Equal("UP", Assert.Single(wsl.Services, item => item.Name == "MySQL Exporter").Status);
+        Assert.Equal("DOWN", Assert.Single(wsl.Services, item => item.Name == "MySQL").Status);
+    }
+
 }
