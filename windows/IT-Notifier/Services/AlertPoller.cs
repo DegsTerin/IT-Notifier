@@ -36,12 +36,17 @@ public sealed class AlertPoller : IDisposable
     {
         try
         {
-            var uri = BuildUri(_options.PrometheusBaseUrl, "api/v1/targets?state=active");
-            using var response = await _httpClient.GetAsync(uri, cancellationToken);
-            response.EnsureSuccessStatusCode();
+            var targetsUri = BuildUri(_options.PrometheusBaseUrl, "api/v1/targets?state=active");
+            var postgresHealthUri = BuildUri(_options.PrometheusBaseUrl, "api/v1/query?query=pg_up");
 
-            var json = await response.Content.ReadAsStringAsync(cancellationToken);
-            return PrometheusTargetParser.Parse(json);
+            using var targetsResponse = await _httpClient.GetAsync(targetsUri, cancellationToken);
+            targetsResponse.EnsureSuccessStatusCode();
+            using var postgresHealthResponse = await _httpClient.GetAsync(postgresHealthUri, cancellationToken);
+            postgresHealthResponse.EnsureSuccessStatusCode();
+
+            var targetsJson = await targetsResponse.Content.ReadAsStringAsync(cancellationToken);
+            var postgresHealthJson = await postgresHealthResponse.Content.ReadAsStringAsync(cancellationToken);
+            return PrometheusTargetParser.Parse(targetsJson, postgresHealthJson);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
