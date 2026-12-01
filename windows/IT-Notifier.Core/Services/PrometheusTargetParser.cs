@@ -78,7 +78,8 @@ public static class PrometheusTargetParser
 
             // The exporter target and the database are separate health checks.
             // Keep the exporter state intact and add a database-level service state from pg_up.
-            if (string.Equals(jobName, "postgres", StringComparison.OrdinalIgnoreCase) &&
+            if ((string.Equals(jobName, "postgres", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(jobName, "postgresql", StringComparison.OrdinalIgnoreCase)) &&
                 TryGetString(labels, "instance", out var instance) &&
                 postgresHealthByInstance.TryGetValue(instance, out var databaseHealthy))
             {
@@ -142,7 +143,8 @@ public static class PrometheusTargetParser
             if (!result.TryGetProperty("metric", out var metric) ||
                 metric.ValueKind != JsonValueKind.Object ||
                 !TryGetString(metric, "job", out var job) ||
-                !string.Equals(job, "postgres", StringComparison.OrdinalIgnoreCase) ||
+                (!string.Equals(job, "postgres", StringComparison.OrdinalIgnoreCase) &&
+                 !string.Equals(job, "postgresql", StringComparison.OrdinalIgnoreCase)) ||
                 !TryGetString(metric, "instance", out var instance) ||
                 !result.TryGetProperty("value", out var value) ||
                 value.ValueKind != JsonValueKind.Array ||
