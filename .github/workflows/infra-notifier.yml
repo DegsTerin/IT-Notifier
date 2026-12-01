@@ -9,15 +9,15 @@ on:
     branches:
       - main
     paths:
-      - "windows/InfraNotifier/**"
-      - "windows/InfraNotifier.Core/**"
-      - "windows/InfraNotifier.Tests/**"
+      - "windows/IT-Notifier/**"
+      - "windows/IT-Notifier.Core/**"
+      - "windows/IT-Notifier.Tests/**"
       - ".github/workflows/infra-notifier.yml"
   pull_request:
     paths:
-      - "windows/InfraNotifier/**"
-      - "windows/InfraNotifier.Core/**"
-      - "windows/InfraNotifier.Tests/**"
+      - "windows/IT-Notifier/**"
+      - "windows/IT-Notifier.Core/**"
+      - "windows/IT-Notifier.Tests/**"
       - ".github/workflows/infra-notifier.yml"
 
 jobs:
@@ -36,19 +36,19 @@ jobs:
       - name: Restore test project and application dependencies
         shell: pwsh
         run: |
-          dotnet restore windows/InfraNotifier.Tests/InfraNotifier.Tests.csproj
+          dotnet restore windows/IT-Notifier.Tests/IT-Notifier.Tests.csproj
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet restore windows/InfraNotifier/InfraNotifier.csproj
+          dotnet restore windows/IT-Notifier/IT-Notifier.csproj
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run unit tests with hang diagnostics
-        run: dotnet test windows/InfraNotifier.Tests/InfraNotifier.Tests.csproj --configuration Release --no-restore --logger "console;verbosity=detailed" --logger "trx;LogFileName=tests.trx" --blame-hang-timeout 3m --blame-hang-dump-type mini
+        run: dotnet test windows/IT-Notifier.Tests/IT-Notifier.Tests.csproj --configuration Release --no-restore --logger "console;verbosity=detailed" --logger "trx;LogFileName=tests.trx" --blame-hang-timeout 3m --blame-hang-dump-type mini
 
       - name: Analyse testhost dump
         if: always()
         shell: pwsh
         run: |
-          $resultsPath = "windows/InfraNotifier.Tests/TestResults"
+          $resultsPath = "windows/IT-Notifier.Tests/TestResults"
           $dump = Get-ChildItem $resultsPath -Filter "*.dmp" -File -Recurse | Select-Object -First 1
           if ($null -eq $dump) {
             Write-Host "No testhost dump was generated."
@@ -72,12 +72,12 @@ jobs:
         with:
           name: it-notifier-test-diagnostics
           path: |
-            windows/InfraNotifier.Tests/TestResults/**/*.dmp
-            windows/InfraNotifier.Tests/TestResults/**/*.xml
-            windows/InfraNotifier.Tests/TestResults/**/*.trx
-            windows/InfraNotifier.Tests/TestResults/**/*.txt
+            windows/IT-Notifier.Tests/TestResults/**/*.dmp
+            windows/IT-Notifier.Tests/TestResults/**/*.xml
+            windows/IT-Notifier.Tests/TestResults/**/*.trx
+            windows/IT-Notifier.Tests/TestResults/**/*.txt
           if-no-files-found: warn
           retention-days: 7
 
       - name: Build Windows application
-        run: dotnet build windows/InfraNotifier/InfraNotifier.csproj --configuration Release --no-restore
+        run: dotnet build windows/IT-Notifier/IT-Notifier.csproj --configuration Release --no-restore
