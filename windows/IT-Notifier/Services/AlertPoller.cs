@@ -29,8 +29,13 @@ public sealed class AlertPoller : IDisposable
         var prometheusTask = FetchPrometheusAsync(cancellationToken);
         var grafanaTask = FetchGrafanaAsync(cancellationToken);
         var postgresTask = FetchPostgresHealthAsync(cancellationToken);
+        var postgresExporterTask = FetchPostgresExporterHealthAsync(cancellationToken);
 
-        return await Task.WhenAll(prometheusTask, grafanaTask, postgresTask);
+        return await Task.WhenAll(
+            prometheusTask,
+            grafanaTask,
+            postgresTask,
+            postgresExporterTask);
     }
 
     public async Task<MonitoredEnvironmentSnapshot> PollMonitoredEnvironmentsAsync(
@@ -148,6 +153,100 @@ public sealed class AlertPoller : IDisposable
         catch (Exception ex)
         {
             return new AlertSourceSnapshot("PostgreSQL", false, [], SafeError(ex));
+        }
+    }
+
+    private async Task<AlertSourceSnapshot> FetchPostgresExporterHealthAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var uri = BuildUri(
+                _options.PrometheusBaseUrl,
+                "api/v1/query?query=up%7Bjob%3D~%22postgres%7Cpostgresql%22%7D");
+            using var response = await _httpClient.GetAsync(uri, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+
+            var root = document.RootElement;
+            if (GetString(root, "status") != "success" ||
+                !root.TryGetProperty("data", out var data) ||
+                !data.TryGetProperty("result", out var results) ||
+                results.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidDataException("Prometheus returned an invalid PostgreSQL exporter health response.");
+            }
+
+            var alerts = new List<MonitorAlert>();
+            var observedInstances = 0;
+            var now = DateTimeOffset.UtcNow;
+
+            foreach (var result in results.EnumerateArray())
+            {
+                if (!result.TryGetProperty("metric", out var metric) ||
+                    metric.ValueKind != JsonValueKind.Object ||
+                    !TryGetString(metric, "job", out var job) ||
+                    (!string.Equals(job, "postgres", StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(job, "postgresql", StringComparison.OrdinalIgnoreCase)) ||
+                    !TryGetString(metric, "instance", out var instance) ||
+                    !result.TryGetProperty("value", out var value) ||
+                    value.ValueKind != JsonValueKind.Array ||
+                    value.GetArrayLength() < 2)
+                {
+                    continue;
+                }
+
+                var sample = value[1];
+                var sampleText = sample.ValueKind == JsonValueKind.String
+                    ? sample.GetString()
+                    : sample.ToString();
+
+                if (!double.TryParse(sampleText, NumberStyles.Float, CultureInfo.InvariantCulture, out var exporterUp) ||
+                    (exporterUp != 0d && exporterUp != 1d))
+                {
+                    continue;
+                }
+
+                observedInstances++;
+                if (exporterUp == 1d)
+                    continue;
+
+                var host = TryGetString(metric, "monitor_host", out var monitorHost)
+                    ? monitorHost
+                    : instance;
+
+                alerts.Add(new MonitorAlert(
+                    "postgres-exporter-down:" + instance,
+                    "PostgreSQLExporterDown",
+                    "Critical",
+                    "Firing",
+                    host,
+                    "Prometheus cannot scrape the PostgreSQL Exporter. Database health is unknown until the exporter recovers.",
+                    now,
+                    "PostgreSQL Exporter",
+                    false));
+            }
+
+            if (observedInstances == 0)
+            {
+                return new AlertSourceSnapshot(
+                    "PostgreSQL Exporter",
+                    false,
+                    [],
+                    "Prometheus did not return any up samples for the configured PostgreSQL exporter jobs.");
+            }
+
+            return new AlertSourceSnapshot("PostgreSQL Exporter", true, alerts, null);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new AlertSourceSnapshot("PostgreSQL Exporter", false, [], SafeError(ex));
         }
     }
 
