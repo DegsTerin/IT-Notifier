@@ -64,6 +64,54 @@ public sealed class PrometheusTargetParserTests
     }
 
     [Fact]
+    public void Groups_mysql_exporter_under_its_parent_wsl_environment()
+    {
+        const string json = """
+        {
+          "status": "success",
+          "data": {
+            "activeTargets": [
+              {
+                "labels": { "job": "wsl", "monitor_host": "Ubuntu 24.04 - WSL2" },
+                "health": "up"
+              },
+              {
+                "labels": { "job": "mysql", "monitor_host": "MySQL - Ubuntu 24.04 - WSL2" },
+                "health": "up"
+              },
+              {
+                "labels": { "job": "windows", "monitor_host": "Windows 11 - Notebook" },
+                "health": "up"
+              }
+            ]
+          }
+        }
+        """;
+
+        var result = PrometheusTargetParser.Parse(json);
+
+        Assert.Equal(2, result.TotalCount);
+        Assert.DoesNotContain(result.Environments, item =>
+            item.Name == "MySQL - Ubuntu 24.04 - WSL2");
+
+        var wsl = Assert.Single(result.Environments, item => item.Name == "Ubuntu 24.04 - WSL2");
+        Assert.Equal(2, wsl.TargetCount);
+        Assert.Equal(2, wsl.HealthyTargetCount);
+        Assert.Collection(
+            wsl.Services.OrderBy(item => item.Name),
+            service =>
+            {
+                Assert.Equal("MySQL Exporter", service.Name);
+                Assert.Equal("UP", service.Status);
+            },
+            service =>
+            {
+                Assert.Equal("Node Exporter", service.Name);
+                Assert.Equal("UP", service.Status);
+            });
+    }
+
+    [Fact]
     public void Ignores_active_targets_without_monitor_host_label()
     {
         const string json = """

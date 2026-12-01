@@ -35,11 +35,27 @@ public sealed record AlertStateSnapshot(
     IReadOnlyList<MonitorAlert> ActiveAlerts,
     IReadOnlyList<AlertEvent> Changes);
 
+public sealed record MonitoredServiceState(
+    string Name,
+    int TargetCount,
+    int HealthyTargetCount)
+{
+    public string Status => TargetCount <= 0
+        ? "UNKNOWN"
+        : HealthyTargetCount == TargetCount
+            ? "UP"
+            : HealthyTargetCount > 0
+                ? "DEGRADED"
+                : "DOWN";
+}
+
 public sealed record MonitoredEnvironmentState(
     string Name,
     int TargetCount,
     int HealthyTargetCount)
 {
+    public IReadOnlyList<MonitoredServiceState> Services { get; init; } = [];
+
     public bool IsOnline => HealthyTargetCount > 0;
 
     public bool IsHealthy => TargetCount > 0 && HealthyTargetCount == TargetCount;
