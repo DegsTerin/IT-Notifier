@@ -108,7 +108,9 @@ public static class PrometheusTargetParser
                 }
             }
 
-            if (string.Equals(jobName, "mysql", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(jobName, "mysql", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(jobName, "mysql-exporter", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(serviceName, "MySQL Exporter", StringComparison.OrdinalIgnoreCase))
             {
                 const string databaseServiceName = "MySQL";
                 if (!environment.Services.TryGetValue(databaseServiceName, out var databaseService))
@@ -228,7 +230,8 @@ public static class PrometheusTargetParser
             if (!result.TryGetProperty("metric", out var metric) ||
                 metric.ValueKind != JsonValueKind.Object ||
                 !TryGetString(metric, "job", out var job) ||
-                !string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase) ||
+                (!string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase) &&
+                 !string.Equals(job, "mysql-exporter", StringComparison.OrdinalIgnoreCase)) ||
                 !TryGetString(metric, "instance", out var instance) ||
                 !result.TryGetProperty("value", out var value) ||
                 value.ValueKind != JsonValueKind.Array ||
