@@ -124,7 +124,7 @@ public sealed class AlertPoller : IDisposable
                     : instance;
 
                 alerts.Add(new MonitorAlert(
-                    "postgres-database-down:" + instance,
+                    "postgres-database-down:" + host + ":" + job + ":" + instance,
                     "PostgreSQLDatabaseDown",
                     "Critical",
                     "Firing",
@@ -218,7 +218,7 @@ public sealed class AlertPoller : IDisposable
                     : instance;
 
                 alerts.Add(new MonitorAlert(
-                    "postgres-exporter-down:" + instance,
+                    "postgres-exporter-down:" + host + ":" + job + ":" + instance,
                     "PostgreSQLExporterDown",
                     "Critical",
                     "Firing",
