@@ -97,10 +97,19 @@ public static class PrometheusTargetParser
 
     private static string ResolveEnvironmentName(string monitorHost)
     {
-        const string mysqlEnvironmentPrefix = "MySQL - ";
-        return monitorHost.StartsWith(mysqlEnvironmentPrefix, StringComparison.OrdinalIgnoreCase)
-            ? monitorHost[mysqlEnvironmentPrefix.Length..].Trim()
-            : monitorHost;
+        string[] exporterPrefixes =
+        [
+            "MySQL - ",
+            "PostgreSQL 18 - ",
+            "PostgreSQL - "
+        ];
+
+        var prefix = exporterPrefixes.FirstOrDefault(item =>
+            monitorHost.StartsWith(item, StringComparison.OrdinalIgnoreCase));
+
+        return prefix is null
+            ? monitorHost
+            : monitorHost[prefix.Length..].Trim();
     }
 
     private static string ResolveServiceName(string jobName) =>
@@ -109,6 +118,7 @@ public static class PrometheusTargetParser
             "node" or "wsl" => "Node Exporter",
             "windows" => "Windows Exporter",
             "mysql" => "MySQL Exporter",
+            "postgres" or "postgresql" => "PostgreSQL Exporter",
             _ => jobName
         };
 

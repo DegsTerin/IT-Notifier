@@ -112,6 +112,48 @@ public sealed class PrometheusTargetParserTests
     }
 
     [Fact]
+    public void Groups_postgresql_exporter_under_its_parent_hyperv_environment()
+    {
+        const string json = """
+        {
+          "status": "success",
+          "data": {
+            "activeTargets": [
+              {
+                "labels": { "job": "node", "monitor_host": "Ubuntu Server - Hyper-V" },
+                "health": "up"
+              },
+              {
+                "labels": { "job": "postgres", "monitor_host": "PostgreSQL 18 - Ubuntu Server - Hyper-V" },
+                "health": "up"
+              }
+            ]
+          }
+        }
+        """;
+
+        var result = PrometheusTargetParser.Parse(json);
+
+        Assert.Equal(1, result.TotalCount);
+        var hyperV = Assert.Single(result.Environments, item =>
+            item.Name == "Ubuntu Server - Hyper-V");
+        Assert.Equal(2, hyperV.TargetCount);
+        Assert.Equal(2, hyperV.HealthyTargetCount);
+        Assert.Collection(
+            hyperV.Services.OrderBy(item => item.Name),
+            service =>
+            {
+                Assert.Equal("Node Exporter", service.Name);
+                Assert.Equal("UP", service.Status);
+            },
+            service =>
+            {
+                Assert.Equal("PostgreSQL Exporter", service.Name);
+                Assert.Equal("UP", service.Status);
+            });
+    }
+
+    [Fact]
     public void Ignores_active_targets_without_monitor_host_label()
     {
         const string json = """
