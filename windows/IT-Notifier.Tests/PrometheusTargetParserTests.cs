@@ -380,4 +380,135 @@ public sealed class PrometheusTargetParserTests
         Assert.Throws<InvalidDataException>(() => PrometheusTargetParser.Parse(unsuccessful));
         Assert.Throws<InvalidDataException>(() => PrometheusTargetParser.Parse(malformed));
     }
+
+
+    [Fact]
+    public void Reports_mysql_down_when_exporter_is_up_and_mysql_up_is_zero()
+    {
+        const string targetsJson = """
+        {
+          "status": "success",
+          "data": {
+            "activeTargets": [
+              {
+                "labels": {
+                  "job": "mysql",
+                  "instance": "127.0.0.1:9104",
+                  "monitor_host": "MySQL - Ubuntu 24.04 - WSL2"
+                },
+                "health": "up"
+              }
+            ]
+          }
+        }
+        """;
+        const string mysqlHealthJson = """
+        {
+          "status": "success",
+          "data": {
+            "resultType": "vector",
+            "result": [
+              {
+                "metric": {
+                  "__name__": "mysql_up",
+                  "instance": "127.0.0.1:9104",
+                  "job": "mysql"
+                },
+                "value": [1796141709.774, "0"]
+              }
+            ]
+          }
+        }
+        """;
+
+        var result = PrometheusTargetParser.Parse(targetsJson, null, mysqlHealthJson);
+
+        var wsl = Assert.Single(result.Environments, item => item.Name == "Ubuntu 24.04 - WSL2");
+        Assert.Equal(2, wsl.TargetCount);
+        Assert.Equal(1, wsl.HealthyTargetCount);
+        Assert.Equal("UP", Assert.Single(wsl.Services, item => item.Name == "MySQL Exporter").Status);
+        Assert.Equal("DOWN", Assert.Single(wsl.Services, item => item.Name == "MySQL").Status);
+    }
+
+    [Fact]
+    public void Keeps_mysql_unknown_when_exporter_is_down_and_mysql_up_is_missing()
+    {
+        const string targetsJson = """
+        {
+          "status": "success",
+          "data": {
+            "activeTargets": [
+              {
+                "labels": {
+                  "job": "mysql",
+                  "instance": "127.0.0.1:9104",
+                  "monitor_host": "MySQL - Ubuntu 24.04 - WSL2"
+                },
+                "health": "down"
+              }
+            ]
+          }
+        }
+        """;
+        const string mysqlHealthJson = """
+        {
+          "status": "success",
+          "data": { "resultType": "vector", "result": [] }
+        }
+        """;
+
+        var result = PrometheusTargetParser.Parse(targetsJson, null, mysqlHealthJson);
+
+        var wsl = Assert.Single(result.Environments, item => item.Name == "Ubuntu 24.04 - WSL2");
+        Assert.Equal("DOWN", Assert.Single(wsl.Services, item => item.Name == "MySQL Exporter").Status);
+        Assert.Equal("UNKNOWN", Assert.Single(wsl.Services, item => item.Name == "MySQL").Status);
+    }
+
+    [Fact]
+    public void Reports_mysql_up_when_exporter_and_mysql_up_are_healthy()
+    {
+        const string targetsJson = """
+        {
+          "status": "success",
+          "data": {
+            "activeTargets": [
+              {
+                "labels": {
+                  "job": "mysql",
+                  "instance": "127.0.0.1:9104",
+                  "monitor_host": "MySQL - Ubuntu 24.04 - WSL2"
+                },
+                "health": "up"
+              }
+            ]
+          }
+        }
+        """;
+        const string mysqlHealthJson = """
+        {
+          "status": "success",
+          "data": {
+            "resultType": "vector",
+            "result": [
+              {
+                "metric": {
+                  "__name__": "mysql_up",
+                  "instance": "127.0.0.1:9104",
+                  "job": "mysql"
+                },
+                "value": [1796141709.774, "1"]
+              }
+            ]
+          }
+        }
+        """;
+
+        var result = PrometheusTargetParser.Parse(targetsJson, null, mysqlHealthJson);
+
+        var wsl = Assert.Single(result.Environments, item => item.Name == "Ubuntu 24.04 - WSL2");
+        Assert.Equal(2, wsl.TargetCount);
+        Assert.Equal(2, wsl.HealthyTargetCount);
+        Assert.Equal("UP", Assert.Single(wsl.Services, item => item.Name == "MySQL Exporter").Status);
+        Assert.Equal("UP", Assert.Single(wsl.Services, item => item.Name == "MySQL").Status);
+    }
 }
