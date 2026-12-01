@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using ITNotifier.Models;
@@ -10,7 +11,7 @@ namespace ITNotifier.Services;
 /// </summary>
 public static class PrometheusTargetParser
 {
-    public static MonitoredEnvironmentSnapshot Parse(string json)
+    public static MonitoredEnvironmentSnapshot Parse(string json, string? postgresHealthJson = null)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
@@ -29,6 +30,7 @@ public static class PrometheusTargetParser
             throw new InvalidDataException("Prometheus targets response does not contain an activeTargets array.");
         }
 
+        var postgresHealthByInstance = ParsePostgresHealth(postgresHealthJson);
         var groupedTargets = new Dictionary<string, EnvironmentBuilder>(
             StringComparer.OrdinalIgnoreCase);
 
@@ -73,6 +75,28 @@ public static class PrometheusTargetParser
             service.Total++;
             if (healthy)
                 service.Healthy++;
+
+            // The exporter target and the database are separate health checks.
+            // Keep the exporter state intact and add a database-level service state from pg_up.
+            if (string.Equals(jobName, "postgres", StringComparison.OrdinalIgnoreCase) &&
+                TryGetString(labels, "instance", out var instance) &&
+                postgresHealthByInstance.TryGetValue(instance, out var databaseHealthy))
+            {
+                const string databaseServiceName = "PostgreSQL";
+                if (!environment.Services.TryGetValue(databaseServiceName, out var databaseService))
+                {
+                    databaseService = new ServiceBuilder();
+                    environment.Services.Add(databaseServiceName, databaseService);
+                }
+
+                environment.Total++;
+                if (databaseHealthy)
+                    environment.Healthy++;
+
+                databaseService.Total++;
+                if (databaseHealthy)
+                    databaseService.Healthy++;
+            }
         }
 
         var environments = groupedTargets
@@ -93,6 +117,50 @@ public static class PrometheusTargetParser
             .ToArray();
 
         return new MonitoredEnvironmentSnapshot(true, environments, null);
+    }
+
+    private static IReadOnlyDictionary<string, bool> ParsePostgresHealth(string? json)
+    {
+        var healthByInstance = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(json))
+            return healthByInstance;
+
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (!TryGetString(root, "status", out var status) ||
+            !string.Equals(status, "success", StringComparison.OrdinalIgnoreCase) ||
+            !root.TryGetProperty("data", out var data) ||
+            data.ValueKind != JsonValueKind.Object ||
+            !data.TryGetProperty("result", out var results) ||
+            results.ValueKind != JsonValueKind.Array)
+        {
+            throw new InvalidDataException("Prometheus pg_up response does not contain a successful result array.");
+        }
+
+        foreach (var result in results.EnumerateArray())
+        {
+            if (!result.TryGetProperty("metric", out var metric) ||
+                metric.ValueKind != JsonValueKind.Object ||
+                !TryGetString(metric, "job", out var job) ||
+                !string.Equals(job, "postgres", StringComparison.OrdinalIgnoreCase) ||
+                !TryGetString(metric, "instance", out var instance) ||
+                !result.TryGetProperty("value", out var value) ||
+                value.ValueKind != JsonValueKind.Array ||
+                value.GetArrayLength() < 2)
+            {
+                continue;
+            }
+
+            var sample = value[1];
+            var sampleText = sample.ValueKind == JsonValueKind.String
+                ? sample.GetString()
+                : sample.ToString();
+
+            if (double.TryParse(sampleText, NumberStyles.Float, CultureInfo.InvariantCulture, out var numericValue))
+                healthByInstance[instance] = numericValue == 1d;
+        }
+
+        return healthByInstance;
     }
 
     private static string ResolveEnvironmentName(string monitorHost)
