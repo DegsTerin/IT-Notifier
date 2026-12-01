@@ -228,8 +228,7 @@ public static class PrometheusTargetParser
             if (!result.TryGetProperty("metric", out var metric) ||
                 metric.ValueKind != JsonValueKind.Object ||
                 !TryGetString(metric, "job", out var job) ||
-                (!string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase) &&
-                 !string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase)) ||
+                !string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase) ||
                 !TryGetString(metric, "instance", out var instance) ||
                 !result.TryGetProperty("value", out var value) ||
                 value.ValueKind != JsonValueKind.Array ||
