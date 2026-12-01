@@ -148,6 +148,11 @@ public sealed class PrometheusTargetParserTests
             },
             service =>
             {
+                Assert.Equal("PostgreSQL", service.Name);
+                Assert.Equal("UNKNOWN", service.Status);
+            },
+            service =>
+            {
                 Assert.Equal("PostgreSQL Exporter", service.Name);
                 Assert.Equal("UP", service.Status);
             });
