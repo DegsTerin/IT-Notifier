@@ -78,10 +78,8 @@ public static class PrometheusTargetParser
 
             // The exporter target and the database are separate health checks.
             // Keep the exporter state intact and add a database-level service state from pg_up.
-            if ((string.Equals(jobName, "postgres", StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(jobName, "postgresql", StringComparison.OrdinalIgnoreCase)) &&
-                TryGetString(labels, "instance", out var instance) &&
-                postgresHealthByInstance.TryGetValue(instance, out var databaseHealthy))
+            if (string.Equals(jobName, "postgres", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(jobName, "postgresql", StringComparison.OrdinalIgnoreCase))
             {
                 const string databaseServiceName = "PostgreSQL";
                 if (!environment.Services.TryGetValue(databaseServiceName, out var databaseService))
@@ -90,13 +88,23 @@ public static class PrometheusTargetParser
                     environment.Services.Add(databaseServiceName, databaseService);
                 }
 
-                environment.Total++;
-                if (databaseHealthy)
-                    environment.Healthy++;
+                if (TryGetString(labels, "instance", out var instance) &&
+                    postgresHealthByInstance.TryGetValue(instance, out var databaseHealthy))
+                {
+                    databaseService.IsAvailable = true;
+                    databaseService.Total++;
+                    if (databaseHealthy)
+                        databaseService.Healthy++;
 
-                databaseService.Total++;
-                if (databaseHealthy)
-                    databaseService.Healthy++;
+                    environment.Total++;
+                    if (databaseHealthy)
+                        environment.Healthy++;
+                }
+                else
+                {
+                    // Keep the database visible without treating missing exporter metrics as a database failure.
+                    databaseService.IsAvailable = false;
+                }
             }
         }
 
@@ -112,7 +120,10 @@ public static class PrometheusTargetParser
                     .Select(service => new MonitoredServiceState(
                         service.Key,
                         service.Value.Total,
-                        service.Value.Healthy))
+                        service.Value.Healthy)
+                    {
+                        IsAvailable = service.Value.IsAvailable
+                    })
                     .ToArray()
             })
             .ToArray();
@@ -218,5 +229,6 @@ public static class PrometheusTargetParser
     {
         public int Total { get; set; }
         public int Healthy { get; set; }
+        public bool IsAvailable { get; set; } = true;
     }
 }
