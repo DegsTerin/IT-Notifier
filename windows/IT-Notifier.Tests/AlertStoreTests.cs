@@ -233,6 +233,47 @@ public sealed class AlertStoreTests : IDisposable
         Assert.Equal("Resolved", Assert.Single(recovered.Changes).Transition);
     }
 
+
+    [Fact]
+    public void MySql_database_down_and_recovery_create_one_alert_and_one_resolution_event()
+    {
+        _store.ApplySnapshots([Available("MySQL")]);
+
+        var down = _store.ApplySnapshots([Available("MySQL", CreateMySqlAlert())]);
+        Assert.Single(down.ActiveAlerts);
+        var firing = Assert.Single(down.Changes);
+        Assert.Equal("Firing", firing.Transition);
+        Assert.Equal("MySQLDatabaseDown", firing.Title);
+
+        var stillDown = _store.ApplySnapshots([Available("MySQL", CreateMySqlAlert())]);
+        Assert.Empty(stillDown.Changes);
+        Assert.Single(stillDown.ActiveAlerts);
+
+        var recovered = _store.ApplySnapshots([Available("MySQL")]);
+        Assert.Empty(recovered.ActiveAlerts);
+        Assert.Equal("Resolved", Assert.Single(recovered.Changes).Transition);
+    }
+
+    [Fact]
+    public void MySql_exporter_down_and_recovery_create_one_alert_and_one_resolution_event()
+    {
+        _store.ApplySnapshots([Available("MySQL Exporter")]);
+
+        var down = _store.ApplySnapshots([Available("MySQL Exporter", CreateMySqlExporterAlert())]);
+        Assert.Single(down.ActiveAlerts);
+        var firing = Assert.Single(down.Changes);
+        Assert.Equal("Firing", firing.Transition);
+        Assert.Equal("MySQLExporterDown", firing.Title);
+
+        var stillDown = _store.ApplySnapshots([Available("MySQL Exporter", CreateMySqlExporterAlert())]);
+        Assert.Empty(stillDown.Changes);
+        Assert.Single(stillDown.ActiveAlerts);
+
+        var recovered = _store.ApplySnapshots([Available("MySQL Exporter")]);
+        Assert.Empty(recovered.ActiveAlerts);
+        Assert.Equal("Resolved", Assert.Single(recovered.Changes).Transition);
+    }
+
     public void Dispose()
     {
         try
@@ -270,6 +311,30 @@ public sealed class AlertStoreTests : IDisposable
             summary,
             DateTimeOffset.UtcNow,
             source,
+            false);
+
+    private static MonitorAlert CreateMySqlExporterAlert() =>
+        new(
+            "mysql-exporter-down:MySQL - Ubuntu 24.04 - WSL2:mysql:127.0.0.1:9104",
+            "MySQLExporterDown",
+            "Critical",
+            "Firing",
+            "MySQL - Ubuntu 24.04 - WSL2",
+            "Prometheus cannot scrape the MySQL Exporter.",
+            DateTimeOffset.UtcNow,
+            "MySQL Exporter",
+            false);
+
+    private static MonitorAlert CreateMySqlAlert() =>
+        new(
+            "mysql-database-down:MySQL - Ubuntu 24.04 - WSL2:mysql:127.0.0.1:9104",
+            "MySQLDatabaseDown",
+            "Critical",
+            "Firing",
+            "MySQL - Ubuntu 24.04 - WSL2",
+            "MySQL is not accepting connections (mysql_up = 0).",
+            DateTimeOffset.UtcNow,
+            "MySQL",
             false);
 
     private static MonitorAlert CreatePostgresExporterAlert() =>
