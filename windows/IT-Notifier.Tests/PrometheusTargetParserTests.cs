@@ -154,6 +154,114 @@ public sealed class PrometheusTargetParserTests
     }
 
     [Fact]
+    public void Reports_postgresql_down_when_exporter_is_up_and_pg_up_is_zero()
+    {
+        const string targetsJson = """
+        {
+          "status": "success",
+          "data": {
+            "activeTargets": [
+              {
+                "labels": {
+                  "job": "postgres",
+                  "instance": "172.24.112.1:9187",
+                  "monitor_host": "PostgreSQL 18 - Ubuntu Server - Hyper-V"
+                },
+                "health": "up"
+              }
+            ]
+          }
+        }
+        """;
+        const string postgresHealthJson = """
+        {
+          "status": "success",
+          "data": {
+            "resultType": "vector",
+            "result": [
+              {
+                "metric": {
+                  "__name__": "pg_up",
+                  "instance": "172.24.112.1:9187",
+                  "job": "postgres"
+                },
+                "value": [1796125924.582, "0"]
+              }
+            ]
+          }
+        }
+        """;
+
+        var result = PrometheusTargetParser.Parse(targetsJson, postgresHealthJson);
+
+        var hyperV = Assert.Single(result.Environments, item =>
+            item.Name == "Ubuntu Server - Hyper-V");
+        Assert.Equal(2, hyperV.TargetCount);
+        Assert.Equal(1, hyperV.HealthyTargetCount);
+        Assert.True(hyperV.IsOnline);
+        Assert.True(hyperV.IsDegraded);
+
+        var exporter = Assert.Single(hyperV.Services, item => item.Name == "PostgreSQL Exporter");
+        Assert.Equal("UP", exporter.Status);
+
+        var database = Assert.Single(hyperV.Services, item => item.Name == "PostgreSQL");
+        Assert.Equal("DOWN", database.Status);
+    }
+
+    [Fact]
+    public void Reports_postgresql_up_when_exporter_and_pg_up_are_healthy()
+    {
+        const string targetsJson = """
+        {
+          "status": "success",
+          "data": {
+            "activeTargets": [
+              {
+                "labels": {
+                  "job": "postgres",
+                  "instance": "172.24.112.1:9187",
+                  "monitor_host": "PostgreSQL 18 - Ubuntu Server - Hyper-V"
+                },
+                "health": "up"
+              }
+            ]
+          }
+        }
+        """;
+        const string postgresHealthJson = """
+        {
+          "status": "success",
+          "data": {
+            "resultType": "vector",
+            "result": [
+              {
+                "metric": {
+                  "__name__": "pg_up",
+                  "instance": "172.24.112.1:9187",
+                  "job": "postgres"
+                },
+                "value": [1796125924.582, "1"]
+              }
+            ]
+          }
+        }
+        """;
+
+        var result = PrometheusTargetParser.Parse(targetsJson, postgresHealthJson);
+
+        var hyperV = Assert.Single(result.Environments, item =>
+            item.Name == "Ubuntu Server - Hyper-V");
+        Assert.Equal(2, hyperV.TargetCount);
+        Assert.Equal(2, hyperV.HealthyTargetCount);
+        Assert.True(hyperV.IsHealthy);
+
+        Assert.Equal("UP", Assert.Single(hyperV.Services, item =>
+            item.Name == "PostgreSQL Exporter").Status);
+        Assert.Equal("UP", Assert.Single(hyperV.Services, item =>
+            item.Name == "PostgreSQL").Status);
+    }
+
+    [Fact]
     public void Ignores_active_targets_without_monitor_host_label()
     {
         const string json = """
