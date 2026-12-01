@@ -262,6 +262,75 @@ public sealed class PrometheusTargetParserTests
     }
 
     [Fact]
+    public void Keeps_postgresql_visible_as_unknown_when_exporter_is_down_and_pg_up_is_missing()
+    {
+        const string targetsJson = """
+        {
+          "status": "success",
+          "data": {
+            "activeTargets": [
+              {
+                "labels": {
+                  "job": "postgres",
+                  "instance": "172.24.112.1:9187",
+                  "monitor_host": "PostgreSQL 18 - Ubuntu Server - Hyper-V"
+                },
+                "health": "down"
+              }
+            ]
+          }
+        }
+        """;
+        const string postgresHealthJson = """
+        {
+          "status": "success",
+          "data": { "resultType": "vector", "result": [] }
+        }
+        """;
+
+        var result = PrometheusTargetParser.Parse(targetsJson, postgresHealthJson);
+
+        var hyperV = Assert.Single(result.Environments, item =>
+            item.Name == "Ubuntu Server - Hyper-V");
+        Assert.False(hyperV.IsHealthy);
+        Assert.Equal("DOWN", Assert.Single(hyperV.Services, item =>
+            item.Name == "PostgreSQL Exporter").Status);
+        Assert.Equal("UNKNOWN", Assert.Single(hyperV.Services, item =>
+            item.Name == "PostgreSQL").Status);
+    }
+
+    [Fact]
+    public void Keeps_postgresql_unknown_when_pg_up_query_is_unavailable()
+    {
+        const string targetsJson = """
+        {
+          "status": "success",
+          "data": {
+            "activeTargets": [
+              {
+                "labels": {
+                  "job": "postgres",
+                  "instance": "172.24.112.1:9187",
+                  "monitor_host": "PostgreSQL 18 - Ubuntu Server - Hyper-V"
+                },
+                "health": "up"
+              }
+            ]
+          }
+        }
+        """;
+
+        var result = PrometheusTargetParser.Parse(targetsJson);
+
+        var hyperV = Assert.Single(result.Environments, item =>
+            item.Name == "Ubuntu Server - Hyper-V");
+        Assert.Equal("UP", Assert.Single(hyperV.Services, item =>
+            item.Name == "PostgreSQL Exporter").Status);
+        Assert.Equal("UNKNOWN", Assert.Single(hyperV.Services, item =>
+            item.Name == "PostgreSQL").Status);
+    }
+
+    [Fact]
     public void Ignores_active_targets_without_monitor_host_label()
     {
         const string json = """
