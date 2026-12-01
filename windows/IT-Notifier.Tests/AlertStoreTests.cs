@@ -124,6 +124,34 @@ public sealed class AlertStoreTests : IDisposable
         Assert.Equal("Firing", Assert.Single(result.Changes).Transition);
     }
 
+    [Fact]
+    public void PostgreSql_down_and_recovery_create_one_alert_and_one_resolution_event()
+    {
+        _store.ApplySnapshots([Available("PostgreSQL")]);
+
+        var down = _store.ApplySnapshots(
+        [
+            Available("PostgreSQL", CreatePostgresAlert())
+        ]);
+
+        Assert.Single(down.ActiveAlerts);
+        var firing = Assert.Single(down.Changes);
+        Assert.Equal("Firing", firing.Transition);
+        Assert.Equal("PostgreSQLDatabaseDown", firing.Title);
+        Assert.Equal("Critical", firing.Severity);
+
+        var stillDown = _store.ApplySnapshots(
+        [
+            Available("PostgreSQL", CreatePostgresAlert())
+        ]);
+        Assert.Empty(stillDown.Changes);
+        Assert.Single(stillDown.ActiveAlerts);
+
+        var recovered = _store.ApplySnapshots([Available("PostgreSQL")]);
+        Assert.Empty(recovered.ActiveAlerts);
+        Assert.Equal("Resolved", Assert.Single(recovered.Changes).Transition);
+    }
+
     public void Dispose()
     {
         try
@@ -145,6 +173,18 @@ public sealed class AlertStoreTests : IDisposable
 
     private static AlertSourceSnapshot Unavailable(string source) =>
         new(source, false, [], "Simulated endpoint outage");
+
+    private static MonitorAlert CreatePostgresAlert() =>
+        new(
+            "postgres-database-down:172.24.112.1:9187",
+            "PostgreSQLDatabaseDown",
+            "Critical",
+            "Firing",
+            "172.24.112.1:9187",
+            "PostgreSQL is not accepting connections (pg_up = 0).",
+            DateTimeOffset.UtcNow,
+            "PostgreSQL",
+            false);
 
     private static MonitorAlert CreateAlert(string severity, string source) =>
         new(

@@ -27,8 +27,9 @@ public sealed class AlertPoller : IDisposable
     {
         var prometheusTask = FetchPrometheusAsync(cancellationToken);
         var grafanaTask = FetchGrafanaAsync(cancellationToken);
+        var postgresTask = FetchPostgresHealthAsync(cancellationToken);
 
-        return await Task.WhenAll(prometheusTask, grafanaTask);
+        return await Task.WhenAll(prometheusTask, grafanaTask, postgresTask);
     }
 
     public async Task<MonitoredEnvironmentSnapshot> PollMonitoredEnvironmentsAsync(
@@ -56,6 +57,111 @@ public sealed class AlertPoller : IDisposable
         {
             return MonitoredEnvironmentSnapshot.Unavailable(SafeError(ex));
         }
+    }
+
+    private async Task<AlertSourceSnapshot> FetchPostgresHealthAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var uri = BuildUri(_options.PrometheusBaseUrl, "api/v1/query?query=pg_up");
+            using var response = await _httpClient.GetAsync(uri, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+
+            var root = document.RootElement;
+            if (GetString(root, "status") != "success" ||
+                !root.TryGetProperty("data", out var data) ||
+                !data.TryGetProperty("result", out var results) ||
+                results.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidDataException("Prometheus returned an invalid pg_up query response.");
+            }
+
+            var alerts = new List<MonitorAlert>();
+            var observedPostgresInstances = 0;
+            var now = DateTimeOffset.UtcNow;
+
+            foreach (var result in results.EnumerateArray())
+            {
+                if (!result.TryGetProperty("metric", out var metric) ||
+                    metric.ValueKind != JsonValueKind.Object ||
+                    !TryGetString(metric, "job", out var job) ||
+                    (!string.Equals(job, "postgres", StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(job, "postgresql", StringComparison.OrdinalIgnoreCase)) ||
+                    !TryGetString(metric, "instance", out var instance) ||
+                    !result.TryGetProperty("value", out var value) ||
+                    value.ValueKind != JsonValueKind.Array ||
+                    value.GetArrayLength() < 2)
+                {
+                    continue;
+                }
+
+                var sample = value[1];
+                var sampleText = sample.ValueKind == JsonValueKind.String
+                    ? sample.GetString()
+                    : sample.ToString();
+
+                if (!double.TryParse(sampleText, NumberStyles.Float, CultureInfo.InvariantCulture, out var databaseUp) ||
+                    (databaseUp != 0d && databaseUp != 1d))
+                {
+                    continue;
+                }
+
+                observedPostgresInstances++;
+                if (databaseUp == 1d)
+                    continue;
+
+                var host = TryGetString(metric, "monitor_host", out var monitorHost)
+                    ? monitorHost
+                    : instance;
+
+                alerts.Add(new MonitorAlert(
+                    "postgres-database-down:" + instance,
+                    "PostgreSQLDatabaseDown",
+                    "Critical",
+                    "Firing",
+                    host,
+                    "PostgreSQL is not accepting connections (pg_up = 0). The exporter is reachable, but the database is unavailable.",
+                    now,
+                    "PostgreSQL",
+                    false));
+            }
+
+            if (observedPostgresInstances == 0)
+            {
+                return new AlertSourceSnapshot(
+                    "PostgreSQL",
+                    false,
+                    [],
+                    "Prometheus did not return any pg_up samples for the configured PostgreSQL jobs.");
+            }
+
+            return new AlertSourceSnapshot("PostgreSQL", true, alerts, null);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new AlertSourceSnapshot("PostgreSQL", false, [], SafeError(ex));
+        }
+    }
+
+    private static bool TryGetString(JsonElement element, string propertyName, out string value)
+    {
+        value = string.Empty;
+        if (element.ValueKind != JsonValueKind.Object ||
+            !element.TryGetProperty(propertyName, out var property) ||
+            property.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        value = property.GetString() ?? string.Empty;
+        return !string.IsNullOrWhiteSpace(value);
     }
 
     private async Task<AlertSourceSnapshot> FetchPrometheusAsync(CancellationToken cancellationToken)
