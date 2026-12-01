@@ -1,7 +1,7 @@
 # Ansible-first infrastructure workflow
 
-**Status:** [PROPOSED] for adoption through this pull request  
-**Scope:** Infrastructure provisioning, configuration, monitoring, databases, exporters and supporting services  
+**Status:** [PROPOSED] for adoption through this pull request
+**Scope:** Infrastructure provisioning, configuration, monitoring, databases, exporters and supporting services
 **Language:** British English
 
 ## Mandatory prerequisite
