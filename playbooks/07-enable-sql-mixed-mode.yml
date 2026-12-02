@@ -1,11 +1,11 @@
 
 ---
-- name: Habilitar autenticacao mista no SQL Server
+- name: Enable mixed-mode authentication in SQL Server
   hosts: windows11
   gather_facts: false
 
   tasks:
-    - name: Configurar SQL Server para Mixed Mode
+    - name: Configure SQL Server for mixed mode
       ansible.windows.win_regedit:
         path: HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\MSSQL17.MSSQLSERVER\MSSQLServer
         name: LoginMode
@@ -13,12 +13,12 @@
         type: dword
         state: present
       register: mixed_mode_registry
-      notify: Reiniciar SQL Server
+      notify: Restart SQL Server
 
-    - name: Aplicar reinicializacao quando necessaria
+    - name: Apply the restart if required
       ansible.builtin.meta: flush_handlers
 
-    - name: Verificar configuracao de autenticacao
+    - name: Check the authentication configuration
       ansible.windows.win_shell: |
         $instance = (Get-ItemProperty `
           "HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\Instance Names\SQL"
@@ -28,7 +28,7 @@
         $mode = (Get-ItemProperty $path).LoginMode
 
         if ($mode -ne 2) {
-          throw "Mixed Mode nao foi habilitado. LoginMode atual: $mode"
+          throw "Mixed mode has not been enabled. Current LoginMode: $mode"
         }
 
         Write-Output "Instance=$instance"
@@ -37,17 +37,17 @@
       register: authentication_check
       changed_when: false
 
-    - name: Exibir resultado da verificacao
+    - name: Display the verification results
       ansible.builtin.debug:
         var: authentication_check.stdout_lines
 
-    - name: Confirmar que SQL Server esta em execucao
+    - name: Confirm that SQL Server is running
       ansible.windows.win_service:
         name: MSSQLSERVER
         state: started
 
   handlers:
-    - name: Reiniciar SQL Server
+    - name: Restart SQL Server
       ansible.windows.win_service:
         name: MSSQLSERVER
         state: restarted
