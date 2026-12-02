@@ -1,6 +1,6 @@
 # Ansible-first infrastructure workflow
 
-**Status:** [PROPOSED] for adoption through this pull request
+**Status:** [ADOPTED]
 **Scope:** Infrastructure provisioning, configuration, monitoring, databases, exporters and supporting services
 **Language:** British English
 
@@ -9,6 +9,54 @@
 > No database, monitoring platform, exporter, infrastructure service or application dependency may be newly installed or configured in an environment until Ansible has been prepared, remote access has been configured, and connectivity has been validated for every environment in scope.
 
 This is the required order for a clean rebuild, a new environment, or the introduction of a new infrastructure component. The existing monitoring lab is already deployed; this policy does not require reinstalling working services.
+
+## Remote transport standard: SSH preferred
+
+**SSH is the preferred remote transport for Ansible wherever the managed operating system supports it.** This includes Windows hosts using Microsoft's OpenSSH Server and PowerShell as the remote shell.
+
+- Prefer SSH with public-key authentication over password-based remote authentication.
+- For Windows hosts, use OpenSSH Server, an appropriately scoped authorised-keys file, and PowerShell as the Ansible shell.
+- Verify SSH host keys. Do not disable host-key checking as a workaround.
+- Keep private keys protected on the Ansible control node. Never commit private keys or copy them into the repository.
+- Use the existing Windows user account where appropriate; configuring SSH must not require changing that user's password or replacing the account.
+- Use WinRM only when SSH is unavailable, unsupported, or a documented technical requirement makes WinRM necessary. Record the reason for the exception.
+- Do not enable multiple remote transports unnecessarily. Keep only the required management services and firewall rules enabled.
+- Restrict SSH firewall access to the required management network or control-node addresses.
+
+Example Windows inventory using SSH:
+
+```yaml
+all:
+  children:
+    windows:
+      hosts:
+        windows_host:
+          ansible_host: 192.0.2.10
+          ansible_connection: ssh
+          ansible_port: 22
+          ansible_user: automation_user
+          ansible_ssh_private_key_file: ~/.ssh/ansible_ed25519
+          ansible_shell_type: powershell
+          ansible_shell_executable: powershell.exe
+```
+
+Use the actual host address and account in the private inventory. The example address and account above are placeholders. On Windows, configure OpenSSH authorised keys and their ACLs according to Microsoft's OpenSSH requirements. For accounts in the local Administrators group, Windows may use `C:\ProgramData\ssh\administrators_authorized_keys`.
+
+Example Linux inventory using SSH:
+
+```yaml
+all:
+  children:
+    linux:
+      hosts:
+        linux_host:
+          ansible_host: 192.0.2.20
+          ansible_connection: ssh
+          ansible_user: automation_user
+          ansible_ssh_private_key_file: ~/.ssh/ansible_ed25519
+```
+
+For Windows over SSH, validate the required Ansible Windows collections and modules against the installed Ansible version before deployment. Use `ansible.windows.win_ping` as the Windows connectivity test; the generic `ansible.builtin.ping` module is intended for POSIX targets.
 
 ## Required phases
 
@@ -24,19 +72,21 @@ This is the required order for a clean rebuild, a new environment, or the introd
 
 For every managed environment:
 
-- Configure the appropriate remote management transport (SSH for Linux and OpenSSH for Windows where supported).
+- Prefer SSH as defined in the remote transport standard above.
 - Configure key-based authentication and verify host keys.
 - Configure privilege escalation only where required.
 - Confirm the required Python/runtime prerequisites on the target.
 - Store credentials and private material outside version control; use Ansible Vault or an approved secret store.
 - Do not weaken authentication or host-key checking to make a connection test pass.
+- Use WinRM only for documented exceptions, with authentication and firewall scope configured deliberately.
 
 ### 3. Build and validate the inventory
 
 - Register every in-scope host and group with environment-specific variables.
+- Set the connection transport explicitly for each host group.
 - Separate public, shared and secret variables.
 - Keep real addresses, credentials, keys and private connection details out of tracked example inventories.
-- Run Ansible connectivity checks against all in-scope hosts, not just one representative host.
+- Run transport-appropriate Ansible connectivity checks against all in-scope hosts, not just one representative host.
 - Resolve unreachable hosts before proceeding.
 
 ### 4. Discover and audit the baseline
@@ -77,6 +127,7 @@ Before any installation or infrastructure configuration playbook is run, all app
 - [ ] Ansible control environment is installed and its version is recorded.
 - [ ] Repository configuration, inventory and required collections are validated.
 - [ ] Every in-scope host is present in the inventory.
+- [ ] The preferred SSH transport is configured where supported; any WinRM exception is documented.
 - [ ] Remote connectivity succeeds for every in-scope host.
 - [ ] Authentication, host-key verification and required privilege escalation work.
 - [ ] Target runtime prerequisites are verified.
@@ -90,15 +141,16 @@ If a host is unreachable or a prerequisite is not met, stop and resolve that iss
 ## Automation and change-control principles
 
 1. Ansible is the source of truth for managed infrastructure configuration.
-2. Do not perform manual installation or configuration when the change can reasonably be automated with Ansible.
-3. Playbooks must be idempotent and safe to re-run.
-4. Check connectivity and preconditions before making changes.
-5. Keep read-only discovery separate from state-changing deployment.
-6. Do not restart services, open ports, change firewall rules or alter unrelated settings without an explicit requirement.
-7. Validate configuration before restarting or reloading a service.
-8. Record versions, dependencies, expected impact, validation and rollback.
-9. Never commit secrets, private keys, production credentials or real private inventories.
-10. Distinguish between [CREATED], [APPLIED] and [VALIDATED]. A playbook existing in Git does not prove that it has been applied or validated.
+2. Prefer Ansible over manual installation or configuration whenever the change can reasonably be automated.
+3. Prefer SSH for Ansible remote connectivity. WinRM is an exception, not the default.
+4. Playbooks must be idempotent and safe to re-run.
+5. Check connectivity and preconditions before making changes.
+6. Keep read-only discovery separate from state-changing deployment.
+7. Do not restart services, open ports, change firewall rules or alter unrelated settings without an explicit requirement.
+8. Validate configuration before restarting or reloading a service.
+9. Record versions, dependencies, expected impact, validation and rollback.
+10. Never commit secrets, private keys, production credentials or real private inventories.
+11. Distinguish between [CREATED], [APPLIED] and [VALIDATED]. A playbook existing in Git does not prove that it has been applied or validated.
 
 ## Suggested execution commands
 
@@ -116,10 +168,16 @@ Validate inventory parsing:
 ansible-inventory --graph
 ```
 
-Validate connectivity to all managed hosts:
+Validate connectivity to Linux hosts:
 
 ```bash
-ansible all -m ping
+ansible linux -m ansible.builtin.ping
+```
+
+Validate connectivity to Windows hosts over SSH:
+
+```bash
+ansible windows -m ansible.windows.win_ping
 ```
 
 Validate a playbook before execution:
