@@ -1,0 +1,146 @@
+---
+- name: Instalar e configurar SQL Server 2025 Standard Developer
+  hosts: windows11
+  gather_facts: false
+
+  vars:
+    sql_media: 'C:\SQLMedia\Extracted'
+    sql_setup: 'C:\SQLMedia\Extracted\SETUP.EXE'
+    sql_config: 'C:\SQLMedia\ConfigurationFile.ini'
+    sql_instance: 'MSSQLSERVER'
+    sql_service: 'MSSQLSERVER'
+    sql_instance_id: 'MSSQL17.MSSQLSERVER'
+    sql_port: 1433
+    sql_admin: 'DESKTOP-57G4OSM\Bruno'
+    wsl_subnet: '172.24.112.0/20'
+
+  tasks:
+    - name: Verificar se a mídia de instalação existe
+      ansible.windows.win_stat:
+        path: "{{ sql_setup }}"
+      register: setup_media
+
+    - name: Interromper se a mídia não estiver disponível
+      ansible.builtin.assert:
+        that:
+          - setup_media.stat.exists
+        fail_msg: "SETUP.EXE não encontrado em {{ sql_setup }}"
+
+    - name: Verificar se a instância padrão já está instalada
+      ansible.windows.win_powershell:
+        script: |
+          $service = Get-Service -Name 'MSSQLSERVER' -ErrorAction SilentlyContinue
+          $Ansible.Result = [bool]$service
+          $Ansible.Changed = $false
+      register: sql_service_check
+
+    - name: Criar arquivo de configuração da instalação
+      ansible.windows.win_copy:
+        dest: "{{ sql_config }}"
+        content: |
+          ; SQL Server 2025 Standard Developer
+          [OPTIONS]
+          ACTION="Install"
+          UpdateEnabled="False"
+          USEMICROSOFTUPDATE="False"
+          FEATURES=SQL
+          INSTANCENAME="MSSQLSERVER"
+          INSTANCEID="MSSQLSERVER"
+          SQLSYSADMINACCOUNTS="{{ sql_admin }}"
+          SQLSVCSTARTUPTYPE="Automatic"
+          TCPENABLED=1
+          NPENABLED=0
+      when: not sql_service_check.result
+
+    - name: Executar instalação silenciosa do SQL Server
+      ansible.windows.win_command:
+        cmd: '"{{ sql_setup }}" /Q /ACTION=Install /CONFIGURATIONFILE="{{ sql_config }}" /IACCEPTSQLSERVERLICENSETERMS /UpdateEnabled=False'
+      register: sql_install
+      when: not sql_service_check.result
+      changed_when: sql_install.rc == 0
+      failed_when: sql_install.rc not in [0, 3010]
+
+    - name: Reiniciar o Windows se a instalação exigir
+      ansible.windows.win_reboot:
+        reboot_timeout: 1800
+        msg: "Reinicialização necessária após instalação do SQL Server"
+      when:
+        - not sql_service_check.result
+        - sql_install.rc == 3010
+
+    - name: Habilitar TCP/IP para a instância
+      ansible.windows.win_regedit:
+        path: 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\{{ sql_instance_id }}\MSSQLServer\SuperSocketNetLib\Tcp'
+        name: Enabled
+        data: 1
+        type: dword
+
+    - name: Configurar escuta TCP em todas as interfaces
+      ansible.windows.win_regedit:
+        path: 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\{{ sql_instance_id }}\MSSQLServer\SuperSocketNetLib\Tcp'
+        name: ListenOnAllIPs
+        data: 1
+        type: dword
+
+    - name: Definir porta TCP estática 1433
+      ansible.windows.win_regedit:
+        path: 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\{{ sql_instance_id }}\MSSQLServer\SuperSocketNetLib\Tcp\IPAll'
+        name: TcpPort
+        data: "{{ sql_port }}"
+        type: string
+
+    - name: Desativar portas TCP dinâmicas
+      ansible.windows.win_regedit:
+        path: 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\{{ sql_instance_id }}\MSSQLServer\SuperSocketNetLib\Tcp\IPAll'
+        name: TcpDynamicPorts
+        data: ''
+        type: string
+
+    - name: Configurar serviço SQL Server para inicialização automática
+      ansible.windows.win_service:
+        name: "{{ sql_service }}"
+        start_mode: auto
+        state: restarted
+
+    - name: Liberar TCP 1433 somente para a rede WSL2
+      ansible.windows.win_firewall_rule:
+        name: SQL Server TCP 1433 - WSL2
+        description: Acesso ao SQL Server pela rede WSL2
+        localport: "{{ sql_port }}"
+        protocol: tcp
+        direction: in
+        action: allow
+        remoteip: "{{ wsl_subnet }}"
+        profiles: Domain,Private,Public
+        enabled: true
+        state: present
+
+    - name: Verificar se a porta TCP 1433 está respondendo
+      ansible.windows.win_powershell:
+        script: |
+          $client = [System.Net.Sockets.TcpClient]::new()
+          try {
+              $client.Connect('127.0.0.1', 1433)
+              $Ansible.Result = $true
+          }
+          catch {
+              $Ansible.Result = $false
+          }
+          finally {
+              $client.Dispose()
+          }
+          $Ansible.Changed = $false
+      register: sql_tcp_check
+      retries: 12
+      delay: 10
+      until: sql_tcp_check.result
+
+    - name: Exibir resultado
+      ansible.builtin.debug:
+        msg:
+          - "Instância: {{ sql_instance }}"
+          - "Serviço: {{ sql_service }}"
+          - "Porta TCP: {{ sql_port }}"
+          - "Administrador SQL: {{ sql_admin }}"
+          - "Rede autorizada: {{ wsl_subnet }}"
+          - "Conectividade TCP: {{ sql_tcp_check.result }}"

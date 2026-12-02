@@ -1,0 +1,42 @@
+---
+- name: Restaurar PostgreSQL Exporter do Ubuntu
+  hosts: hyperv
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Remover override da versão nova
+      ansible.builtin.file:
+        path: /etc/systemd/system/prometheus-postgres-exporter.service.d/override.conf
+        state: absent
+
+    - name: Remover diretório do override se vazio
+      ansible.builtin.file:
+        path: /etc/systemd/system/prometheus-postgres-exporter.service.d
+        state: absent
+
+    - name: Remover link para o binário novo
+      ansible.builtin.file:
+        path: /usr/local/bin/postgres_exporter
+        state: absent
+
+    - name: Recarregar systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Reiniciar exporter original
+      ansible.builtin.systemd_service:
+        name: prometheus-postgres-exporter
+        state: restarted
+
+    - name: Validar versão original
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/prometheus-postgres-exporter
+          - --version
+      register: rollback_version
+      changed_when: false
+
+    - name: Exibir versão restaurada
+      ansible.builtin.debug:
+        var: rollback_version.stdout_lines

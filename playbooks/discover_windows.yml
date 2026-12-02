@@ -1,0 +1,22 @@
+---
+- name: Read-only discovery of Windows environment
+  hosts: windows
+  gather_facts: true
+
+  tasks:
+    - name: Collect Windows services
+      ansible.windows.win_service_info:
+      register: windows_services
+
+    - name: Display Windows environment information
+      ansible.builtin.debug:
+        msg:
+          hostname: "{{ ansible_facts.get('hostname', 'N/A') }}"
+          operating_system: "{{ ansible_facts.get('os_name', ansible_facts.get('distribution', 'N/A')) }}"
+          os_version: "{{ ansible_facts.get('distribution_version', 'N/A') }}"
+          powershell_version: "{{ ansible_facts.get('powershell_version', 'N/A') }}"
+          relevant_services: >-
+            {{ windows_services.services
+            | selectattr('name', 'search', '(?i)(sshd|mssql|sql|prometheus|exporter)')
+            | map(attribute='name')
+            | list }}

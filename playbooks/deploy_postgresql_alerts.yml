@@ -1,0 +1,43 @@
+---
+- name: Install PostgreSQL Prometheus alert rules without reloading Prometheus
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  vars:
+    prometheus_rules_directory: /etc/prometheus/rules
+    prometheus_rule_source: "{{ playbook_dir }}/../files/prometheus/rules/postgresql.yml"
+    prometheus_rule_destination: /etc/prometheus/rules/postgresql.yml
+
+  tasks:
+    - name: Confirm existing Prometheus rule directory
+      ansible.builtin.stat:
+        path: "{{ prometheus_rules_directory }}"
+      register: prometheus_rules_dir
+
+    - name: Stop if Prometheus rules directory is missing
+      ansible.builtin.assert:
+        that:
+          - prometheus_rules_dir.stat.exists
+          - prometheus_rules_dir.stat.isdir
+        fail_msg: "Diretório de regras Prometheus não encontrado; nenhuma alteração foi feita."
+
+    - name: Validate proposed rules with promtool
+      ansible.builtin.command:
+        cmd: "/usr/local/bin/promtool check rules {{ prometheus_rule_source }}"
+      changed_when: false
+
+    - name: Install PostgreSQL alert rules with change-only backup
+      ansible.builtin.copy:
+        src: "{{ prometheus_rule_source }}"
+        dest: "{{ prometheus_rule_destination }}"
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+        validate: "/usr/local/bin/promtool check rules %s"
+
+    - name: Report that Prometheus has not been reloaded
+      ansible.builtin.debug:
+        msg: "Arquivo instalado, mas Prometheus NÃO foi recarregado nem reiniciado. As regras só serão ativadas após reload/restart autorizado."

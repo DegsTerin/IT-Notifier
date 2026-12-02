@@ -1,0 +1,60 @@
+---
+- name: Deploy PostgreSQL Grafana dashboard
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  vars:
+    grafana_dashboard_dir: /var/lib/grafana/dashboards/postgresql
+    grafana_provider_file: /etc/grafana/provisioning/dashboards/postgresql.yml
+
+  tasks:
+    - name: Check Grafana service
+      ansible.builtin.command:
+        cmd: systemctl is-active grafana-server
+      register: grafana_status
+      changed_when: false
+      failed_when: grafana_status.stdout != "active"
+
+    - name: Ensure Grafana group exists
+      ansible.builtin.command:
+        cmd: getent group grafana
+      changed_when: false
+
+    - name: Create PostgreSQL dashboard directory
+      ansible.builtin.file:
+        path: "{{ grafana_dashboard_dir }}"
+        state: directory
+        owner: root
+        group: grafana
+        mode: "0750"
+
+    - name: Install PostgreSQL dashboard JSON
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/grafana/postgresql-18.json"
+        dest: "{{ grafana_dashboard_dir }}/postgresql-18.json"
+        owner: root
+        group: grafana
+        mode: "0640"
+        validate: "/usr/bin/python3 -m json.tool %s"
+
+    - name: Configure PostgreSQL dashboard provider
+      ansible.builtin.copy:
+        dest: "{{ grafana_provider_file }}"
+        owner: root
+        group: grafana
+        mode: "0640"
+        content: |
+          apiVersion: 1
+
+          providers:
+            - name: postgresql
+              orgId: 1
+              folder: PostgreSQL
+              type: file
+              disableDeletion: true
+              updateIntervalSeconds: 30
+              allowUiUpdates: false
+              options:
+                path: "{{ grafana_dashboard_dir }}"

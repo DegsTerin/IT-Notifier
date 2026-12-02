@@ -1,0 +1,73 @@
+---
+- name: Audit Linux infrastructure
+  hosts: linux
+  gather_facts: true
+
+  tasks:
+    - name: Collect Linux versions, services and listening ports
+      ansible.builtin.shell: |
+        echo "=== HOST ==="
+        hostname
+        cat /etc/os-release | grep -E '^(PRETTY_NAME|VERSION_ID)='
+
+        echo
+        echo "=== DATABASE AND MONITORING VERSIONS ==="
+        for cmd in psql mysql prometheus grafana-server \
+                   node_exporter mysqld_exporter \
+                   prometheus-postgres-exporter; do
+          if command -v "$cmd" >/dev/null 2>&1; then
+            echo "--- $cmd"
+            "$cmd" --version 2>&1 | head -n 2 || true
+          fi
+        done
+
+        echo
+        echo "=== LISTENING TCP PORTS ==="
+        ss -lnt
+
+        echo
+        echo "=== RELEVANT SERVICES ==="
+        systemctl list-units --type=service --all --no-legend \
+          | grep -Ei 'postgres|mysql|prometheus|grafana|exporter|node' \
+          || true
+      args:
+        executable: /bin/bash
+      register: linux_audit
+      changed_when: false
+
+    - name: Display Linux audit
+      ansible.builtin.debug:
+        var: linux_audit.stdout_lines
+
+- name: Audit Windows infrastructure
+  hosts: windows
+  gather_facts: true
+
+  tasks:
+    - name: Collect Windows versions, services and listening ports
+      ansible.windows.win_shell: |
+        Write-Output "=== HOST ==="
+        hostname
+        Get-CimInstance Win32_OperatingSystem |
+          Select-Object Caption, Version, BuildNumber |
+          Format-List
+
+        Write-Output "=== RELEVANT SERVICES ==="
+        Get-CimInstance Win32_Service |
+          Where-Object {
+            $_.Name -match 'sshd|sql|mssql|exporter|prometheus'
+          } |
+          Select-Object Name, State, StartMode, PathName |
+          Format-List
+
+        Write-Output "=== LISTENING TCP PORTS ==="
+        Get-NetTCPConnection -State Listen |
+          Sort-Object LocalPort -Unique |
+          Select-Object LocalAddress, LocalPort |
+          Format-Table -AutoSize
+      register: windows_audit
+      changed_when: false
+
+    - name: Display Windows audit
+      ansible.builtin.debug:
+        var: windows_audit.stdout_lines

@@ -1,0 +1,79 @@
+---
+- name: Deploy independent Grafana monitoring dashboards
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+
+  vars:
+    grafana_dashboard_root: /var/lib/grafana/dashboards
+    grafana_provisioning_root: /etc/grafana/provisioning/dashboards
+    grafana_dashboard_assets: "{{ playbook_dir }}/../files/grafana"
+    dashboard_definitions:
+      - name: mysql
+        folder: MySQL
+        directory: "{{ grafana_dashboard_root }}/mysql"
+        provider: "{{ grafana_provisioning_root }}/mysql-monitoring.yml"
+        source: mysql-8.json
+        destination: mysql-8.json
+      - name: services
+        folder: "Services & Availability"
+        directory: "{{ grafana_dashboard_root }}/services"
+        provider: "{{ grafana_provisioning_root }}/services-availability.yml"
+        source: services-availability.json
+        destination: services-availability.json
+
+  tasks:
+    - name: Check Grafana is active without restarting it
+      ansible.builtin.command:
+        cmd: systemctl is-active grafana-server
+      register: grafana_service_state
+      changed_when: false
+      failed_when: grafana_service_state.stdout != "active"
+
+    - name: Ensure dashboard directories exist
+      ansible.builtin.file:
+        path: "{{ item.directory }}"
+        state: directory
+        owner: root
+        group: grafana
+        mode: "0750"
+      loop: "{{ dashboard_definitions }}"
+
+    - name: Validate dashboard source JSON
+      ansible.builtin.command:
+        cmd: "/usr/bin/python3 -m json.tool {{ grafana_dashboard_assets }}/{{ item.source }}"
+      changed_when: false
+      loop: "{{ dashboard_definitions }}"
+
+    - name: Install dashboard JSON files with change-only backups
+      ansible.builtin.copy:
+        src: "{{ grafana_dashboard_assets }}/{{ item.source }}"
+        dest: "{{ item.directory }}/{{ item.destination }}"
+        owner: root
+        group: grafana
+        mode: "0640"
+        backup: true
+        validate: "/usr/bin/python3 -m json.tool %s"
+      loop: "{{ dashboard_definitions }}"
+
+    - name: Configure independent dashboard providers with change-only backups
+      ansible.builtin.copy:
+        dest: "{{ item.provider }}"
+        owner: root
+        group: grafana
+        mode: "0640"
+        backup: true
+        content: |
+          apiVersion: 1
+          providers:
+            - name: {{ item.name }}
+              orgId: 1
+              folder: "{{ item.folder }}"
+              type: file
+              disableDeletion: true
+              updateIntervalSeconds: 30
+              allowUiUpdates: false
+              options:
+                path: "{{ item.directory }}"
+      loop: "{{ dashboard_definitions }}"
