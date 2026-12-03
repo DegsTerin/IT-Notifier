@@ -43,29 +43,6 @@ export default function useDesktopNotifications(
   const preferences = useRef<PushNotificationPreferences>(readCachedPreferences());
 
   useEffect(() => {
-    if (!isTauri() || !isMonitoringApiConfigured)
-      return;
-
-    let active = true;
-    void getPushNotificationPreferences().then(value => {
-      if (!active)
-        return;
-      preferences.current = value;
-      try {
-        window.localStorage.setItem('itnotifier.notificationPreferences', JSON.stringify(value));
-      } catch {
-        // Keep the in-memory preferences when local storage is unavailable.
-      }
-    }).catch(() => {
-      // Keep the last known local preferences if the API is unavailable.
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [events, sourceEvents]);
-
-  useEffect(() => {
     if (!isTauri() || (!events && !sourceEvents))
       return;
 
@@ -78,6 +55,14 @@ export default function useDesktopNotifications(
       for (const event of healthEvents)
         seenEventKeys.current.add(`source:${event.eventKey}`);
       initialSnapshotReceived.current = true;
+      if (isMonitoringApiConfigured) {
+        void getPushNotificationPreferences().then(value => {
+          preferences.current = value;
+          window.localStorage.setItem('itnotifier.notificationPreferences', JSON.stringify(value));
+        }).catch(() => {
+          // Keep cached preferences if the API is unavailable.
+        });
+      }
       return;
     }
 
@@ -99,7 +84,26 @@ export default function useDesktopNotifications(
     if (newEvents.length === 0 && newSourceEvents.length === 0)
       return;
 
-    void import('@tauri-apps/plugin-notification').then(async notifications => {
+    const preferencePromise = isMonitoringApiConfigured
+      ? getPushNotificationPreferences().then(value => {
+          preferences.current = value;
+          try {
+            window.localStorage.setItem('itnotifier.notificationPreferences', JSON.stringify(value));
+          } catch {
+            // Keep the in-memory preferences when local storage is unavailable.
+          }
+          return value;
+        }).catch(() => {
+          preferences.current = readCachedPreferences();
+          return preferences.current;
+        })
+      : Promise.resolve(preferences.current);
+
+    void Promise.all([
+      import('@tauri-apps/plugin-notification'),
+      preferencePromise,
+    ]).then(async ([notifications, savedPreferences]) => {
+      preferences.current = savedPreferences;
       if (!await notifications.isPermissionGranted())
         return;
 
@@ -144,5 +148,5 @@ export default function useDesktopNotifications(
     }).catch(() => {
       // Native notification failures must not interrupt dashboard updates.
     });
-  }, [events]);
+  }, [events, sourceEvents]);
 }
