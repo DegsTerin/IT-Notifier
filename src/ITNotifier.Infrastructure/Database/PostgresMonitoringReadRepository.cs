@@ -62,6 +62,54 @@ public sealed class PostgresMonitoringReadRepository(NpgsqlDataSource dataSource
             recentSourceEvents);
     }
 
+    public async Task<IReadOnlyList<AlertEvent>> GetIncidentHistoryAsync(
+        int limit,
+        int offset,
+        CancellationToken cancellationToken)
+    {
+        if (limit is < 1 or > 201)
+            throw new ArgumentOutOfRangeException(nameof(limit));
+        if (offset is < 0 or > 1_000_000)
+            throw new ArgumentOutOfRangeException(nameof(offset));
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT event_key, fingerprint, source, title, severity, transition,
+                   host, summary, starts_at, occurred_at
+            FROM incident_transitions
+            ORDER BY occurred_at DESC, event_key DESC
+            LIMIT @limit OFFSET @offset;
+            """,
+            connection);
+        command.Parameters.AddWithValue("limit", limit);
+        command.Parameters.AddWithValue("offset", offset);
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var events = new List<AlertEvent>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            var severityText = reader.GetString(4);
+            var severity = Enum.TryParse<AlertSeverity>(severityText, true, out var parsed)
+                ? parsed
+                : AlertSeverity.Warning;
+
+            events.Add(new AlertEvent(
+                reader.GetString(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.GetString(3),
+                severity,
+                reader.GetString(5),
+                reader.GetString(6),
+                reader.GetString(7),
+                reader.GetFieldValue<DateTimeOffset>(8),
+                reader.GetFieldValue<DateTimeOffset>(9)));
+        }
+
+        return events;
+    }
+
     private static async Task<IReadOnlyList<MonitorAlert>> ReadActiveAlertsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
