@@ -117,7 +117,7 @@ public sealed class PrometheusTargetParserTests
             attemptedAt: DateTimeOffset.UtcNow);
 
         Assert.True(result.IsAvailable);
-        Assert.Equal("UNKNOWN", Assert.Single(result.Environments).Services.Single().Status);
+        Assert.Equal("UNKNOWN", Assert.Single(result.Environments).Services.Single(service => service.Name == "PostgreSQL").Status);
     }
 
     [Fact]
