@@ -200,7 +200,7 @@ public sealed class SqliteIncidentHistoryImporter(NpgsqlDataSource dataSource)
         if (!DateTimeOffset.TryParse(
                 value,
                 CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind,
+                DateTimeStyles.None,
                 out var timestamp))
         {
             throw new InvalidDataException(
