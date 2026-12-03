@@ -59,7 +59,7 @@ public sealed class PostgresAlertSnapshotProcessorTests
         Assert.Empty(outage.Changes);
         var outageSourceStatus = await ReadSourceStatusAsync(dataSource);
         Assert.False(outageSourceStatus.IsAvailable);
-        Assert.Equal(baselineAt, outageSourceStatus.LastSuccessAt);
+        Assert.Equal(firingAt, outageSourceStatus.LastSuccessAt);
         Assert.Equal("Simulated source outage", outageSourceStatus.LastError);
 
         var recovery = await processor.ApplyAsync(
