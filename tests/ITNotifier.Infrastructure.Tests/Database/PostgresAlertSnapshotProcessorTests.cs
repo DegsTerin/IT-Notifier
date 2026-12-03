@@ -140,7 +140,8 @@ public sealed class PostgresAlertSnapshotProcessorTests
                 new SqliteConnectionStringBuilder
                 {
                     DataSource = sqlitePath,
-                    Mode = SqliteOpenMode.ReadWriteCreate
+                    Mode = SqliteOpenMode.ReadWriteCreate,
+                    Pooling = false
                 }.ToString()))
             {
                 await sqlite.OpenAsync();
