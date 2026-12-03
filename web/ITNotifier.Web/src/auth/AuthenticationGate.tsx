@@ -147,7 +147,7 @@ export default function AuthenticationGate({ children }: AuthenticationGateProps
         ? 'Sign in to access infrastructure monitoring.'
         : 'Authentication could not be completed.'}</p>
       {error && <p className="auth-gate-error">{error}</p>}
-      <button
+      {isOidcConfigured && <button
         className="auth-gate-primary"
         type="button"
         onClick={() => void signIn().catch(cause => {
@@ -156,7 +156,7 @@ export default function AuthenticationGate({ children }: AuthenticationGateProps
         })}
       >
         Sign in
-      </button>
+      </button>}
     </div>
   </main>;
 }
