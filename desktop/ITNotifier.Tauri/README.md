@@ -33,6 +33,7 @@ Tauri plugins used by this shell require Rust 1.94. Keep the toolchain pinned un
 Run these commands from the repository root:
 
 ```powershell
+cd web/ITNotifier.Web
 npm install
 cd ..\..\desktop\ITNotifier.Tauri
 npm install
@@ -64,7 +65,7 @@ Register that URI as both the sign-in redirect URI and post-logout redirect URI 
 Build the per-user NSIS installer:
 
 ```powershell
-cd ..\..\desktop\ITNotifier.Tauri
+cd desktop/ITNotifier.Tauri
 npm run build:windows
 ```
 
