@@ -105,8 +105,12 @@ public partial class MainWindow : Window
             "Ubuntu Server - Hyper-V");
         SetEnvironmentServices(WslServicesList, WslServicesEmpty, initialEnvironmentStatus,
             "Ubuntu 24.04 - WSL2");
-        SetEnvironmentServices(WindowsServicesList, WindowsServicesEmpty, initialEnvironmentStatus,
-            "Windows 11 - Notebook");
+        SetEnvironmentServices(
+            WindowsServicesList,
+            WindowsServicesEmpty,
+            initialEnvironmentStatus,
+            "Windows 11 - Notebook",
+            [new MonitoredServiceState("Microsoft SQL Server", 0, 0)]);
         UpdateEmptyStates();
     }
 
@@ -268,8 +272,12 @@ public partial class MainWindow : Window
             "Ubuntu Server - Hyper-V");
         SetEnvironmentServices(WslServicesList, WslServicesEmpty, unavailableEnvironmentStatus,
             "Ubuntu 24.04 - WSL2");
-        SetEnvironmentServices(WindowsServicesList, WindowsServicesEmpty, unavailableEnvironmentStatus,
-            "Windows 11 - Notebook");
+        SetEnvironmentServices(
+            WindowsServicesList,
+            WindowsServicesEmpty,
+            unavailableEnvironmentStatus,
+            "Windows 11 - Notebook",
+            [new MonitoredServiceState("Microsoft SQL Server", 0, 0)]);
         OverallDescription.Text = "Environment status unavailable · The last successful snapshot has been preserved where available.";
         LastRefresh.Text = "Refresh failed: " + message;
     }
