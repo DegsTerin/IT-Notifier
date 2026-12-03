@@ -95,6 +95,99 @@ public sealed class PostgresWebPushDispatcherTests
         }
     }
 
+    [Fact]
+    public async Task Outbox_expansion_respects_severity_recovery_and_source_health_preferences()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("ITNOTIFIER_TEST_CONNECTION_STRING");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString!);
+        await new PostgresDatabaseMigrator(dataSource).MigrateAsync(CancellationToken.None);
+        await ResetDatabaseAsync(dataSource);
+
+        var encryptionKey = Convert.ToBase64String(
+            System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        var cipher = new PushSubscriptionCipher(encryptionKey);
+        var subscriptions = new PostgresPushSubscriptionStore(dataSource, cipher);
+        await subscriptions.UpsertAsync(
+            "user-123",
+            "https://fcm.googleapis.com/fcm/send/preferences-device",
+            "device-p256dh",
+            "device-auth",
+            CancellationToken.None);
+
+        var preferenceStore = new PostgresPushNotificationPreferencesStore(dataSource);
+        await preferenceStore.SaveAsync(
+            "user-123",
+            new PushNotificationPreferences(
+                CriticalEnabled: false,
+                WarningEnabled: true,
+                InformationEnabled: true,
+                IncidentRecoveryEnabled: false,
+                SourceHealthEnabled: false),
+            CancellationToken.None);
+
+        await InsertOutboxEventAsync(dataSource,
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "IncidentFiring", "Critical");
+        await InsertOutboxEventAsync(dataSource,
+            "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "IncidentResolved", "Information");
+        await InsertOutboxEventAsync(dataSource,
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "SourceUnavailable", "Warning");
+
+        var vapidKeys = VapidHelper.GenerateVapidKeys();
+        var configuration = new WebPushConfiguration(
+            vapidKeys.PublicKey,
+            vapidKeys.PrivateKey,
+            "mailto:it-notifier@example.com",
+            encryptionKey);
+        var client = new RecordingWebPushClient();
+        var dispatcher = new PostgresWebPushDispatcher(dataSource, cipher, configuration, client);
+
+        var processed = await dispatcher.DispatchBatchAsync(10, CancellationToken.None);
+
+        Assert.Equal(0, processed);
+        Assert.Equal(0, client.SendCount);
+
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT
+                (SELECT count(*)::int FROM notification_deliveries),
+                (SELECT count(*)::int FROM notification_outbox WHERE dispatched_at IS NOT NULL);
+            """,
+            connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(0, reader.GetInt32(0));
+        Assert.Equal(3, reader.GetInt32(1));
+    }
+
+    private static async Task InsertOutboxEventAsync(
+        NpgsqlDataSource dataSource,
+        string eventKey,
+        string eventType,
+        string severity)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            """
+            INSERT INTO notification_outbox
+                (outbox_id, event_key, event_type, severity, title, body, target_url, occurred_at)
+            VALUES
+                (@id, @event_key, @event_type, @severity, 'Test notification',
+                 'Test message', '/IT-Notifier/', now());
+            """,
+            connection);
+        command.Parameters.AddWithValue("id", Guid.NewGuid());
+        command.Parameters.AddWithValue("event_key", eventKey);
+        command.Parameters.AddWithValue("event_type", eventType);
+        command.Parameters.AddWithValue("severity", severity);
+        await command.ExecuteNonQueryAsync();
+    }
+
     private static async Task ResetDatabaseAsync(NpgsqlDataSource dataSource)
     {
         await using var connection = await dataSource.OpenConnectionAsync();
@@ -103,6 +196,7 @@ public sealed class PostgresWebPushDispatcherTests
             DELETE FROM notification_deliveries;
             DELETE FROM notification_outbox;
             DELETE FROM push_subscriptions;
+            DELETE FROM push_notification_preferences;
             """,
             connection);
         await command.ExecuteNonQueryAsync();
