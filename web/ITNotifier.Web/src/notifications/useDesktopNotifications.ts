@@ -147,8 +147,7 @@ export default function useDesktopNotifications(
     ]).then(async ([notifications, savedPreferences]) => {
       preferences.current = savedPreferences;
       const soundPreferences = readDesktopSoundPreferences();
-      if (!await notifications.isPermissionGranted())
-        return;
+      const notificationPermissionGranted = await notifications.isPermissionGranted();
 
       const isSeverityEnabled = (severity: string) => {
         switch (severity) {
@@ -173,10 +172,12 @@ export default function useDesktopNotifications(
           .filter(value => Boolean(value?.trim()))
           .join(': ');
 
-        notifications.sendNotification({
-          title: `${event.severity} alert ${action}: ${event.title}`,
-          body: body || 'An infrastructure monitoring event was recorded.',
-        });
+        if (notificationPermissionGranted) {
+          notifications.sendNotification({
+            title: `${event.severity} alert ${action}: ${event.title}`,
+            body: body || 'An infrastructure monitoring event was recorded.',
+          });
+        }
 
         const sound = event.transition === 'Resolved'
           ? (soundPreferences.recoverySoundEnabled ? soundPreferences.recoverySound : undefined)
@@ -192,10 +193,12 @@ export default function useDesktopNotifications(
         if (!preferences.current.sourceHealthEnabled || !isSeverityEnabled(event.severity))
           continue;
         const action = event.transition === 'Recovered' ? 'recovered' : 'unavailable';
-        notifications.sendNotification({
-          title: `${event.severity} source ${action}: ${event.source}`,
-          body: event.message,
-        });
+        if (notificationPermissionGranted) {
+          notifications.sendNotification({
+            title: `${event.severity} source ${action}: ${event.source}`,
+            body: event.message,
+          });
+        }
 
         const sound = event.transition === 'Recovered'
           ? (soundPreferences.recoverySoundEnabled ? soundPreferences.recoverySound : undefined)
