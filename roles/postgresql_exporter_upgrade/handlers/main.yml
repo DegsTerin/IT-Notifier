@@ -1,0 +1,9 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart PostgreSQL Exporter
+  ansible.builtin.systemd_service:
+    name: prometheus-postgres-exporter
+    state: restarted

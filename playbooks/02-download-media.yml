@@ -1,0 +1,54 @@
+
+---
+- name: Download and prepare the SQL Server 2025 installation media
+  hosts: windows11
+  gather_facts: false
+
+  vars:
+    sql_installer_path: 'C:\SQLMedia\SQL2025-SSEI-StdDev.exe'
+    sql_media_dir: 'C:\SQLMedia\SetupMedia'
+
+  tasks:
+    - name: Create the installation media directory
+      ansible.windows.win_file:
+        path: "{{ sql_media_dir }}"
+        state: directory
+
+    - name: Search for setup.exe in the existing media
+      ansible.windows.win_find:
+        paths: "{{ sql_media_dir }}"
+        patterns: setup.exe
+        recurse: true
+      register: sql_setup_before
+
+    - name: Download and extract the CAB media
+      ansible.windows.win_command:
+        cmd: >-
+          "{{ sql_installer_path }}"
+          /Action=Download
+          /MediaType=CAB
+          /MediaPath="{{ sql_media_dir }}"
+          /Language=pt-BR
+          /Quiet
+          /HideProgressBar
+          /Verbose
+      when: sql_setup_before.matched | int == 0
+
+    - name: Locate setup.exe after the download
+      ansible.windows.win_find:
+        paths: "{{ sql_media_dir }}"
+        patterns: setup.exe
+        recurse: true
+      register: sql_setup_after
+
+    - name: Validate the presence of the main installer
+      ansible.builtin.assert:
+        that:
+          - sql_setup_after.matched | int > 0
+        fail_msg: >-
+          setup.exe was not found in the extracted media.
+          Check the contents of C:\SQLMedia\SetupMedia.
+
+    - name: Display the location of setup.exe
+      ansible.builtin.debug:
+        msg: "{{ sql_setup_after.files | map(attribute='path') | list }}"

@@ -1,0 +1,117 @@
+---
+- name: Confirm the AMD64 architecture
+  ansible.builtin.command: dpkg --print-architecture
+  register: exporter_arch
+  changed_when: false
+
+- name: Validate the supported architecture
+  ansible.builtin.assert:
+    that:
+      - exporter_arch.stdout == "amd64"
+    fail_msg: "This upgrade is intended for AMD64 Linux only."
+
+- name: Create the version directory
+  ansible.builtin.file:
+    path: /opt/postgres-exporter/0.21.1
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download the official exporter and validate its SHA-256 checksum
+  ansible.builtin.get_url:
+    url: https://github.com/prometheus-community/postgres_exporter/releases/download/v0.21.1/postgres_exporter-0.21.1.linux-amd64.tar.gz
+    dest: /var/tmp/postgres_exporter-0.21.1.linux-amd64.tar.gz
+    checksum: sha256:02f316da4e9e409749d6f3b25102d3561cb408023110f3653f6514548926ff0c
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Extract the exporter
+  ansible.builtin.unarchive:
+    src: /var/tmp/postgres_exporter-0.21.1.linux-amd64.tar.gz
+    dest: /opt/postgres-exporter/0.21.1
+    remote_src: true
+    extra_opts:
+      - --strip-components=1
+    creates: /opt/postgres-exporter/0.21.1/postgres_exporter
+
+- name: Check the extracted binary
+  ansible.builtin.stat:
+    path: /opt/postgres-exporter/0.21.1/postgres_exporter
+  register: exporter_binary
+
+- name: Validate the binary
+  ansible.builtin.assert:
+    that:
+      - exporter_binary.stat.exists
+      - exporter_binary.stat.isreg
+    fail_msg: "The new-version binary was not found."
+
+- name: Set the binary permissions
+  ansible.builtin.file:
+    path: /opt/postgres-exporter/0.21.1/postgres_exporter
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create a stable path for the new binary
+  ansible.builtin.file:
+    src: /opt/postgres-exporter/0.21.1/postgres_exporter
+    dest: /usr/local/bin/postgres_exporter
+    state: link
+    force: true
+  notify: Reiniciar PostgreSQL Exporter
+
+- name: Create the systemd override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/prometheus-postgres-exporter.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the systemd override
+  ansible.builtin.template:
+    src: override.conf.j2
+    dest: /etc/systemd/system/prometheus-postgres-exporter.service.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Recarregar systemd
+    - Reiniciar PostgreSQL Exporter
+
+- name: Apply changes before testing
+  ansible.builtin.meta: flush_handlers
+
+- name: Retrieve the installed version
+  ansible.builtin.command: /usr/local/bin/postgres_exporter --version
+  register: exporter_version
+  changed_when: false
+
+- name: Query the metrics endpoint
+  ansible.builtin.uri:
+    url: http://192.168.250.10:9187/metrics
+    method: GET
+    return_content: true
+    status_code: 200
+  register: exporter_metrics
+  retries: 6
+  delay: 5
+  until: exporter_metrics.status == 200
+
+- name: Validate the version and metrics
+  ansible.builtin.assert:
+    that:
+      - "'0.21.1' in (exporter_version.stdout ~ exporter_version.stderr)"
+      - "'pg_up 1' in exporter_metrics.content"
+      - "'pg_exporter_last_scrape_error 0' in exporter_metrics.content"
+      - "'collector=\"stat_bgwriter\"} 1' in exporter_metrics.content"
+      - "'collector=\"stat_checkpointer\"} 1' in exporter_metrics.content"
+    fail_msg: >-
+      A validação do exporter falhou. Verifique a versão, o endpoint
+      e os indicadores dos coletores.
+    success_msg: >-
+      Exporter 0.21.1 ativo, PostgreSQL acessível e coletores
+      stat_bgwriter e stat_checkpointer funcionando.

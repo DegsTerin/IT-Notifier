@@ -1,0 +1,8 @@
+---
+- name: Audit existing PostgreSQL installation
+  hosts: hyperv
+  gather_facts: false
+  become: true
+
+  roles:
+    - postgresql_audit

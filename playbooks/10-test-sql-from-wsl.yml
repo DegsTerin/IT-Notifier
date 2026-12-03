@@ -1,0 +1,35 @@
+
+---
+- name: Test SQL access from WSL using Ansible Vault
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - "{{ playbook_dir }}/../inventory/group_vars/windows/vault.yml"
+
+  tasks:
+    - name: Authenticate with SQL Server using sqlcmd
+      ansible.builtin.command:
+        argv:
+          - /opt/mssql-tools18/bin/sqlcmd
+          - -S
+          - tcp:172.24.112.1,1433
+          - -U
+          - itnotifier_app
+          - -d
+          - ITNotifier
+          - -N
+          - -C
+          - -b
+          - -Q
+          - "SET NOCOUNT ON; SELECT DB_NAME() AS DatabaseName, SUSER_SNAME() AS LoginName, USER_NAME() AS DatabaseUser, IS_SRVROLEMEMBER('sysadmin') AS IsSysadmin, IS_MEMBER('db_datareader') AS CanRead, IS_MEMBER('db_datawriter') AS CanWrite;"
+      environment:
+        SQLCMDPASSWORD: "{{ vault_sql_app_password }}"
+      register: sql_test
+      changed_when: false
+      no_log: true
+
+    - name: Display the test results
+      ansible.builtin.debug:
+        var: sql_test.stdout_lines

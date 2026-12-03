@@ -1,0 +1,19 @@
+---
+- name: Validate prepared monitoring assets without changing services
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Validate dashboard JSON files
+      ansible.builtin.command:
+        cmd: "/usr/bin/python3 -m json.tool {{ playbook_dir }}/../files/grafana/{{ item }}"
+      changed_when: false
+      loop:
+        - mysql-8.json
+        - services-availability.json
+
+    - name: Validate PostgreSQL Prometheus rules
+      ansible.builtin.command:
+        cmd: "promtool check rules {{ playbook_dir }}/../files/prometheus/rules/postgresql.yml"
+      changed_when: false

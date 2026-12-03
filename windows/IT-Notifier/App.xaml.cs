@@ -53,6 +53,20 @@ public partial class App : System.Windows.Application
             AppNotificationManager.Default.NotificationInvoked += OnNotificationInvoked;
             AppNotificationManager.Default.Register();
             _notificationManagerRegistered = true;
+
+            // Unpackaged desktop notifications need a Start-menu shortcut carrying
+            // the AppUserModelID and toast activator CLSID registered by the SDK.
+            try
+            {
+                var executablePath = Environment.ProcessPath;
+                if (!string.IsNullOrWhiteSpace(executablePath))
+                    NotificationShortcutRegistrar.EnsureShortcut(executablePath);
+            }
+            catch (Exception shortcutError)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    "Notification shortcut registration failed: " + shortcutError);
+            }
         }
         catch (Exception ex)
         {

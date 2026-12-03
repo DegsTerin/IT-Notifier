@@ -1,0 +1,84 @@
+---
+- name: Install SQL Server tools on Ubuntu WSL2
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: true
+
+  vars:
+    microsoft_repo_deb: /tmp/packages-microsoft-prod.deb
+    sql_tools_path: /opt/mssql-tools18/bin
+
+  tasks:
+    - name: Validate Ubuntu 24.04
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Ubuntu"
+          - ansible_distribution_version == "24.04"
+        fail_msg: "This playbook is intended for Ubuntu 24.04."
+
+    - name: Update the APT cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install dependencies
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+          - unixodbc-dev
+        state: present
+        update_cache: true
+
+    - name: Download the official Microsoft repository package
+      ansible.builtin.get_url:
+        url: https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+        dest: "{{ microsoft_repo_deb }}"
+        mode: '0644'
+
+    - name: Register the Microsoft repository
+      ansible.builtin.apt:
+        deb: "{{ microsoft_repo_deb }}"
+        state: present
+
+    - name: Update the cache with the Microsoft repository
+      ansible.builtin.apt:
+        update_cache: true
+
+    - name: Install SQL Server Command Line Tools
+      ansible.builtin.apt:
+        name: mssql-tools18
+        state: present
+      environment:
+        ACCEPT_EULA: "Y"
+
+    - name: Add sqlcmd to the user’s PATH
+      ansible.builtin.blockinfile:
+        path: "{{ lookup('env', 'HOME') }}/.bashrc"
+        create: true
+        marker: "# {mark} ANSIBLE SQL TOOLS"
+        block: |
+          export PATH="$PATH:{{ sql_tools_path }}"
+
+    - name: Check sqlcmd
+      ansible.builtin.command:
+        cmd: "{{ sql_tools_path }}/sqlcmd -?"
+      register: sqlcmd_check
+      changed_when: false
+      failed_when: sqlcmd_check.rc != 0
+
+    - name: Check bcp
+      ansible.builtin.command:
+        cmd: "{{ sql_tools_path }}/bcp -v"
+      register: bcp_check
+      changed_when: false
+      failed_when: bcp_check.rc != 0
+
+    - name: Display the results
+      ansible.builtin.debug:
+        msg:
+          - "sqlcmd is installed and working."
+          - "bcp is installed and working."
+          - "Path: {{ sql_tools_path }}"

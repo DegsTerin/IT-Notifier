@@ -1,0 +1,51 @@
+---
+- name: Identify Linux listening processes
+  hosts: linux
+  gather_facts: false
+
+  tasks:
+    - name: Inspect listening processes
+      ansible.builtin.shell: |
+        echo "=== LISTENING PROCESS DETAILS ==="
+        sudo ss -lntp
+      args:
+        executable: /bin/bash
+      register: process_audit
+      changed_when: false
+
+    - name: Display Linux process details
+      ansible.builtin.debug:
+        var: process_audit.stdout_lines
+
+- name: Identify Windows listening processes
+  hosts: windows
+  gather_facts: false
+
+  tasks:
+    - name: Inspect Windows listening processes
+      ansible.windows.win_shell: |
+        $ports = 3100, 9096, 9100, 9182, 2222, 5432, 9187
+        $results = foreach ($port in $ports) {
+          Get-NetTCPConnection -State Listen -LocalPort $port `
+            -ErrorAction SilentlyContinue |
+            ForEach-Object {
+              $process = Get-CimInstance Win32_Process `
+                -Filter "ProcessId = $($_.OwningProcess)"
+
+              [PSCustomObject]@{
+                Port = $port
+                Address = $_.LocalAddress
+                PID = $_.OwningProcess
+                Process = $process.Name
+                Executable = $process.ExecutablePath
+              }
+            }
+        }
+
+        $results | Format-Table -AutoSize
+      register: windows_process_audit
+      changed_when: false
+
+    - name: Display Windows process details
+      ansible.builtin.debug:
+        var: windows_process_audit.stdout_lines

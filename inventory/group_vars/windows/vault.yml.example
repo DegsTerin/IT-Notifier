@@ -1,0 +1,3 @@
+---
+# Copy this file to vault.yml and encrypt it with ansible-vault.
+vault_sql_app_password: "SUBSTITUA_PELA_SENHA"

@@ -35,12 +35,20 @@ public sealed class NotificationService
         if (body.Length > 220)
             body = body[..217] + "...";
 
+        var manager = AppNotificationManager.Default;
+        if (manager.Setting != AppNotificationSetting.Enabled)
+        {
+            throw new InvalidOperationException(
+                "Windows app notifications are disabled or unsupported for IT-Notifier (" +
+                manager.Setting + "). Enable notifications in Windows Settings > System > Notifications.");
+        }
+
         var notification = new AppNotificationBuilder()
             .AddText(title)
             .AddText(body)
             .BuildNotification();
 
-        AppNotificationManager.Default.Show(notification);
+        manager.Show(notification);
     }
 
     private void PlaySound(AlertEvent alert)

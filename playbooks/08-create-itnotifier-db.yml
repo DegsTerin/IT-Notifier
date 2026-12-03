@@ -1,0 +1,223 @@
+
+---
+- name: Provision the ITNotifier database and application login
+  hosts: windows11
+  gather_facts: false
+
+  tasks:
+    - name: Create the database, login and application permissions
+      ansible.windows.win_powershell:
+        script: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Data
+
+          $connectionString = "Server=localhost;Database=master;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;"
+          $passwordSql = $env:ITNOTIFIER_SQL_PASSWORD.Replace("'", "''")
+
+          function Invoke-SqlNonQuery {
+            param(
+              [System.Data.SqlClient.SqlConnection]$Connection,
+              [string]$Sql
+            )
+
+            $command = $Connection.CreateCommand()
+            $command.CommandText = $Sql
+            $command.CommandTimeout = 60
+
+            try {
+              [void]$command.ExecuteNonQuery()
+            }
+            finally {
+              $command.Dispose()
+            }
+          }
+
+          function Invoke-SqlScalar {
+            param(
+              [System.Data.SqlClient.SqlConnection]$Connection,
+              [string]$Sql
+            )
+
+            $command = $Connection.CreateCommand()
+            $command.CommandText = $Sql
+            $command.CommandTimeout = 60
+
+            try {
+              return $command.ExecuteScalar()
+            }
+            finally {
+              $command.Dispose()
+            }
+          }
+
+          $connection = New-Object System.Data.SqlClient.SqlConnection($connectionString)
+          $changed = $false
+
+          try {
+            $connection.Open()
+
+            # Create the database if required.
+            $databaseExists = Invoke-SqlScalar -Connection $connection -Sql "SELECT DB_ID(N'ITNotifier')"
+
+            if ($null -eq $databaseExists -or $databaseExists -is [DBNull]) {
+              Invoke-SqlNonQuery -Connection $connection -Sql "CREATE DATABASE [ITNotifier]"
+              $changed = $true
+            }
+
+            # Create the login if required.
+            $loginExists = Invoke-SqlScalar -Connection $connection -Sql "SELECT SUSER_ID(N'itnotifier_app')"
+
+            if ($null -eq $loginExists -or $loginExists -is [DBNull]) {
+              $createLoginSql = @"
+          CREATE LOGIN [itnotifier_app]
+          WITH PASSWORD = N'$passwordSql',
+               CHECK_POLICY = ON,
+               CHECK_EXPIRATION = OFF;
+          "@
+
+              Invoke-SqlNonQuery -Connection $connection -Sql $createLoginSql
+              $changed = $true
+            }
+
+            # Enable the login if it is disabled.
+            $loginDisabled = Invoke-SqlScalar -Connection $connection -Sql "SELECT is_disabled FROM sys.sql_logins WHERE name = N'itnotifier_app'"
+
+            if ([int]$loginDisabled -eq 1) {
+              Invoke-SqlNonQuery -Connection $connection -Sql "ALTER LOGIN [itnotifier_app] ENABLE"
+              $changed = $true
+            }
+
+            # Create the user and assign the minimum required roles.
+            $userExists = Invoke-SqlScalar -Connection $connection -Sql "SELECT COUNT(*) FROM ITNotifier.sys.database_principals WHERE name = N'itnotifier_app'"
+
+            if ([int]$userExists -eq 0) {
+              Invoke-SqlNonQuery -Connection $connection -Sql "USE [ITNotifier]; CREATE USER [itnotifier_app] FOR LOGIN [itnotifier_app]"
+              $changed = $true
+            }
+
+            $readerRole = Invoke-SqlScalar -Connection $connection -Sql @"
+          SELECT COUNT(*)
+          FROM ITNotifier.sys.database_role_members drm
+          JOIN ITNotifier.sys.database_principals r ON drm.role_principal_id = r.principal_id
+          JOIN ITNotifier.sys.database_principals u ON drm.member_principal_id = u.principal_id
+          WHERE r.name = N'db_datareader' AND u.name = N'itnotifier_app'
+          "@
+
+            if ([int]$readerRole -eq 0) {
+              Invoke-SqlNonQuery -Connection $connection -Sql "USE [ITNotifier]; ALTER ROLE [db_datareader] ADD MEMBER [itnotifier_app]"
+              $changed = $true
+            }
+
+            $writerRole = Invoke-SqlScalar -Connection $connection -Sql @"
+          SELECT COUNT(*)
+          FROM ITNotifier.sys.database_role_members drm
+          JOIN ITNotifier.sys.database_principals r ON drm.role_principal_id = r.principal_id
+          JOIN ITNotifier.sys.database_principals u ON drm.member_principal_id = u.principal_id
+          WHERE r.name = N'db_datawriter' AND u.name = N'itnotifier_app'
+          "@
+
+            if ([int]$writerRole -eq 0) {
+              Invoke-SqlNonQuery -Connection $connection -Sql "USE [ITNotifier]; ALTER ROLE [db_datawriter] ADD MEMBER [itnotifier_app]"
+              $changed = $true
+            }
+
+            Write-Output "Provisioning completed."
+            $Ansible.Changed = $changed
+          }
+          finally {
+            $env:ITNOTIFIER_SQL_PASSWORD = $null
+
+            if ($connection.State -eq 'Open') {
+              $connection.Close()
+            }
+
+            $connection.Dispose()
+          }
+      environment:
+        ITNOTIFIER_SQL_PASSWORD: "{{ vault_sql_app_password }}"
+      no_log: true
+
+    - name: Validar banco, login e permissões
+      ansible.windows.win_powershell:
+        script: |
+          $ErrorActionPreference = "Stop"
+
+          $connectionString = "Server=localhost;Database=master;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;"
+          $connection = New-Object System.Data.SqlClient.SqlConnection($connectionString)
+
+          try {
+            $connection.Open()
+
+            $command = $connection.CreateCommand()
+            $command.CommandText = @"
+          SELECT
+            CASE WHEN DB_ID(N'ITNotifier') IS NOT NULL THEN 1 ELSE 0 END AS DatabaseExists,
+            CASE WHEN SUSER_ID(N'itnotifier_app') IS NOT NULL THEN 1 ELSE 0 END AS LoginExists,
+            COALESCE((SELECT is_disabled FROM sys.sql_logins WHERE name = N'itnotifier_app'), 1) AS LoginDisabled,
+            ISNULL(IS_SRVROLEMEMBER(N'sysadmin', N'itnotifier_app'), 0) AS IsSysadmin,
+            (SELECT COUNT(*) FROM ITNotifier.sys.database_principals WHERE name = N'itnotifier_app') AS DatabaseUserExists,
+            (
+              SELECT COUNT(*)
+              FROM ITNotifier.sys.database_role_members drm
+              JOIN ITNotifier.sys.database_principals r ON drm.role_principal_id = r.principal_id
+              JOIN ITNotifier.sys.database_principals u ON drm.member_principal_id = u.principal_id
+              WHERE r.name = N'db_datareader' AND u.name = N'itnotifier_app'
+            ) AS HasReaderRole,
+            (
+              SELECT COUNT(*)
+              FROM ITNotifier.sys.database_role_members drm
+              JOIN ITNotifier.sys.database_principals r ON drm.role_principal_id = r.principal_id
+              JOIN ITNotifier.sys.database_principals u ON drm.member_principal_id = u.principal_id
+              WHERE r.name = N'db_datawriter' AND u.name = N'itnotifier_app'
+            ) AS HasWriterRole;
+          "@
+
+            $reader = $command.ExecuteReader()
+
+            if (-not $reader.Read()) {
+              throw "The validation query returned no results."
+            }
+
+            $results = @{
+              DatabaseExists = [int]$reader["DatabaseExists"]
+              LoginExists = [int]$reader["LoginExists"]
+              LoginDisabled = [int]$reader["LoginDisabled"]
+              IsSysadmin = [int]$reader["IsSysadmin"]
+              DatabaseUserExists = [int]$reader["DatabaseUserExists"]
+              HasReaderRole = [int]$reader["HasReaderRole"]
+              HasWriterRole = [int]$reader["HasWriterRole"]
+            }
+
+            $reader.Close()
+
+            foreach ($key in $results.Keys) {
+              Write-Output "$key=$($results[$key])"
+            }
+
+            if (
+              $results.DatabaseExists -ne 1 -or
+              $results.LoginExists -ne 1 -or
+              $results.LoginDisabled -ne 0 -or
+              $results.IsSysadmin -ne 0 -or
+              $results.DatabaseUserExists -ne 1 -or
+              $results.HasReaderRole -ne 1 -or
+              $results.HasWriterRole -ne 1
+            ) {
+              throw "Database, login or permissions validation failed."
+            }
+
+            $Ansible.Changed = $false
+          }
+          finally {
+            if ($connection.State -eq 'Open') {
+              $connection.Close()
+            }
+
+            $connection.Dispose()
+          }
+      register: validation_result
+      changed_when: false
+
+    - name: Display the validation results
+      ansible.builtin.debug:
+        var: validation_result.output

@@ -1,0 +1,35 @@
+groups:
+  - name: postgresql-monitoring
+    rules:
+      - alert: PostgreSQLExporterDown
+        expr: up{job="postgres"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          monitor_service: PostgreSQL Exporter
+          alert_type: availability
+        annotations:
+          summary: PostgreSQL Exporter unavailable
+          description: Prometheus cannot scrape metrics from the PostgreSQL exporter at {{ $labels.instance }}.
+
+      - alert: PostgreSQLDown
+        expr: pg_up{job="postgres"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          monitor_service: PostgreSQL
+          alert_type: availability
+        annotations:
+          summary: PostgreSQL unavailable
+          description: The exporter is reachable but cannot query PostgreSQL on host {{ $labels.monitor_host }}.
+
+      - alert: PostgreSQLConnectionsHigh
+        expr: 100 * sum by (job, instance, monitor_host) (pg_stat_activity_count{job="postgres",state!="disabled"}) / clamp_min(max by (job, instance, monitor_host) (pg_settings_max_connections{job="postgres"}), 1) > 85
+        for: 5m
+        labels:
+          severity: warning
+          monitor_service: PostgreSQL
+          alert_type: capacity
+        annotations:
+          summary: High PostgreSQL connection usage
+          description: PostgreSQL connection usage has exceeded 85% of the configured limit on {{ $labels.monitor_host }}.

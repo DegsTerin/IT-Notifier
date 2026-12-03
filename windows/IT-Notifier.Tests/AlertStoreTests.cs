@@ -124,6 +124,156 @@ public sealed class AlertStoreTests : IDisposable
         Assert.Equal("Firing", Assert.Single(result.Changes).Transition);
     }
 
+    [Fact]
+    public void Different_services_and_environments_keep_independent_incident_lifecycles()
+    {
+        var wslNode = CreateServiceAlert(
+            "node-exporter-down:Ubuntu 24.04 - WSL2:node:172.24.119.38:9100",
+            "NodeExporterDown",
+            "Ubuntu 24.04 - WSL2",
+            "Node Exporter",
+            "Prometheus");
+        var windowsExporter = CreateServiceAlert(
+            "windows-exporter-down:Windows 11 - Notebook:windows:192.168.1.20:9182",
+            "WindowsExporterDown",
+            "Windows 11 - Notebook",
+            "Windows Exporter",
+            "Prometheus");
+
+        _store.ApplySnapshots([Available("Prometheus"), Available("Grafana")]);
+
+        var bothFailed = _store.ApplySnapshots(
+        [
+            Available("Prometheus", wslNode, windowsExporter),
+            Available("Grafana", wslNode with { Source = "Grafana" },
+                windowsExporter with { Source = "Grafana" })
+        ]);
+
+        Assert.Equal(2, bothFailed.ActiveAlerts.Count);
+        Assert.Equal(2, bothFailed.Changes.Count);
+        Assert.All(bothFailed.Changes, item => Assert.Equal("Firing", item.Transition));
+
+        var windowsRecovered = _store.ApplySnapshots(
+        [
+            Available("Prometheus", wslNode),
+            Available("Grafana", wslNode with { Source = "Grafana" })
+        ]);
+
+        Assert.Single(windowsRecovered.ActiveAlerts);
+        var windowsResolution = Assert.Single(windowsRecovered.Changes);
+        Assert.Equal("Resolved", windowsResolution.Transition);
+        Assert.Equal("WindowsExporterDown", windowsResolution.Title);
+        Assert.Equal("Ubuntu 24.04 - WSL2", Assert.Single(windowsRecovered.ActiveAlerts).Host);
+
+        var wslRecovered = _store.ApplySnapshots(
+        [
+            Available("Prometheus"),
+            Available("Grafana")
+        ]);
+
+        Assert.Empty(wslRecovered.ActiveAlerts);
+        var wslResolution = Assert.Single(wslRecovered.Changes);
+        Assert.Equal("Resolved", wslResolution.Transition);
+        Assert.Equal("NodeExporterDown", wslResolution.Title);
+    }
+
+    [Fact]
+    public void PostgreSql_down_and_recovery_create_one_alert_and_one_resolution_event()
+    {
+        _store.ApplySnapshots([Available("PostgreSQL")]);
+
+        var down = _store.ApplySnapshots(
+        [
+            Available("PostgreSQL", CreatePostgresAlert())
+        ]);
+
+        Assert.Single(down.ActiveAlerts);
+        var firing = Assert.Single(down.Changes);
+        Assert.Equal("Firing", firing.Transition);
+        Assert.Equal("PostgreSQLDatabaseDown", firing.Title);
+        Assert.Equal("Critical", firing.Severity);
+
+        var stillDown = _store.ApplySnapshots(
+        [
+            Available("PostgreSQL", CreatePostgresAlert())
+        ]);
+        Assert.Empty(stillDown.Changes);
+        Assert.Single(stillDown.ActiveAlerts);
+
+        var recovered = _store.ApplySnapshots([Available("PostgreSQL")]);
+        Assert.Empty(recovered.ActiveAlerts);
+        Assert.Equal("Resolved", Assert.Single(recovered.Changes).Transition);
+    }
+
+    [Fact]
+    public void PostgreSql_exporter_outage_and_recovery_create_one_alert_and_one_resolution_event()
+    {
+        _store.ApplySnapshots([Available("PostgreSQL Exporter")]);
+
+        var exporterDown = _store.ApplySnapshots(
+        [
+            Available("PostgreSQL Exporter", CreatePostgresExporterAlert())
+        ]);
+
+        Assert.Single(exporterDown.ActiveAlerts);
+        var firing = Assert.Single(exporterDown.Changes);
+        Assert.Equal("Firing", firing.Transition);
+        Assert.Equal("PostgreSQLExporterDown", firing.Title);
+        Assert.Equal("Critical", firing.Severity);
+
+        var stillDown = _store.ApplySnapshots(
+        [
+            Available("PostgreSQL Exporter", CreatePostgresExporterAlert())
+        ]);
+        Assert.Empty(stillDown.Changes);
+        Assert.Single(stillDown.ActiveAlerts);
+
+        var recovered = _store.ApplySnapshots([Available("PostgreSQL Exporter")]);
+        Assert.Empty(recovered.ActiveAlerts);
+        Assert.Equal("Resolved", Assert.Single(recovered.Changes).Transition);
+    }
+
+
+    [Fact]
+    public void MySql_database_down_and_recovery_create_one_alert_and_one_resolution_event()
+    {
+        _store.ApplySnapshots([Available("MySQL")]);
+
+        var down = _store.ApplySnapshots([Available("MySQL", CreateMySqlAlert())]);
+        Assert.Single(down.ActiveAlerts);
+        var firing = Assert.Single(down.Changes);
+        Assert.Equal("Firing", firing.Transition);
+        Assert.Equal("MySQLDatabaseDown", firing.Title);
+
+        var stillDown = _store.ApplySnapshots([Available("MySQL", CreateMySqlAlert())]);
+        Assert.Empty(stillDown.Changes);
+        Assert.Single(stillDown.ActiveAlerts);
+
+        var recovered = _store.ApplySnapshots([Available("MySQL")]);
+        Assert.Empty(recovered.ActiveAlerts);
+        Assert.Equal("Resolved", Assert.Single(recovered.Changes).Transition);
+    }
+
+    [Fact]
+    public void MySql_exporter_down_and_recovery_create_one_alert_and_one_resolution_event()
+    {
+        _store.ApplySnapshots([Available("MySQL Exporter")]);
+
+        var down = _store.ApplySnapshots([Available("MySQL Exporter", CreateMySqlExporterAlert())]);
+        Assert.Single(down.ActiveAlerts);
+        var firing = Assert.Single(down.Changes);
+        Assert.Equal("Firing", firing.Transition);
+        Assert.Equal("MySQLExporterDown", firing.Title);
+
+        var stillDown = _store.ApplySnapshots([Available("MySQL Exporter", CreateMySqlExporterAlert())]);
+        Assert.Empty(stillDown.Changes);
+        Assert.Single(stillDown.ActiveAlerts);
+
+        var recovered = _store.ApplySnapshots([Available("MySQL Exporter")]);
+        Assert.Empty(recovered.ActiveAlerts);
+        Assert.Equal("Resolved", Assert.Single(recovered.Changes).Transition);
+    }
+
     public void Dispose()
     {
         try
@@ -145,6 +295,71 @@ public sealed class AlertStoreTests : IDisposable
 
     private static AlertSourceSnapshot Unavailable(string source) =>
         new(source, false, [], "Simulated endpoint outage");
+
+    private static MonitorAlert CreateServiceAlert(
+        string fingerprint,
+        string title,
+        string host,
+        string summary,
+        string source) =>
+        new(
+            fingerprint,
+            title,
+            "Critical",
+            "Firing",
+            host,
+            summary,
+            DateTimeOffset.UtcNow,
+            source,
+            false);
+
+    private static MonitorAlert CreateMySqlExporterAlert() =>
+        new(
+            "mysql-exporter-down:MySQL - Ubuntu 24.04 - WSL2:mysql:127.0.0.1:9104",
+            "MySQLExporterDown",
+            "Critical",
+            "Firing",
+            "MySQL - Ubuntu 24.04 - WSL2",
+            "Prometheus cannot scrape the MySQL Exporter.",
+            DateTimeOffset.UtcNow,
+            "MySQL Exporter",
+            false);
+
+    private static MonitorAlert CreateMySqlAlert() =>
+        new(
+            "mysql-database-down:MySQL - Ubuntu 24.04 - WSL2:mysql:127.0.0.1:9104",
+            "MySQLDatabaseDown",
+            "Critical",
+            "Firing",
+            "MySQL - Ubuntu 24.04 - WSL2",
+            "MySQL is not accepting connections (mysql_up = 0).",
+            DateTimeOffset.UtcNow,
+            "MySQL",
+            false);
+
+    private static MonitorAlert CreatePostgresExporterAlert() =>
+        new(
+            "postgres-exporter-down:172.24.112.1:9187",
+            "PostgreSQLExporterDown",
+            "Critical",
+            "Firing",
+            "PostgreSQL 18 - Ubuntu Server - Hyper-V",
+            "Prometheus cannot scrape the PostgreSQL Exporter.",
+            DateTimeOffset.UtcNow,
+            "PostgreSQL Exporter",
+            false);
+
+    private static MonitorAlert CreatePostgresAlert() =>
+        new(
+            "postgres-database-down:172.24.112.1:9187",
+            "PostgreSQLDatabaseDown",
+            "Critical",
+            "Firing",
+            "172.24.112.1:9187",
+            "PostgreSQL is not accepting connections (pg_up = 0).",
+            DateTimeOffset.UtcNow,
+            "PostgreSQL",
+            false);
 
     private static MonitorAlert CreateAlert(string severity, string source) =>
         new(

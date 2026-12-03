@@ -1,0 +1,50 @@
+
+---
+- name: Validate SQL Server 2025
+  hosts: windows11
+  gather_facts: false
+
+  tasks:
+    - name: Retrieve the version, edition and permissions
+      ansible.windows.win_powershell:
+        script: |
+          $connectionString = "Server=localhost,1433;Database=master;Integrated Security=True;TrustServerCertificate=True;Connection Timeout=15"
+
+          $connection = New-Object System.Data.SqlClient.SqlConnection($connectionString)
+
+          try {
+              $connection.Open()
+
+              $command = $connection.CreateCommand()
+              $command.CommandText = @"
+          SELECT
+              @@SERVERNAME AS ServerName,
+              SERVERPROPERTY('ProductVersion') AS ProductVersion,
+              SERVERPROPERTY('ProductLevel') AS ProductLevel,
+              SERVERPROPERTY('Edition') AS Edition,
+              SERVERPROPERTY('EngineEdition') AS EngineEdition,
+              SUSER_SNAME() AS ConnectedLogin,
+              IS_SRVROLEMEMBER('sysadmin') AS IsSysadmin
+          "@
+
+              $reader = $command.ExecuteReader()
+              $result = @{}
+
+              if ($reader.Read()) {
+                  for ($i = 0; $i -lt $reader.FieldCount; $i++) {
+                      $result[$reader.GetName($i)] = $reader.GetValue($i)
+                  }
+              }
+
+              $reader.Close()
+              $Ansible.Result = $result
+              $Ansible.Changed = $false
+          }
+          finally {
+              $connection.Dispose()
+          }
+      register: sql_validation
+
+    - name: Display the results
+      ansible.builtin.debug:
+        var: sql_validation.result

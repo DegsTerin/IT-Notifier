@@ -1,0 +1,17 @@
+---
+- name: Test Windows connectivity through WinRM
+  hosts: windows
+  gather_facts: false
+
+  tasks:
+    - name: Test WinRM connection
+      ansible.windows.win_ping:
+
+    - name: Get Windows hostname
+      ansible.windows.win_command: hostname
+      register: windows_hostname
+      changed_when: false
+
+    - name: Display hostname
+      ansible.builtin.debug:
+        msg: "Windows connected: {{ windows_hostname.stdout | trim }}"
