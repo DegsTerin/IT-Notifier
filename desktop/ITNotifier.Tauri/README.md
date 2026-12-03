@@ -87,7 +87,7 @@ The GitHub Actions workflow builds the installer and uploads it as an artifact. 
 - Native sound playback is independent of Windows toast permission. Playback still depends on the Windows sound scheme, volume and user/system settings.
 - Native notifications are generated while the desktop process is running. Closing the window hides the app to the tray. Selecting Exit stops the process.
 - Native notification delivery after the process exits is not implemented. The WSL2 Worker continues monitoring, but it does not yet wake or notify a stopped Tauri app.
-- The desktop shell does not replace the WPF application yet. SQLite history import, audio parity, full tray behaviour parity, updater, code signing and end-to-end acceptance remain outstanding.
+- The desktop shell does not replace the WPF application yet. SQLite history import and configurable Windows system sounds are being delivered in separate draft PRs. Full WPF audio parity still requires packaged-app acceptance, especially while the window is hidden in the tray. Updater, code signing, complete tray behaviour parity and end-to-end acceptance also remain outstanding.
 
 Follow the [Tauri Windows acceptance plan](../../docs/validation/tauri-windows-acceptance.md) before considering WPF retirement.
 
