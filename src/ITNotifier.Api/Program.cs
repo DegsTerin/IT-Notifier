@@ -146,6 +146,29 @@ api.MapGet("/incidents", async (
     return Results.Ok(snapshot.RecentEvents);
 });
 
+api.MapGet("/incidents/history", async (
+    int? limit,
+    int? offset,
+    IMonitoringReadRepository repository,
+    CancellationToken cancellationToken) =>
+{
+    var pageSize = Math.Clamp(limit ?? 50, 1, 200);
+    var pageOffset = Math.Clamp(offset ?? 0, 0, 1_000_000);
+    var rows = await repository.GetIncidentHistoryAsync(
+        pageSize + 1,
+        pageOffset,
+        cancellationToken);
+    var items = rows.Take(pageSize).ToArray();
+
+    return Results.Ok(new
+    {
+        items,
+        limit = pageSize,
+        offset = pageOffset,
+        hasMore = rows.Count > pageSize
+    });
+});
+
 api.MapGet("/sources", async (
     IMonitoringReadRepository repository,
     CancellationToken cancellationToken) =>
