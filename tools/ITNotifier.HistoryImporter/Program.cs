@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using ITNotifier.Infrastructure.Database;
 using Npgsql;
 
