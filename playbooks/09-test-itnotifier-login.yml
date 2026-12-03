@@ -1,0 +1,52 @@
+
+---
+- name: Testar autenticacao SQL com a senha do Vault
+  hosts: windows11
+  gather_facts: false
+
+  tasks:
+    - name: Validar login SQL usando a credencial do Vault
+      ansible.windows.win_powershell:
+        script: |
+          $ErrorActionPreference = "Stop"
+
+          Add-Type -AssemblyName System.Data
+
+          $builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
+          $builder["Data Source"] = "127.0.0.1,1433"
+          $builder["Initial Catalog"] = "ITNotifier"
+          $builder["User ID"] = "itnotifier_app"
+          $builder["Password"] = $env:ITNOTIFIER_SQL_PASSWORD
+          $builder["Encrypt"] = $true
+          $builder["TrustServerCertificate"] = $true
+          $builder["Connect Timeout"] = 10
+
+          $connection = New-Object System.Data.SqlClient.SqlConnection($builder.ConnectionString)
+
+          try {
+            $connection.Open()
+
+            $command = $connection.CreateCommand()
+            $command.CommandText = "SELECT DB_NAME()"
+
+            $database = [string]$command.ExecuteScalar()
+
+            if ($database -ne "ITNotifier") {
+              throw "Banco conectado diferente do esperado."
+            }
+
+            Write-Output "Autenticacao SQL confirmada."
+            Write-Output "Database=ITNotifier"
+            $Ansible.Changed = $false
+          }
+          finally {
+            if ($connection.State -eq 'Open') {
+              $connection.Close()
+            }
+
+            $connection.Dispose()
+          }
+      environment:
+        ITNOTIFIER_SQL_PASSWORD: "{{ vault_sql_app_password }}"
+      no_log: true
+      changed_when: false

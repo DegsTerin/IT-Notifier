@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -27,8 +28,18 @@ public sealed class AlertPoller : IDisposable
     {
         var prometheusTask = FetchPrometheusAsync(cancellationToken);
         var grafanaTask = FetchGrafanaAsync(cancellationToken);
+        var postgresTask = FetchPostgresHealthAsync(cancellationToken);
+        var postgresExporterTask = FetchPostgresExporterHealthAsync(cancellationToken);
+        var mysqlTask = FetchMySqlHealthAsync(cancellationToken);
+        var mysqlExporterTask = FetchMySqlExporterHealthAsync(cancellationToken);
 
-        return await Task.WhenAll(prometheusTask, grafanaTask);
+        return await Task.WhenAll(
+            prometheusTask,
+            grafanaTask,
+            postgresTask,
+            postgresExporterTask,
+            mysqlTask,
+            mysqlExporterTask);
     }
 
     public async Task<MonitoredEnvironmentSnapshot> PollMonitoredEnvironmentsAsync(
@@ -36,12 +47,21 @@ public sealed class AlertPoller : IDisposable
     {
         try
         {
-            var uri = BuildUri(_options.PrometheusBaseUrl, "api/v1/targets?state=active");
-            using var response = await _httpClient.GetAsync(uri, cancellationToken);
-            response.EnsureSuccessStatusCode();
+            var targetsUri = BuildUri(_options.PrometheusBaseUrl, "api/v1/targets?state=active");
+            var postgresHealthUri = BuildUri(_options.PrometheusBaseUrl, "api/v1/query?query=pg_up");
+            var mysqlHealthUri = BuildUri(_options.PrometheusBaseUrl, "api/v1/query?query=mysql_up");
 
-            var json = await response.Content.ReadAsStringAsync(cancellationToken);
-            return PrometheusTargetParser.Parse(json);
+            using var targetsResponse = await _httpClient.GetAsync(targetsUri, cancellationToken);
+            targetsResponse.EnsureSuccessStatusCode();
+            using var postgresHealthResponse = await _httpClient.GetAsync(postgresHealthUri, cancellationToken);
+            postgresHealthResponse.EnsureSuccessStatusCode();
+            using var mysqlHealthResponse = await _httpClient.GetAsync(mysqlHealthUri, cancellationToken);
+            mysqlHealthResponse.EnsureSuccessStatusCode();
+
+            var targetsJson = await targetsResponse.Content.ReadAsStringAsync(cancellationToken);
+            var postgresHealthJson = await postgresHealthResponse.Content.ReadAsStringAsync(cancellationToken);
+            var mysqlHealthJson = await mysqlHealthResponse.Content.ReadAsStringAsync(cancellationToken);
+            return PrometheusTargetParser.Parse(targetsJson, postgresHealthJson, mysqlHealthJson);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -51,6 +71,388 @@ public sealed class AlertPoller : IDisposable
         {
             return MonitoredEnvironmentSnapshot.Unavailable(SafeError(ex));
         }
+    }
+
+    private async Task<AlertSourceSnapshot> FetchPostgresHealthAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var uri = BuildUri(_options.PrometheusBaseUrl, "api/v1/query?query=pg_up");
+            using var response = await _httpClient.GetAsync(uri, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+
+            var root = document.RootElement;
+            if (GetString(root, "status") != "success" ||
+                !root.TryGetProperty("data", out var data) ||
+                !data.TryGetProperty("result", out var results) ||
+                results.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidDataException("Prometheus returned an invalid pg_up query response.");
+            }
+
+            var alerts = new List<MonitorAlert>();
+            var observedPostgresInstances = 0;
+            var now = DateTimeOffset.UtcNow;
+
+            foreach (var result in results.EnumerateArray())
+            {
+                if (!result.TryGetProperty("metric", out var metric) ||
+                    metric.ValueKind != JsonValueKind.Object ||
+                    !TryGetString(metric, "job", out var job) ||
+                    (!string.Equals(job, "postgres", StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(job, "postgresql", StringComparison.OrdinalIgnoreCase)) ||
+                    !TryGetString(metric, "instance", out var instance) ||
+                    !result.TryGetProperty("value", out var value) ||
+                    value.ValueKind != JsonValueKind.Array ||
+                    value.GetArrayLength() < 2)
+                {
+                    continue;
+                }
+
+                var sample = value[1];
+                var sampleText = sample.ValueKind == JsonValueKind.String
+                    ? sample.GetString()
+                    : sample.ToString();
+
+                if (!double.TryParse(sampleText, NumberStyles.Float, CultureInfo.InvariantCulture, out var databaseUp) ||
+                    (databaseUp != 0d && databaseUp != 1d))
+                {
+                    continue;
+                }
+
+                observedPostgresInstances++;
+                if (databaseUp == 1d)
+                    continue;
+
+                var host = TryGetString(metric, "monitor_host", out var monitorHost)
+                    ? monitorHost
+                    : instance;
+
+                alerts.Add(new MonitorAlert(
+                    "postgres-database-down:" + host + ":" + job + ":" + instance,
+                    "PostgreSQLDatabaseDown",
+                    "Critical",
+                    "Firing",
+                    host,
+                    "PostgreSQL is not accepting connections (pg_up = 0). The exporter is reachable, but the database is unavailable.",
+                    now,
+                    "PostgreSQL",
+                    false));
+            }
+
+            if (observedPostgresInstances == 0)
+            {
+                return new AlertSourceSnapshot(
+                    "PostgreSQL",
+                    false,
+                    [],
+                    "Prometheus did not return any pg_up samples for the configured PostgreSQL jobs.");
+            }
+
+            return new AlertSourceSnapshot("PostgreSQL", true, alerts, null);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new AlertSourceSnapshot("PostgreSQL", false, [], SafeError(ex));
+        }
+    }
+
+    private async Task<AlertSourceSnapshot> FetchPostgresExporterHealthAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var uri = BuildUri(
+                _options.PrometheusBaseUrl,
+                "api/v1/query?query=up%7Bjob%3D~%22postgres%7Cpostgresql%22%7D");
+            using var response = await _httpClient.GetAsync(uri, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+
+            var root = document.RootElement;
+            if (GetString(root, "status") != "success" ||
+                !root.TryGetProperty("data", out var data) ||
+                !data.TryGetProperty("result", out var results) ||
+                results.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidDataException("Prometheus returned an invalid PostgreSQL exporter health response.");
+            }
+
+            var alerts = new List<MonitorAlert>();
+            var observedInstances = 0;
+            var now = DateTimeOffset.UtcNow;
+
+            foreach (var result in results.EnumerateArray())
+            {
+                if (!result.TryGetProperty("metric", out var metric) ||
+                    metric.ValueKind != JsonValueKind.Object ||
+                    !TryGetString(metric, "job", out var job) ||
+                    (!string.Equals(job, "postgres", StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(job, "postgresql", StringComparison.OrdinalIgnoreCase)) ||
+                    !TryGetString(metric, "instance", out var instance) ||
+                    !result.TryGetProperty("value", out var value) ||
+                    value.ValueKind != JsonValueKind.Array ||
+                    value.GetArrayLength() < 2)
+                {
+                    continue;
+                }
+
+                var sample = value[1];
+                var sampleText = sample.ValueKind == JsonValueKind.String
+                    ? sample.GetString()
+                    : sample.ToString();
+
+                if (!double.TryParse(sampleText, NumberStyles.Float, CultureInfo.InvariantCulture, out var exporterUp) ||
+                    (exporterUp != 0d && exporterUp != 1d))
+                {
+                    continue;
+                }
+
+                observedInstances++;
+                if (exporterUp == 1d)
+                    continue;
+
+                var host = TryGetString(metric, "monitor_host", out var monitorHost)
+                    ? monitorHost
+                    : instance;
+
+                alerts.Add(new MonitorAlert(
+                    "postgres-exporter-down:" + host + ":" + job + ":" + instance,
+                    "PostgreSQLExporterDown",
+                    "Critical",
+                    "Firing",
+                    host,
+                    "Prometheus cannot scrape the PostgreSQL Exporter. Database health is unknown until the exporter recovers.",
+                    now,
+                    "PostgreSQL Exporter",
+                    false));
+            }
+
+            if (observedInstances == 0)
+            {
+                return new AlertSourceSnapshot(
+                    "PostgreSQL Exporter",
+                    false,
+                    [],
+                    "Prometheus did not return any up samples for the configured PostgreSQL exporter jobs.");
+            }
+
+            return new AlertSourceSnapshot("PostgreSQL Exporter", true, alerts, null);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new AlertSourceSnapshot("PostgreSQL Exporter", false, [], SafeError(ex));
+        }
+    }
+
+    private async Task<AlertSourceSnapshot> FetchMySqlHealthAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var uri = BuildUri(_options.PrometheusBaseUrl, "api/v1/query?query=mysql_up");
+            using var response = await _httpClient.GetAsync(uri, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+
+            var root = document.RootElement;
+            if (GetString(root, "status") != "success" ||
+                !root.TryGetProperty("data", out var data) ||
+                !data.TryGetProperty("result", out var results) ||
+                results.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidDataException("Prometheus returned an invalid mysql_up query response.");
+            }
+
+            var alerts = new List<MonitorAlert>();
+            var observedMySqlInstances = 0;
+            var now = DateTimeOffset.UtcNow;
+
+            foreach (var result in results.EnumerateArray())
+            {
+                if (!result.TryGetProperty("metric", out var metric) ||
+                    metric.ValueKind != JsonValueKind.Object ||
+                    !TryGetString(metric, "job", out var job) ||
+                    !string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase) ||
+                    !TryGetString(metric, "instance", out var instance) ||
+                    !result.TryGetProperty("value", out var value) ||
+                    value.ValueKind != JsonValueKind.Array ||
+                    value.GetArrayLength() < 2)
+                {
+                    continue;
+                }
+
+                var sample = value[1];
+                var sampleText = sample.ValueKind == JsonValueKind.String
+                    ? sample.GetString()
+                    : sample.ToString();
+
+                if (!double.TryParse(sampleText, NumberStyles.Float, CultureInfo.InvariantCulture, out var databaseUp) ||
+                    (databaseUp != 0d && databaseUp != 1d))
+                {
+                    continue;
+                }
+
+                observedMySqlInstances++;
+                if (databaseUp == 1d)
+                    continue;
+
+                var host = TryGetString(metric, "monitor_host", out var monitorHost)
+                    ? monitorHost
+                    : instance;
+
+                alerts.Add(new MonitorAlert(
+                    "mysql-database-down:" + host + ":" + job + ":" + instance,
+                    "MySQLDatabaseDown",
+                    "Critical",
+                    "Firing",
+                    host,
+                    "MySQL is not accepting connections (mysql_up = 0). The exporter is reachable, but the database is unavailable.",
+                    now,
+                    "MySQL",
+                    false));
+            }
+
+            if (observedMySqlInstances == 0)
+            {
+                return new AlertSourceSnapshot(
+                    "MySQL",
+                    false,
+                    [],
+                    "Prometheus did not return any mysql_up samples for the configured MySQL jobs.");
+            }
+
+            return new AlertSourceSnapshot("MySQL", true, alerts, null);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new AlertSourceSnapshot("MySQL", false, [], SafeError(ex));
+        }
+    }
+
+    private async Task<AlertSourceSnapshot> FetchMySqlExporterHealthAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var uri = BuildUri(
+                _options.PrometheusBaseUrl,
+                "api/v1/query?query=up%7Bjob%3D%22mysql%22%7D");
+            using var response = await _httpClient.GetAsync(uri, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+
+            var root = document.RootElement;
+            if (GetString(root, "status") != "success" ||
+                !root.TryGetProperty("data", out var data) ||
+                !data.TryGetProperty("result", out var results) ||
+                results.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidDataException("Prometheus returned an invalid MySQL exporter health response.");
+            }
+
+            var alerts = new List<MonitorAlert>();
+            var observedInstances = 0;
+            var now = DateTimeOffset.UtcNow;
+
+            foreach (var result in results.EnumerateArray())
+            {
+                if (!result.TryGetProperty("metric", out var metric) ||
+                    metric.ValueKind != JsonValueKind.Object ||
+                    !TryGetString(metric, "job", out var job) ||
+                    !string.Equals(job, "mysql", StringComparison.OrdinalIgnoreCase) ||
+                    !TryGetString(metric, "instance", out var instance) ||
+                    !result.TryGetProperty("value", out var value) ||
+                    value.ValueKind != JsonValueKind.Array ||
+                    value.GetArrayLength() < 2)
+                {
+                    continue;
+                }
+
+                var sample = value[1];
+                var sampleText = sample.ValueKind == JsonValueKind.String
+                    ? sample.GetString()
+                    : sample.ToString();
+
+                if (!double.TryParse(sampleText, NumberStyles.Float, CultureInfo.InvariantCulture, out var exporterUp) ||
+                    (exporterUp != 0d && exporterUp != 1d))
+                {
+                    continue;
+                }
+
+                observedInstances++;
+                if (exporterUp == 1d)
+                    continue;
+
+                var host = TryGetString(metric, "monitor_host", out var monitorHost)
+                    ? monitorHost
+                    : instance;
+
+                alerts.Add(new MonitorAlert(
+                    "mysql-exporter-down:" + host + ":" + job + ":" + instance,
+                    "MySQLExporterDown",
+                    "Critical",
+                    "Firing",
+                    host,
+                    "Prometheus cannot scrape the MySQL Exporter. Database health is unknown until the exporter recovers.",
+                    now,
+                    "MySQL Exporter",
+                    false));
+            }
+
+            if (observedInstances == 0)
+            {
+                return new AlertSourceSnapshot(
+                    "MySQL Exporter",
+                    false,
+                    [],
+                    "Prometheus did not return any up samples for the configured MySQL exporter jobs.");
+            }
+
+            return new AlertSourceSnapshot("MySQL Exporter", true, alerts, null);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new AlertSourceSnapshot("MySQL Exporter", false, [], SafeError(ex));
+        }
+    }
+
+    private static bool TryGetString(JsonElement element, string propertyName, out string value)
+    {
+        value = string.Empty;
+        if (element.ValueKind != JsonValueKind.Object ||
+            !element.TryGetProperty(propertyName, out var property) ||
+            property.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        value = property.GetString() ?? string.Empty;
+        return !string.IsNullOrWhiteSpace(value);
     }
 
     private async Task<AlertSourceSnapshot> FetchPrometheusAsync(CancellationToken cancellationToken)

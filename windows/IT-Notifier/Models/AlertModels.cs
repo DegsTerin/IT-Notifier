@@ -40,7 +40,9 @@ public sealed record MonitoredServiceState(
     int TargetCount,
     int HealthyTargetCount)
 {
-    public string Status => TargetCount <= 0
+    public bool IsAvailable { get; init; } = true;
+
+    public string Status => !IsAvailable || TargetCount <= 0
         ? "UNKNOWN"
         : HealthyTargetCount == TargetCount
             ? "UP"

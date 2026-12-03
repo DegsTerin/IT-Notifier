@@ -1,0 +1,65 @@
+---
+- name: Check PostgreSQL listening sockets
+  ansible.builtin.command:
+    argv:
+      - ss
+      - -lnt
+  register: pg_sockets
+  changed_when: false
+
+- name: Check PostgreSQL exporter metrics
+  ansible.builtin.uri:
+    url: http://192.168.250.10:9187/metrics
+    return_content: true
+    status_code: 200
+  register: pg_metrics
+  changed_when: false
+
+- name: Check PostgreSQL HBA rules
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - postgres
+      - --
+      - psql
+      - -X
+      - -A
+      - -t
+      - -d
+      - postgres
+      - -c
+      - |
+        SELECT 'hba_errors=' || count(*)
+        FROM pg_hba_file_rules
+        WHERE error IS NOT NULL;
+
+        SELECT 'hba_app_rule=' || count(*)
+        FROM pg_hba_file_rules
+        WHERE type = 'host'
+          AND database @> ARRAY['it_notifier']
+          AND user_name @> ARRAY['it_notifier_app']
+          AND address = '192.168.250.1'
+          AND auth_method = 'scram-sha-256'
+          AND error IS NULL;
+  register: pg_hba_audit
+  changed_when: false
+
+- name: Extract relevant PostgreSQL exporter metrics
+  ansible.builtin.set_fact:
+    pg_metric_samples: >-
+      {{ pg_metrics.content.splitlines()
+      | select('match',
+        '^(pg_up|pg_exporter_last_scrape_error|pg_scrape_collector_success|pg_stat_database_xact_commit)')
+      | list }}
+
+- name: Display PostgreSQL audit summary
+  ansible.builtin.debug:
+    msg:
+      listening_sockets: >-
+        {{ pg_sockets.stdout_lines
+        | select('search', ':(5432|9187)')
+        | list }}
+      exporter_http_status: "{{ pg_metrics.status }}"
+      exporter_metrics: "{{ pg_metric_samples }}"
+      hba_validation: "{{ pg_hba_audit.stdout_lines }}"

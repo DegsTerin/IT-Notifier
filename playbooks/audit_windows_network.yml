@@ -1,0 +1,35 @@
+---
+- name: Audit Windows network services
+  hosts: windows
+  gather_facts: false
+
+  tasks:
+    - name: Identify Windows process and associated services
+      ansible.windows.win_shell: |
+        $pidToInspect = 4416
+
+        Write-Output "=== PROCESS ==="
+        Get-CimInstance Win32_Process -Filter "ProcessId = $pidToInspect" |
+          Select-Object ProcessId, Name, ExecutablePath, CommandLine |
+          Format-List
+
+        Write-Output "=== SERVICES ==="
+        Get-CimInstance Win32_Service |
+          Where-Object { $_.ProcessId -eq $pidToInspect } |
+          Select-Object Name, DisplayName, State, StartMode |
+          Format-List
+
+        Write-Output "=== PORTPROXY ==="
+        netsh interface portproxy show all
+
+        Write-Output "=== WINDOWS FIREWALL RULES ==="
+        Get-NetFirewallRule -Enabled True -Direction Inbound |
+          Where-Object { $_.DisplayName -like '*ITNotifier*' } |
+          Select-Object DisplayName, Action, Profile |
+          Format-Table -AutoSize
+      register: windows_network_audit
+      changed_when: false
+
+    - name: Display Windows network audit
+      ansible.builtin.debug:
+        var: windows_network_audit.stdout_lines

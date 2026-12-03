@@ -1,0 +1,42 @@
+---
+- name: Detailed read-only discovery of Linux lab environments
+  hosts: linux
+  gather_facts: true
+  become: false
+
+  tasks:
+    - name: Collect installed package information
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: Collect service information
+      ansible.builtin.service_facts:
+
+    - name: Collect listening TCP ports
+      ansible.builtin.command: ss -lnt
+      register: listening_ports
+      changed_when: false
+
+    - name: Display relevant installed packages
+      ansible.builtin.debug:
+        msg: >-
+          {{ ansible_facts.packages
+          | dict2items
+          | selectattr('key', 'search',
+            '(postgresql|mysql|prometheus|grafana|mssql|sql-server)')
+          | map(attribute='key')
+          | list }}
+
+    - name: Display relevant service states
+      ansible.builtin.debug:
+        msg: >-
+          {{ ansible_facts.services
+          | dict2items
+          | selectattr('key', 'search',
+            '(postgres|mysql|prometheus|grafana|mssql|sql-server)')
+          | map('combine', {})
+          | list }}
+
+    - name: Display listening TCP ports
+      ansible.builtin.debug:
+        var: listening_ports.stdout_lines

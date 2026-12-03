@@ -1,0 +1,7 @@
+---
+- name: Atualizar PostgreSQL Exporter
+  hosts: hyperv
+  gather_facts: false
+  become: true
+  roles:
+    - postgresql_exporter_upgrade

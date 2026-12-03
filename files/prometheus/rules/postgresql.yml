@@ -1,0 +1,35 @@
+groups:
+  - name: postgresql-monitoring
+    rules:
+      - alert: PostgreSQLExporterDown
+        expr: up{job="postgres"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          monitor_service: PostgreSQL Exporter
+          alert_type: availability
+        annotations:
+          summary: PostgreSQL Exporter indisponível
+          description: O Prometheus não consegue coletar métricas do exporter PostgreSQL em {{ $labels.instance }}.
+
+      - alert: PostgreSQLDown
+        expr: pg_up{job="postgres"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          monitor_service: PostgreSQL
+          alert_type: availability
+        annotations:
+          summary: PostgreSQL indisponível
+          description: O exporter está acessível, mas não consegue consultar o PostgreSQL no host {{ $labels.monitor_host }}.
+
+      - alert: PostgreSQLConnectionsHigh
+        expr: 100 * sum by (job, instance, monitor_host) (pg_stat_activity_count{job="postgres",state!="disabled"}) / clamp_min(max by (job, instance, monitor_host) (pg_settings_max_connections{job="postgres"}), 1) > 85
+        for: 5m
+        labels:
+          severity: warning
+          monitor_service: PostgreSQL
+          alert_type: capacity
+        annotations:
+          summary: Uso elevado de conexões PostgreSQL
+          description: O uso de conexões PostgreSQL excedeu 85% do limite configurado em {{ $labels.monitor_host }}.

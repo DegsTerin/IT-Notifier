@@ -22,7 +22,7 @@ groups:
                 uid: "{{ grafana_prometheus_datasource_uid }}"
               editorMode: code
               expr: |-
-                up{monitor_host!=""}
+                up{monitor_host!="",job!~"postgres|postgresql|mysql"}
               instant: true
               intervalMs: 1000
               maxDataPoints: 43200
