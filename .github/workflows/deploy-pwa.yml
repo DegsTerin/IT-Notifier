@@ -1,10 +1,6 @@
 name: Deploy IT-Notifier PWA to GitHub Pages
 
 on:
-  pull_request:
-    paths:
-      - "web/ITNotifier.Web/**"
-      - ".github/workflows/deploy-pwa.yml"
   push:
     branches: [main]
     paths:
