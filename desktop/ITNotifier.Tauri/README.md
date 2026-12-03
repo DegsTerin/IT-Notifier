@@ -85,6 +85,6 @@ The GitHub Actions workflow builds the installer and uploads it as an artifact. 
 - Windows native notifications are supported by the Tauri notification plugin for installed applications. Development mode can show the PowerShell host identity instead of the final app name/icon.
 - Native notifications are generated while the desktop process is running. Closing the window hides the app to the tray. Selecting Exit stops the process.
 - Native notification delivery after the process exits is not implemented. The WSL2 Worker continues monitoring, but it does not yet wake or notify a stopped Tauri app.
-- The desktop shell does not replace the WPF application yet. SQLite history import, audio parity, full tray behaviour parity, updater, code signing and end-to-end acceptance remain outstanding.
+- The desktop shell does not replace the WPF application yet. A separate one-time WPF SQLite history importer is under development in draft PR #37. Audio parity, full tray behaviour parity, updater, code signing and end-to-end acceptance remain outstanding.
 
 Do not uninstall WPF until the Tauri application passes the migration acceptance checklist.
