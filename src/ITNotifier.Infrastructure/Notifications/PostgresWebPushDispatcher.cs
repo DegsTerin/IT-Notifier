@@ -95,8 +95,23 @@ public sealed class PostgresWebPushDispatcher(
                 """
                 INSERT INTO notification_deliveries
                     (delivery_id, outbox_id, subscription_id)
-                SELECT gen_random_uuid(), @outbox_id, subscription_id
-                FROM push_subscriptions
+                SELECT gen_random_uuid(), o.outbox_id, s.subscription_id
+                FROM push_subscriptions s
+                INNER JOIN notification_outbox o ON o.outbox_id = @outbox_id
+                LEFT JOIN push_notification_preferences p ON p.owner_id = s.owner_id
+                WHERE
+                    CASE o.severity
+                        WHEN 'Critical' THEN COALESCE(p.critical_enabled, true)
+                        WHEN 'Warning' THEN COALESCE(p.warning_enabled, true)
+                        WHEN 'Information' THEN COALESCE(p.information_enabled, true)
+                        ELSE true
+                    END
+                    AND CASE o.event_type
+                        WHEN 'IncidentResolved' THEN COALESCE(p.incident_recovery_enabled, true)
+                        WHEN 'SourceUnavailable' THEN COALESCE(p.source_health_enabled, true)
+                        WHEN 'SourceRecovered' THEN COALESCE(p.source_health_enabled, true)
+                        ELSE true
+                    END
                 ON CONFLICT (outbox_id, subscription_id) DO NOTHING;
                 """,
                 connection,
