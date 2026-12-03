@@ -7,6 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Npgsql" Version="10.0.0" />
+    <PackageReference Include="WebPush" Version="1.0.13" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.0" />
     <ProjectReference Include="../ITNotifier.Domain/ITNotifier.Domain.csproj" />
     <ProjectReference Include="../ITNotifier.Application/ITNotifier.Application.csproj" />
   </ItemGroup>
