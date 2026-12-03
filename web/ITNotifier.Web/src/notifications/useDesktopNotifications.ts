@@ -1,6 +1,38 @@
 import { useEffect, useRef } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
-import type { IncidentEvent, SourceHealthEvent } from '../api/client';
+import {
+  getPushNotificationPreferences,
+  isMonitoringApiConfigured,
+  type IncidentEvent,
+  type PushNotificationPreferences,
+  type SourceHealthEvent,
+} from '../api/client';
+
+const defaultPreferences: PushNotificationPreferences = {
+  criticalEnabled: true,
+  warningEnabled: true,
+  informationEnabled: true,
+  incidentRecoveryEnabled: true,
+  sourceHealthEnabled: true,
+};
+
+function readCachedPreferences(): PushNotificationPreferences {
+  try {
+    const value = window.localStorage.getItem('itnotifier.notificationPreferences');
+    if (!value)
+      return defaultPreferences;
+    const parsed = JSON.parse(value) as Partial<PushNotificationPreferences>;
+    if (typeof parsed.criticalEnabled !== 'boolean' ||
+        typeof parsed.warningEnabled !== 'boolean' ||
+        typeof parsed.informationEnabled !== 'boolean' ||
+        typeof parsed.incidentRecoveryEnabled !== 'boolean' ||
+        typeof parsed.sourceHealthEnabled !== 'boolean')
+      return defaultPreferences;
+    return parsed as PushNotificationPreferences;
+  } catch {
+    return defaultPreferences;
+  }
+}
 
 export default function useDesktopNotifications(
   events: IncidentEvent[] | undefined,
@@ -8,6 +40,30 @@ export default function useDesktopNotifications(
 ) {
   const seenEventKeys = useRef<Set<string>>(new Set());
   const initialSnapshotReceived = useRef(false);
+  const preferences = useRef<PushNotificationPreferences>(readCachedPreferences());
+
+  useEffect(() => {
+    if (!isTauri() || !isMonitoringApiConfigured)
+      return;
+
+    let active = true;
+    void getPushNotificationPreferences().then(value => {
+      if (!active)
+        return;
+      preferences.current = value;
+      try {
+        window.localStorage.setItem('itnotifier.notificationPreferences', JSON.stringify(value));
+      } catch {
+        // Keep the in-memory preferences when local storage is unavailable.
+      }
+    }).catch(() => {
+      // Keep the last known local preferences if the API is unavailable.
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [events, sourceEvents]);
 
   useEffect(() => {
     if (!isTauri() || (!events && !sourceEvents))
@@ -47,7 +103,20 @@ export default function useDesktopNotifications(
       if (!await notifications.isPermissionGranted())
         return;
 
+      const isSeverityEnabled = (severity: string) => {
+        switch (severity) {
+          case 'Critical': return preferences.current.criticalEnabled;
+          case 'Warning': return preferences.current.warningEnabled;
+          case 'Information': return preferences.current.informationEnabled;
+          default: return true;
+        }
+      };
+
       for (const event of newEvents) {
+        if (!isSeverityEnabled(event.severity) ||
+            (event.transition === 'Resolved' && !preferences.current.incidentRecoveryEnabled))
+          continue;
+
         const action = event.transition === 'Resolved'
           ? 'recovered'
           : event.transition === 'Escalated'
@@ -64,6 +133,8 @@ export default function useDesktopNotifications(
       }
 
       for (const event of newSourceEvents) {
+        if (!preferences.current.sourceHealthEnabled || !isSeverityEnabled(event.severity))
+          continue;
         const action = event.transition === 'Recovered' ? 'recovered' : 'unavailable';
         notifications.sendNotification({
           title: `${event.severity} source ${action}: ${event.source}`,
