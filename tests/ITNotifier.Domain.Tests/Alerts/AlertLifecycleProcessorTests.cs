@@ -1,3 +1,4 @@
+using Xunit;
 using ITNotifier.Domain.Alerts;
 
 namespace ITNotifier.Domain.Tests.Alerts;
