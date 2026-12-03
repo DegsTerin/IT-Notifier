@@ -73,16 +73,16 @@ export default function AuthenticationGate({ children }: AuthenticationGateProps
       setState('error');
     };
 
-    const processDesktopCallback = async (callbackUrl: string) => {
+    const processDesktopCallback = async (callbackUrl: string): Promise<boolean> => {
       if (processedDeepLinks.has(callbackUrl))
-        return;
+        return true;
       processedDeepLinks.add(callbackUrl);
 
       const callback = new URL(callbackUrl);
       if (callback.protocol !== 'it-notifier:' ||
           callback.hostname !== 'auth' ||
           callback.pathname !== '/callback')
-        return;
+        return false;
 
       if (callback.searchParams.has('code') || callback.searchParams.has('error')) {
         const callbackUser = await completeSignInCallback(callbackUrl);
@@ -90,7 +90,7 @@ export default function AuthenticationGate({ children }: AuthenticationGateProps
           setUser(callbackUser);
           setState(callbackUser && !callbackUser.expired ? 'authenticated' : 'signed-out');
         }
-        return;
+        return true;
       }
 
       if (callback.searchParams.has('state')) {
@@ -99,7 +99,10 @@ export default function AuthenticationGate({ children }: AuthenticationGateProps
           setUser(null);
           setState('signed-out');
         }
+        return true;
       }
+
+      return false;
     };
 
     const onTokenExpired = () => {
@@ -123,10 +126,8 @@ export default function AuthenticationGate({ children }: AuthenticationGateProps
         const startUrls = await deepLink.getCurrent();
         const callbackUrl = startUrls?.find(value =>
           value.startsWith('it-notifier://auth/callback'));
-        if (callbackUrl) {
-          await processDesktopCallback(callbackUrl);
+        if (callbackUrl && await processDesktopCallback(callbackUrl))
           return;
-        }
       }
 
       const url = new URL(window.location.href);
