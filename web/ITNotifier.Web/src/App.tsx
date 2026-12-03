@@ -260,7 +260,7 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const requestInFlight = useRef(false);
 
-  useDesktopNotifications(snapshot?.recentEvents);
+  useDesktopNotifications(snapshot?.recentEvents, snapshot?.recentSourceEvents);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
