@@ -72,6 +72,26 @@ public sealed class MonitoringPollingCoordinatorTests
     }
 
     [Fact]
+    public async Task Inventory_persistence_failure_does_not_skip_incident_processing()
+    {
+        var occurredAt = new DateTimeOffset(2026, 12, 3, 16, 0, 0, TimeSpan.Zero);
+        var inventory = new MonitoringInventorySnapshot(true, occurredAt, occurredAt, null, []);
+        var processor = new StubProcessor();
+        var coordinator = new MonitoringPollingCoordinator(
+            [new StubSource("Prometheus", _ =>
+                Task.FromResult(new AlertSourceSnapshot("Prometheus", true, [], null)))],
+            processor,
+            new StubInventorySource(inventory),
+            new StubInventoryStore(shouldFail: true));
+
+        var result = await coordinator.PollOnceAsync(occurredAt, CancellationToken.None);
+
+        Assert.True(processor.WasCalled);
+        Assert.NotNull(result.InventoryPersistenceError);
+        Assert.Same(inventory, result.Inventory);
+    }
+
+    [Fact]
     public async Task Caller_cancellation_is_propagated()
     {
         using var cancellation = new CancellationTokenSource();
@@ -107,7 +127,7 @@ public sealed class MonitoringPollingCoordinatorTests
         }
     }
 
-    private sealed class StubInventoryStore : IMonitoringInventoryStore
+    private sealed class StubInventoryStore(bool shouldFail = false) : IMonitoringInventoryStore
     {
         public MonitoringInventorySnapshot? Saved { get; private set; }
 
@@ -116,6 +136,8 @@ public sealed class MonitoringPollingCoordinatorTests
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (shouldFail)
+                throw new InvalidOperationException("Simulated inventory database failure.");
             Saved = snapshot;
             return Task.CompletedTask;
         }
@@ -125,6 +147,7 @@ public sealed class MonitoringPollingCoordinatorTests
     {
         public IReadOnlyList<AlertSourceSnapshot>? Snapshots { get; private set; }
         public DateTimeOffset? OccurredAt { get; private set; }
+        public bool WasCalled { get; private set; }
 
         public Task<AlertStateSnapshot> ApplyAsync(
             IReadOnlyList<AlertSourceSnapshot> snapshots,
@@ -132,6 +155,7 @@ public sealed class MonitoringPollingCoordinatorTests
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            WasCalled = true;
             Snapshots = snapshots;
             OccurredAt = occurredAt;
             return Task.FromResult(new AlertStateSnapshot([], []));
