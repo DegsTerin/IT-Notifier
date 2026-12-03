@@ -296,3 +296,11 @@ button,select{font:inherit}button{cursor:pointer}button:focus-visible,select:foc
 .source-health-event time{color:var(--muted);font-size:10px;white-space:nowrap}
 .source-events-panel>p{margin:16px 0 2px;color:var(--secondary);font-size:11px}
 @media(max-width:640px){.source-health-event{grid-template-columns:8px minmax(0,1fr);gap:9px}.source-health-event time{grid-column:2;font-size:9px}}
+
+
+.push-preferences .push-preferences-error{color:var(--critical);font-size:10px;margin:12px 0 0}
+.push-preferences .push-preferences-hint{color:var(--secondary);font-size:10px;margin:12px 0 0}
+.push-preferences-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.settings-action{min-height:34px;padding:0 12px;border:1px solid var(--accent);border-radius:5px;background:var(--accent);color:#fff;font-size:10px;font-weight:650;cursor:pointer}
+.settings-action.secondary{border-color:var(--border-strong);background:var(--surface);color:var(--text)}
+.settings-action:disabled{opacity:.5;cursor:not-allowed}

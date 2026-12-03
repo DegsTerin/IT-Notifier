@@ -48,3 +48,11 @@ Api__AllowedOrigins=http://localhost:5173;http://127.0.0.1:5173
 The API remains bound to loopback by default. It has no authentication yet. Do not expose it through a public address or configure the GitHub Pages build with a remote API URL until a secure HTTPS access path and authentication are implemented.
 
 For a future HTTPS deployment, set `VITE_API_BASE_URL` as a repository Actions variable. Vite embeds this value into the public frontend bundle, so it must never contain credentials, private keys, or other secrets. The current GitHub Pages build intentionally leaves this value unset.
+
+## Web Push
+
+The Preferences page can enable or disable push notifications for the current browser/device. The API must be configured with VAPID keys and the subscription encryption key. The API returns only the VAPID public key. The browser registers its subscription after the user grants notification permission.
+
+The generated Workbox service worker imports `public/push-handler.js` to display background notifications and open the application when the user selects one.
+
+Push notifications require HTTPS, except for browser loopback development. On iOS/iPadOS, install the PWA on the Home Screen and grant notification permission. Delivery is controlled by browser and operating-system policies.

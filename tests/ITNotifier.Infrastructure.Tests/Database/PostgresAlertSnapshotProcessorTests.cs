@@ -83,6 +83,7 @@ public sealed class PostgresAlertSnapshotProcessorTests
         var transitionCount = await CountTransitionsAsync(dataSource);
         Assert.Equal(2, transitionCount);
         Assert.Equal(2, await CountSourceHealthEventsAsync(dataSource));
+        Assert.Equal(4, await CountNotificationOutboxAsync(dataSource));
     }
 
     [Fact]
@@ -122,6 +123,7 @@ public sealed class PostgresAlertSnapshotProcessorTests
             CancellationToken.None);
         Assert.Equal("Recovered", Assert.Single(recovery.SourceHealthChanges ?? []).Transition);
         Assert.Equal(2, await CountSourceHealthEventsAsync(dataSource));
+        Assert.Equal(2, await CountNotificationOutboxAsync(dataSource));
     }
 
     private static async Task ResetDatabaseAsync(NpgsqlDataSource dataSource)
@@ -141,6 +143,15 @@ public sealed class PostgresAlertSnapshotProcessorTests
 
         await using (var delete = new NpgsqlCommand("DELETE FROM incident_transitions;", connection))
             await delete.ExecuteNonQueryAsync();
+
+        await using (var deleteDeliveries = new NpgsqlCommand("DELETE FROM notification_deliveries;", connection))
+            await deleteDeliveries.ExecuteNonQueryAsync();
+
+        await using (var deleteOutbox = new NpgsqlCommand("DELETE FROM notification_outbox;", connection))
+            await deleteOutbox.ExecuteNonQueryAsync();
+
+        await using (var deleteSubscriptions = new NpgsqlCommand("DELETE FROM push_subscriptions;", connection))
+            await deleteSubscriptions.ExecuteNonQueryAsync();
 
         await using var deleteSourceEvents = new NpgsqlCommand("DELETE FROM source_health_events;", connection);
         await deleteSourceEvents.ExecuteNonQueryAsync();
@@ -170,6 +181,15 @@ public sealed class PostgresAlertSnapshotProcessorTests
         await using var connection = await dataSource.OpenConnectionAsync();
         await using var command = new NpgsqlCommand(
             "SELECT count(*)::int FROM incident_transitions;",
+            connection);
+        return (int)(await command.ExecuteScalarAsync())!;
+    }
+
+    private static async Task<int> CountNotificationOutboxAsync(NpgsqlDataSource dataSource)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*)::int FROM notification_outbox;",
             connection);
         return (int)(await command.ExecuteScalarAsync())!;
     }

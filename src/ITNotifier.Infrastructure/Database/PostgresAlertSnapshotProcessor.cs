@@ -55,7 +55,13 @@ public sealed class PostgresAlertSnapshotProcessor(
             await InsertTransitionAsync(connection, transaction, transition, cancellationToken);
 
         foreach (var sourceChange in sourceHealthChanges)
+        {
             await InsertSourceHealthEventAsync(connection, transaction, sourceChange, cancellationToken);
+            await InsertSourceNotificationAsync(connection, transaction, sourceChange, cancellationToken);
+        }
+
+        foreach (var alertChange in result.Snapshot.Changes)
+            await InsertAlertNotificationAsync(connection, transaction, alertChange, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
 
@@ -300,6 +306,100 @@ public sealed class PostgresAlertSnapshotProcessor(
         command.Parameters.AddWithValue("severity", sourceEvent.Severity.ToString());
         command.Parameters.AddWithValue("message", sourceEvent.Message);
         command.Parameters.AddWithValue("occurred_at", sourceEvent.OccurredAt.ToUniversalTime());
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static async Task InsertAlertNotificationAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        AlertEvent alert,
+        CancellationToken cancellationToken)
+    {
+        var eventType = alert.Transition switch
+        {
+            "Firing" => "IncidentFiring",
+            "Escalated" => "IncidentEscalated",
+            "Resolved" => "IncidentResolved",
+            _ => null
+        };
+
+        if (eventType is null)
+            return;
+
+        var action = alert.Transition switch
+        {
+            "Firing" => "firing",
+            "Escalated" => "escalated",
+            "Resolved" => "recovered",
+            _ => alert.Transition.ToLowerInvariant()
+        };
+        var title = $"{alert.Severity} alert {action}: {alert.Title}";
+        var body = string.Join(" ", new[] { alert.Host, alert.Summary }
+            .Where(value => !string.IsNullOrWhiteSpace(value)));
+
+        await InsertOutboxAsync(
+            connection,
+            transaction,
+            alert.EventKey,
+            eventType,
+            alert.Severity.ToString(),
+            title,
+            body,
+            alert.OccurredAt,
+            cancellationToken);
+    }
+
+    private static async Task InsertSourceNotificationAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        SourceHealthEvent sourceEvent,
+        CancellationToken cancellationToken)
+    {
+        var recovered = sourceEvent.Transition == "Recovered";
+        await InsertOutboxAsync(
+            connection,
+            transaction,
+            sourceEvent.EventKey,
+            recovered ? "SourceRecovered" : "SourceUnavailable",
+            sourceEvent.Severity.ToString(),
+            recovered
+                ? $"Monitoring source recovered: {sourceEvent.Source}"
+                : $"Monitoring source unavailable: {sourceEvent.Source}",
+            sourceEvent.Message,
+            sourceEvent.OccurredAt,
+            cancellationToken);
+    }
+
+    private static async Task InsertOutboxAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string eventKey,
+        string eventType,
+        string severity,
+        string title,
+        string body,
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            """
+            INSERT INTO notification_outbox
+                (outbox_id, event_key, event_type, severity, title, body, target_url, occurred_at)
+            VALUES
+                (@id, @event_key, @event_type, @severity, @title, @body, @target_url, @occurred_at)
+            ON CONFLICT (event_key) DO NOTHING;
+            """,
+            connection,
+            transaction);
+
+        command.Parameters.AddWithValue("id", Guid.NewGuid());
+        command.Parameters.AddWithValue("event_key", eventKey);
+        command.Parameters.AddWithValue("event_type", eventType);
+        command.Parameters.AddWithValue("severity", severity);
+        command.Parameters.AddWithValue("title", title.Length > 180 ? title[..180] : title);
+        command.Parameters.AddWithValue("body", body.Length > 500 ? body[..500] : body);
+        command.Parameters.AddWithValue("target_url", "/IT-Notifier/");
+        command.Parameters.AddWithValue("occurred_at", occurredAt.ToUniversalTime());
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

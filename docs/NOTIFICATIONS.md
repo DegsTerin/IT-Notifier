@@ -90,3 +90,58 @@ The current configuration supports global notification and sound toggles, separa
 - Current manual acceptance plan: [Windows acceptance test plan](validation/windows-acceptance-test-plan.md).
 - Cross-platform product requirements: [feature inventory](FEATURES.md).
 - Target architecture: [architecture proposal](ARCHITECTURE.md).
+
+
+## 7. Web Push implementation
+
+The backend uses the Web Push protocol with VAPID. The API stores subscriptions per authenticated OIDC subject. The browser receives only the VAPID public key.
+
+The current implementation includes:
+
+- A public configuration endpoint that returns the VAPID public key.
+- Authenticated endpoints to register, count and remove the current user's device subscriptions.
+- HTTPS-only subscription endpoints restricted to recognised browser push-service hostnames.
+- AES-256-GCM encryption for endpoint URLs, P-256 public keys and authentication secrets before database storage.
+- A transactional notification outbox. Incident and source-health events are queued in the same PostgreSQL transaction that records their history.
+- One delivery record per event and device. A successful device delivery is not retried when another device fails.
+- Bounded exponential retry. Each delivery stops after 12 attempts.
+- Automatic removal of expired subscriptions when the push service returns HTTP 404 or 410.
+- A service-worker handler for background notifications and notification clicks.
+
+The Worker is responsible for delivery. A connected browser is not required.
+
+### Required server configuration
+
+Configure these values for both API and Worker. Use the same values in both processes.
+
+| Setting | Purpose | Secret |
+|---|---|---|
+| `WebPush:PublicKey` | VAPID public key returned to the browser | No |
+| `WebPush:PrivateKey` | VAPID signing key | Yes |
+| `WebPush:Subject` | Contact URI, preferably a `mailto:` address | No |
+| `WebPush:SubscriptionEncryptionKey` | Base64-encoded 32-byte AES-256 key | Yes |
+
+Example environment variables:
+
+```dotenv
+WebPush__PublicKey=REPLACE_WITH_VAPID_PUBLIC_KEY
+WebPush__PrivateKey=REPLACE_WITH_VAPID_PRIVATE_KEY
+WebPush__Subject=mailto:admin@example.com
+WebPush__SubscriptionEncryptionKey=REPLACE_WITH_BASE64_32_BYTE_KEY
+```
+
+Generate the VAPID key pair once. Keep the private key stable. Generate the subscription encryption key with a cryptographically secure random generator. Store both private values in the deployment secret manager. Do not put them in GitHub Pages variables or in the PWA build.
+
+The API and Worker must use the same subscription encryption key. Losing or rotating this key without decrypting and re-encrypting existing rows makes saved subscriptions unusable. Back up the key securely.
+
+### Delivery behaviour and limitations
+
+- A delivery is marked complete when the push service accepts the request. This does not prove that the operating system displayed the notification or that the user saw it.
+- Transient failures are retried with bounded exponential backoff. The final failed attempt remains in the database for diagnosis.
+- HTTP 404 and 410 remove the expired subscription.
+- If no devices are registered when an event is expanded, the event is closed without replaying it to devices registered later.
+- Events that remain unexpanded for more than 24 hours are expired. This prevents a notification storm after a long Worker or push-configuration outage.
+- A Worker restart can cause an at-least-once retry if the process stops after provider acceptance but before the database records success. Notification tags reduce visible duplicates, but cannot guarantee exactly-once delivery.
+- Push delivery requires valid VAPID configuration and outbound HTTPS access from the Worker to browser push services.
+- iOS/iPadOS Web Push requires a supported Home Screen web app and explicit permission. Android and desktop delivery also depend on browser and operating-system settings.
+- The current preferences page enables or disables push on the current device. Per-event severity preferences and Windows native notification dispatch remain separate work.

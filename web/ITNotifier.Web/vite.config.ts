@@ -21,7 +21,11 @@ export default defineConfig(({ mode }) => ({
         theme_color: '#111827',
         icons: [{src:'/IT-Notifier/favicon.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}]
       },
-      workbox: {navigateFallback:'index.html',globPatterns:['**/*.{js,css,html,svg,ico,png,woff2}']}
+      workbox: {
+        navigateFallback: 'index.html',
+        globPatterns: ['**/*.{js,css,html,svg,ico,png,woff2}'],
+        importScripts: ['push-handler.js'],
+      }
     })
   ]
 }));
