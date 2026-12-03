@@ -16,6 +16,7 @@ on:
       - "src/**"
       - "tests/ITNotifier.Domain.Tests/**"
       - "tests/ITNotifier.Infrastructure.Tests/**"
+      - "tools/ITNotifier.HistoryImporter/**"
   pull_request:
     paths:
       - "windows/IT-Notifier/**"
@@ -25,6 +26,7 @@ on:
       - "src/**"
       - "tests/ITNotifier.Domain.Tests/**"
       - "tests/ITNotifier.Infrastructure.Tests/**"
+      - "tools/ITNotifier.HistoryImporter/**"
 
 jobs:
   build-and-test:
@@ -122,12 +124,16 @@ jobs:
           dotnet restore src/ITNotifier.Worker/ITNotifier.Worker.csproj
           dotnet restore tests/ITNotifier.Domain.Tests/ITNotifier.Domain.Tests.csproj
           dotnet restore tests/ITNotifier.Infrastructure.Tests/ITNotifier.Infrastructure.Tests.csproj
+          dotnet restore tools/ITNotifier.HistoryImporter/ITNotifier.HistoryImporter.csproj
 
       - name: Build API
         run: dotnet build src/ITNotifier.Api/ITNotifier.Api.csproj --configuration Release --no-restore
 
       - name: Build Worker
         run: dotnet build src/ITNotifier.Worker/ITNotifier.Worker.csproj --configuration Release --no-restore
+
+      - name: Build WPF SQLite history importer
+        run: dotnet build tools/ITNotifier.HistoryImporter/ITNotifier.HistoryImporter.csproj --configuration Release --no-restore
 
       - name: Run domain tests
         run: dotnet test tests/ITNotifier.Domain.Tests/ITNotifier.Domain.Tests.csproj --configuration Release --no-restore

@@ -1,4 +1,5 @@
 using ITNotifier.Domain.Alerts;
+using Microsoft.Data.Sqlite;
 using ITNotifier.Infrastructure.Database;
 using Npgsql;
 using Xunit;
@@ -124,6 +125,100 @@ public sealed class PostgresAlertSnapshotProcessorTests
         Assert.Equal("Recovered", Assert.Single(recovery.SourceHealthChanges ?? []).Transition);
         Assert.Equal(2, await CountSourceHealthEventsAsync(dataSource));
         Assert.Equal(2, await CountNotificationOutboxAsync(dataSource));
+    }
+
+    [Fact]
+    public async Task Imports_WPF_SQLite_history_idempotently_without_creating_notifications()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("ITNOTIFIER_TEST_CONNECTION_STRING");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+
+        var sqlitePath = Path.Combine(Path.GetTempPath(), $"it-notifier-history-{Guid.NewGuid():N}.db");
+        try
+        {
+            await using (var sqlite = new SqliteConnection(
+                new SqliteConnectionStringBuilder
+                {
+                    DataSource = sqlitePath,
+                    Mode = SqliteOpenMode.ReadWriteCreate,
+                    Pooling = false
+                }.ToString()))
+            {
+                await sqlite.OpenAsync();
+                await using var create = sqlite.CreateCommand();
+                create.CommandText = """
+                    CREATE TABLE alert_events (
+                        event_key TEXT PRIMARY KEY,
+                        fingerprint TEXT NOT NULL,
+                        source TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        severity TEXT NOT NULL,
+                        transition TEXT NOT NULL,
+                        host TEXT NOT NULL,
+                        summary TEXT NOT NULL,
+                        starts_at TEXT NOT NULL,
+                        occurred_at TEXT NOT NULL
+                    );
+                    INSERT INTO alert_events VALUES
+                    ('0123456789abcdef0123456789abcdef', 'fingerprint-a', 'Prometheus',
+                     'HostDown', 'Critical', 'Firing', 'windows-host', 'Host is unavailable',
+                     '2026-12-01T10:00:00.0000000+00:00', '2026-12-01T10:00:15.0000000+00:00'),
+                    ('1123456789abcdef0123456789abcdef', 'fingerprint-a', 'Prometheus',
+                     'HostDown', 'Critical', 'Resolved', 'windows-host', 'Host recovered',
+                     '2026-12-01T10:00:00.0000000+00:00', '2026-12-01T10:05:15.0000000+00:00');
+                    """;
+                await create.ExecuteNonQueryAsync();
+            }
+
+            await using var dataSource = NpgsqlDataSource.Create(connectionString!);
+            await new PostgresDatabaseMigrator(dataSource).MigrateAsync(CancellationToken.None);
+            await ResetDatabaseAsync(dataSource);
+
+            var importer = new SqliteIncidentHistoryImporter(dataSource);
+            Assert.Equal(2, await importer.CountSourceEventsAsync(sqlitePath, CancellationToken.None));
+
+            var firstImport = await importer.ImportAsync(sqlitePath, CancellationToken.None);
+            Assert.Equal(2, firstImport.SourceRows);
+            Assert.Equal(2, firstImport.ImportedRows);
+            Assert.Equal(0, firstImport.ExistingRows);
+
+            var secondImport = await importer.ImportAsync(sqlitePath, CancellationToken.None);
+            Assert.Equal(2, secondImport.SourceRows);
+            Assert.Equal(0, secondImport.ImportedRows);
+            Assert.Equal(2, secondImport.ExistingRows);
+
+            Assert.Equal(2, await CountTransitionsAsync(dataSource));
+            Assert.Equal(0, await CountNotificationOutboxAsync(dataSource));
+
+            await ResetDatabaseAsync(dataSource);
+            await using (var sqlite = new SqliteConnection(
+                new SqliteConnectionStringBuilder
+                {
+                    DataSource = sqlitePath,
+                    Mode = SqliteOpenMode.ReadWrite,
+                    Pooling = false
+                }.ToString()))
+            {
+                await sqlite.OpenAsync();
+                await using var corrupt = sqlite.CreateCommand();
+                corrupt.CommandText = """
+                    UPDATE alert_events
+                    SET occurred_at = 'not-an-ISO-8601-timestamp'
+                    WHERE event_key = '1123456789abcdef0123456789abcdef';
+                    """;
+                await corrupt.ExecuteNonQueryAsync();
+            }
+
+            await Assert.ThrowsAsync<InvalidDataException>(
+                () => importer.ImportAsync(sqlitePath, CancellationToken.None));
+            Assert.Equal(0, await CountTransitionsAsync(dataSource));
+            Assert.Equal(0, await CountNotificationOutboxAsync(dataSource));
+        }
+        finally
+        {
+            if (File.Exists(sqlitePath))
+                File.Delete(sqlitePath);
+        }
     }
 
     private static async Task ResetDatabaseAsync(NpgsqlDataSource dataSource)
