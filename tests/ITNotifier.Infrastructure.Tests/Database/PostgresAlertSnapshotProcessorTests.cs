@@ -69,16 +69,20 @@ public sealed class PostgresAlertSnapshotProcessorTests
     private static async Task ResetDatabaseAsync(NpgsqlDataSource dataSource)
     {
         await using var connection = await dataSource.OpenConnectionAsync();
-        await using var command = new NpgsqlCommand(
+        await using (var update = new NpgsqlCommand(
             """
             UPDATE alert_processing_state
             SET payload = CAST(@payload AS jsonb), updated_at = now()
             WHERE id = 1;
-            DELETE FROM incident_transitions;
             """,
-            connection);
-        command.Parameters.AddWithValue("payload", """{"sourceAlerts":[],"baselinedSources":[]}""");
-        await command.ExecuteNonQueryAsync();
+            connection))
+        {
+            update.Parameters.AddWithValue("payload", """{"sourceAlerts":[],"baselinedSources":[]}""");
+            await update.ExecuteNonQueryAsync();
+        }
+
+        await using var delete = new NpgsqlCommand("DELETE FROM incident_transitions;", connection);
+        await delete.ExecuteNonQueryAsync();
     }
 
     private static async Task<int> CountTransitionsAsync(NpgsqlDataSource dataSource)
