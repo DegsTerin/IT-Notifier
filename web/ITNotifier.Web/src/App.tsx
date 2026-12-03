@@ -247,14 +247,14 @@ export default function App() {
         <img src={mark} alt="" />
         <span><strong>IT-Notifier</strong><small>INFRASTRUCTURE OPERATIONS</small></span>
       </a>
-      <section className="overall-health" aria-label="Overall infrastructure health">
+      <section className="overall-health" aria-label="Overall infrastructure health" aria-live="polite" aria-atomic="true">
         <div className="telemetry-art" aria-hidden="true"><svg viewBox="0 0 280 60"><path d="M0 46h48l30-16h44l32-20h110M32 58h50l30-16h62l32-18h74" /><circle cx="44" cy="42" r="3.5" /><circle cx="120" cy="25" r="3.5" /><circle cx="259" cy="6" r="3.5" /></svg></div>
         <div className="health-copy"><span>OVERALL INFRASTRUCTURE HEALTH</span><strong>{headerTitle}</strong><small>{headerSubtitle}</small></div>
         <Status label={headerStatus} tone={headerTone} />
       </section>
       <div className="toolbar-controls">
         <label className="appearance-control"><span>APPEARANCE</span><select value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">Follow Windows</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-        <button className="primary-button" onClick={() => void refresh(false)} disabled={refreshing}><Icon name="refresh" size={17} /><span>{refreshing ? 'Refreshing' : 'Refresh'}</span></button>
+        <button className="primary-button" onClick={() => void refresh(false)} disabled={refreshing} aria-busy={refreshing}><Icon name="refresh" size={17} /><span>{refreshing ? 'Refreshing' : 'Refresh'}</span></button>
       </div>
     </header>
 
