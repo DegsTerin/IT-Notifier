@@ -189,6 +189,30 @@ public sealed class PostgresAlertSnapshotProcessorTests
 
             Assert.Equal(2, await CountTransitionsAsync(dataSource));
             Assert.Equal(0, await CountNotificationOutboxAsync(dataSource));
+
+            await ResetDatabaseAsync(dataSource);
+            await using (var sqlite = new SqliteConnection(
+                new SqliteConnectionStringBuilder
+                {
+                    DataSource = sqlitePath,
+                    Mode = SqliteOpenMode.ReadWrite,
+                    Pooling = false
+                }.ToString()))
+            {
+                await sqlite.OpenAsync();
+                await using var corrupt = sqlite.CreateCommand();
+                corrupt.CommandText = """
+                    UPDATE alert_events
+                    SET occurred_at = 'not-an-ISO-8601-timestamp'
+                    WHERE event_key = '1123456789abcdef0123456789abcdef';
+                    """;
+                await corrupt.ExecuteNonQueryAsync();
+            }
+
+            await Assert.ThrowsAsync<InvalidDataException>(
+                () => importer.ImportAsync(sqlitePath, CancellationToken.None));
+            Assert.Equal(0, await CountTransitionsAsync(dataSource));
+            Assert.Equal(0, await CountNotificationOutboxAsync(dataSource));
         }
         finally
         {
