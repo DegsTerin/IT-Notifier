@@ -140,6 +140,7 @@ The API and Worker must use the same subscription encryption key. Losing or rota
 - Transient failures are retried with bounded exponential backoff. The final failed attempt remains in the database for diagnosis.
 - HTTP 404 and 410 remove the expired subscription.
 - If no devices are registered when an event is expanded, the event is closed without replaying it to devices registered later.
+- Events that remain unexpanded for more than 24 hours are expired. This prevents a notification storm after a long Worker or push-configuration outage.
 - A Worker restart can cause an at-least-once retry if the process stops after provider acceptance but before the database records success. Notification tags reduce visible duplicates, but cannot guarantee exactly-once delivery.
 - Push delivery requires valid VAPID configuration and outbound HTTPS access from the Worker to browser push services.
 - iOS/iPadOS Web Push requires a supported Home Screen web app and explicit permission. Android and desktop delivery also depend on browser and operating-system settings.
