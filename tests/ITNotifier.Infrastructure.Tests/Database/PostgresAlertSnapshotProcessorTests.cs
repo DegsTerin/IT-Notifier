@@ -28,6 +28,7 @@ public sealed class PostgresAlertSnapshotProcessorTests
             baselineAt,
             CancellationToken.None);
         Assert.Empty(baseline.Changes);
+        Assert.Empty(baseline.SourceHealthChanges ?? []);
         var baselineSourceStatus = await ReadSourceStatusAsync(dataSource);
         Assert.True(baselineSourceStatus.IsAvailable);
         Assert.Equal(baselineAt, baselineSourceStatus.LastSuccessAt);
@@ -58,6 +59,9 @@ public sealed class PostgresAlertSnapshotProcessorTests
             CancellationToken.None);
         Assert.Single(outage.ActiveAlerts);
         Assert.Empty(outage.Changes);
+        var unavailableEvent = Assert.Single(outage.SourceHealthChanges ?? []);
+        Assert.Equal("Unavailable", unavailableEvent.Transition);
+        Assert.Equal(AlertSeverity.Warning, unavailableEvent.Severity);
         var outageSourceStatus = await ReadSourceStatusAsync(dataSource);
         Assert.False(outageSourceStatus.IsAvailable);
         Assert.Equal(firingAt, outageSourceStatus.LastSuccessAt);
@@ -69,12 +73,55 @@ public sealed class PostgresAlertSnapshotProcessorTests
             CancellationToken.None);
         Assert.Empty(recovery.ActiveAlerts);
         Assert.Equal("Resolved", Assert.Single(recovery.Changes).Transition);
+        var recoveredEvent = Assert.Single(recovery.SourceHealthChanges ?? []);
+        Assert.Equal("Recovered", recoveredEvent.Transition);
+        Assert.Equal(AlertSeverity.Information, recoveredEvent.Severity);
         var recoveredSourceStatus = await ReadSourceStatusAsync(dataSource);
         Assert.True(recoveredSourceStatus.IsAvailable);
         Assert.Equal(firingAt.AddSeconds(30), recoveredSourceStatus.LastSuccessAt);
 
         var transitionCount = await CountTransitionsAsync(dataSource);
         Assert.Equal(2, transitionCount);
+        Assert.Equal(2, await CountSourceHealthEventsAsync(dataSource));
+    }
+
+    [Fact]
+    public async Task Initial_source_failure_and_first_success_are_baselined_without_transition_events()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("ITNOTIFIER_TEST_CONNECTION_STRING");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString!);
+        await new PostgresDatabaseMigrator(dataSource).MigrateAsync(CancellationToken.None);
+        await ResetDatabaseAsync(dataSource);
+
+        var processor = new PostgresAlertSnapshotProcessor(dataSource, new AlertLifecycleProcessor());
+        var attemptedAt = new DateTimeOffset(2026, 12, 3, 17, 0, 0, TimeSpan.Zero);
+
+        var initialFailure = await processor.ApplyAsync(
+            [Unavailable("Grafana")],
+            attemptedAt,
+            CancellationToken.None);
+        Assert.Empty(initialFailure.SourceHealthChanges ?? []);
+
+        var firstSuccess = await processor.ApplyAsync(
+            [Available("Grafana")],
+            attemptedAt.AddSeconds(15),
+            CancellationToken.None);
+        Assert.Empty(firstSuccess.SourceHealthChanges ?? []);
+
+        var laterFailure = await processor.ApplyAsync(
+            [Unavailable("Grafana")],
+            attemptedAt.AddSeconds(30),
+            CancellationToken.None);
+        Assert.Equal("Unavailable", Assert.Single(laterFailure.SourceHealthChanges ?? []).Transition);
+
+        var recovery = await processor.ApplyAsync(
+            [Available("Grafana")],
+            attemptedAt.AddSeconds(45),
+            CancellationToken.None);
+        Assert.Equal("Recovered", Assert.Single(recovery.SourceHealthChanges ?? []).Transition);
+        Assert.Equal(2, await CountSourceHealthEventsAsync(dataSource));
     }
 
     private static async Task ResetDatabaseAsync(NpgsqlDataSource dataSource)
@@ -92,8 +139,11 @@ public sealed class PostgresAlertSnapshotProcessorTests
             await update.ExecuteNonQueryAsync();
         }
 
-        await using var delete = new NpgsqlCommand("DELETE FROM incident_transitions;", connection);
-        await delete.ExecuteNonQueryAsync();
+        await using (var delete = new NpgsqlCommand("DELETE FROM incident_transitions;", connection))
+            await delete.ExecuteNonQueryAsync();
+
+        await using var deleteSourceEvents = new NpgsqlCommand("DELETE FROM source_health_events;", connection);
+        await deleteSourceEvents.ExecuteNonQuery();
     }
 
     private static async Task<SourceStatus> ReadSourceStatusAsync(NpgsqlDataSource dataSource)
@@ -120,6 +170,15 @@ public sealed class PostgresAlertSnapshotProcessorTests
         await using var connection = await dataSource.OpenConnectionAsync();
         await using var command = new NpgsqlCommand(
             "SELECT count(*)::int FROM incident_transitions;",
+            connection);
+        return (int)(await command.ExecuteScalarAsync())!;
+    }
+
+    private static async Task<int> CountSourceHealthEventsAsync(NpgsqlDataSource dataSource)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*)::int FROM source_health_events;",
             connection);
         return (int)(await command.ExecuteScalarAsync())!;
     }
