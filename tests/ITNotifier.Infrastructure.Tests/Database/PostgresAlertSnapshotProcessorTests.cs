@@ -27,6 +27,9 @@ public sealed class PostgresAlertSnapshotProcessorTests
             baselineAt,
             CancellationToken.None);
         Assert.Empty(baseline.Changes);
+        var baselineSourceStatus = await ReadSourceStatusAsync(dataSource);
+        Assert.True(baselineSourceStatus.IsAvailable);
+        Assert.Equal(baselineAt, baselineSourceStatus.LastSuccessAt);
 
         var alert = new MonitorAlert(
             "postgres-integration-alert",
@@ -54,6 +57,10 @@ public sealed class PostgresAlertSnapshotProcessorTests
             CancellationToken.None);
         Assert.Single(outage.ActiveAlerts);
         Assert.Empty(outage.Changes);
+        var outageSourceStatus = await ReadSourceStatusAsync(dataSource);
+        Assert.False(outageSourceStatus.IsAvailable);
+        Assert.Equal(baselineAt, outageSourceStatus.LastSuccessAt);
+        Assert.Equal("Simulated source outage", outageSourceStatus.LastError);
 
         var recovery = await processor.ApplyAsync(
             [Available("Prometheus")],
@@ -61,6 +68,9 @@ public sealed class PostgresAlertSnapshotProcessorTests
             CancellationToken.None);
         Assert.Empty(recovery.ActiveAlerts);
         Assert.Equal("Resolved", Assert.Single(recovery.Changes).Transition);
+        var recoveredSourceStatus = await ReadSourceStatusAsync(dataSource);
+        Assert.True(recoveredSourceStatus.IsAvailable);
+        Assert.Equal(firingAt.AddSeconds(30), recoveredSourceStatus.LastSuccessAt);
 
         var transitionCount = await CountTransitionsAsync(dataSource);
         Assert.Equal(2, transitionCount);
@@ -85,6 +95,25 @@ public sealed class PostgresAlertSnapshotProcessorTests
         await delete.ExecuteNonQueryAsync();
     }
 
+    private static async Task<SourceStatus> ReadSourceStatusAsync(NpgsqlDataSource dataSource)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT is_available, last_success_at, last_error
+            FROM monitoring_source_states
+            WHERE source_name = 'Prometheus';
+            """,
+            connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+
+        return new SourceStatus(
+            reader.GetBoolean(0),
+            reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1),
+            reader.IsDBNull(2) ? null : reader.GetString(2));
+    }
+
     private static async Task<int> CountTransitionsAsync(NpgsqlDataSource dataSource)
     {
         await using var connection = await dataSource.OpenConnectionAsync();
@@ -93,6 +122,8 @@ public sealed class PostgresAlertSnapshotProcessorTests
             connection);
         return (int)(await command.ExecuteScalarAsync())!;
     }
+
+    private sealed record SourceStatus(bool IsAvailable, DateTimeOffset? LastSuccessAt, string? LastError);
 
     private static AlertSourceSnapshot Available(string source, params MonitorAlert[] alerts) =>
         new(source, true, alerts, null);
