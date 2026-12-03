@@ -122,7 +122,7 @@ public sealed class PostgresWebPushDispatcher(
         await using (var select = new NpgsqlCommand(
             """
             SELECT d.delivery_id, d.subscription_id, d.attempt_count + 1,
-                   s.endpoint_ciphertext, s.p256dh_ciphertext, s.auth_ciphertext,
+                   o.event_key, s.endpoint_ciphertext, s.p256dh_ciphertext, s.auth_ciphertext,
                    o.title, o.body, o.target_url, o.severity, o.event_type, o.occurred_at
             FROM notification_deliveries d
             INNER JOIN push_subscriptions s ON s.subscription_id = d.subscription_id
@@ -157,7 +157,8 @@ public sealed class PostgresWebPushDispatcher(
                 reader.GetString(8),
                 reader.GetString(9),
                 reader.GetString(10),
-                reader.GetFieldValue<DateTimeOffset>(11));
+                reader.GetString(11),
+                reader.GetFieldValue<DateTimeOffset>(12));
         }
 
         await using (var update = new NpgsqlCommand(
@@ -191,6 +192,7 @@ public sealed class PostgresWebPushDispatcher(
                 cipher.Decrypt(delivery.AuthCiphertext));
             var payload = JsonSerializer.Serialize(new
             {
+                eventKey = delivery.EventKey,
                 title = delivery.Title,
                 body = delivery.Body,
                 url = delivery.TargetUrl,
@@ -318,6 +320,7 @@ public sealed class PostgresWebPushDispatcher(
         Guid DeliveryId,
         Guid SubscriptionId,
         int Attempt,
+        string EventKey,
         string EndpointCiphertext,
         string P256dhCiphertext,
         string AuthCiphertext,
