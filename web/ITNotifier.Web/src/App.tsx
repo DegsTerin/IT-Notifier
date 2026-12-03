@@ -132,7 +132,7 @@ function SourcePanel({ source, brand }: { source?: MonitoringSourceStatus; brand
   </article>;
 }
 
-function EnvironmentCard({ environment, stale }: { environment: MonitoringEnvironmentStatus; stale: boolean }) {
+function EnvironmentCard({ environment, stale }: { environment: MonitoredEnvironmentStatus; stale: boolean }) {
   const name = environment.name;
   const lowerName = name.toLowerCase();
   const platform = lowerName.includes('hyper-v')
