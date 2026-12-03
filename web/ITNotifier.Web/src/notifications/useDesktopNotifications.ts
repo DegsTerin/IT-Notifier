@@ -93,11 +93,8 @@ export default function useDesktopNotifications(
             // Keep the in-memory preferences when local storage is unavailable.
           }
           return value;
-        }).catch(() => {
-          preferences.current = readCachedPreferences();
-          return preferences.current;
-        })
-      : Promise.resolve(preferences.current);
+        }).catch(() => readCachedPreferences())
+      : Promise.resolve(readCachedPreferences());
 
     void Promise.all([
       import('@tauri-apps/plugin-notification'),
