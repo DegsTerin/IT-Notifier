@@ -18,3 +18,6 @@ tauri-plugin-autostart = "=2.7.0"
 tauri-plugin-deep-link = "=2.6.3"
 tauri-plugin-notification = "=2.8.1"
 tauri-plugin-single-instance = { version = "=2.5.5", features = ["deep-link"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_UI_WindowsAndMessaging"] }
