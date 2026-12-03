@@ -68,15 +68,6 @@ builder.Services.AddScoped<IMonitoringReadRepository, PostgresMonitoringReadRepo
 
 var app = builder.Build();
 
-if (allowedOrigins.Length > 0)
-    app.UseCors("BrowserClients");
-
-if (authenticationEnabled)
-{
-    app.UseAuthentication();
-    app.UseAuthorization();
-}
-
 app.UseExceptionHandler(handler => handler.Run(async context =>
 {
     context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
@@ -86,6 +77,15 @@ app.UseExceptionHandler(handler => handler.Run(async context =>
         message = "Monitoring data is temporarily unavailable."
     });
 }));
+
+if (allowedOrigins.Length > 0)
+    app.UseCors("BrowserClients");
+
+if (authenticationEnabled)
+{
+    app.UseAuthentication();
+    app.UseAuthorization();
+}
 
 // Ensure the API can start independently of the Worker startup order.
 await app.Services.GetRequiredService<PostgresDatabaseMigrator>()
