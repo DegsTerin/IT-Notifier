@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using Microsoft.Extensions.DependencyInjection;
 using ITNotifier.Application.Monitoring;
 using ITNotifier.Infrastructure.Monitoring;
 using Microsoft.Extensions.Hosting;
