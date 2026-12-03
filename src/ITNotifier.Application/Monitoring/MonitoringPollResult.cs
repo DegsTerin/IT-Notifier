@@ -9,4 +9,5 @@ namespace ITNotifier.Application.Monitoring;
 public sealed record MonitoringPollResult(
     IReadOnlyList<AlertSourceSnapshot> Sources,
     AlertStateSnapshot Alerts,
-    MonitoringInventorySnapshot? Inventory = null);
+    MonitoringInventorySnapshot? Inventory = null,
+    string? InventoryPersistenceError = null);
