@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ITNotifier.Application.Monitoring;
 using ITNotifier.Infrastructure.Database;
 using Microsoft.AspNetCore.Hosting;
@@ -5,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 var connectionString = builder.Configuration["ConnectionStrings:ITNotifier"];
 if (string.IsNullOrWhiteSpace(connectionString))
