@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using ITNotifier.Infrastructure.Notifications;
+using Xunit;
 
 namespace ITNotifier.Infrastructure.Tests.Notifications;
 
