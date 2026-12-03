@@ -143,7 +143,7 @@ public sealed class PostgresAlertSnapshotProcessorTests
             await delete.ExecuteNonQueryAsync();
 
         await using var deleteSourceEvents = new NpgsqlCommand("DELETE FROM source_health_events;", connection);
-        await deleteSourceEvents.ExecuteNonQuery();
+        await deleteSourceEvents.ExecuteNonQueryAsync();
     }
 
     private static async Task<SourceStatus> ReadSourceStatusAsync(NpgsqlDataSource dataSource)
