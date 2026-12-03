@@ -27,6 +27,8 @@ on:
       - "src/**"
       - "tests/ITNotifier.Domain.Tests/**"
       - "tests/ITNotifier.Infrastructure.Tests/**"
+      - "web/ITNotifier.Web/**"
+      - ".github/workflows/deploy-pwa.yml"
 
 jobs:
   build-and-test:
