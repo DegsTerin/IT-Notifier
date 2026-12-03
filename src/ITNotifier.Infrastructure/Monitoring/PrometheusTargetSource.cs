@@ -19,16 +19,20 @@ public sealed class PrometheusTargetSource(HttpClient httpClient) : IMonitoringI
             var targetsTask = GetRequiredAsync("api/v1/targets?state=active", cancellationToken);
             var postgresTask = GetOptionalQueryAsync("pg_up", cancellationToken);
             var mysqlTask = GetOptionalQueryAsync("mysql_up", cancellationToken);
+            var sqlServerTask = GetOptionalQueryAsync(
+                "windows_service_state{service=\"MSSQLSERVER\",state=\"running\"}",
+                cancellationToken);
 
-            await Task.WhenAll(targetsTask, postgresTask, mysqlTask);
+            await Task.WhenAll(targetsTask, postgresTask, mysqlTask, sqlServerTask);
 
             var parsed = PrometheusTargetParser.Parse(
                 await targetsTask,
                 postgresTask.Result.Content,
                 mysqlTask.Result.Content,
-                attemptedAt);
+                attemptedAt,
+                sqlServerTask.Result.Content);
 
-            var optionalErrors = new[] { postgresTask.Result.Error, mysqlTask.Result.Error }
+            var optionalErrors = new[] { postgresTask.Result.Error, mysqlTask.Result.Error, sqlServerTask.Result.Error }
                 .Where(error => !string.IsNullOrWhiteSpace(error))
                 .ToArray();
 
