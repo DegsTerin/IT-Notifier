@@ -87,6 +87,6 @@ Keep real inventories, private addresses, credentials, tokens, local databases a
 
 ## Scope
 
-The current milestone is the cross-platform migration while preserving the WPF application. Tauri packaging is in progress. SQLite history import, SignalR, native notification delivery after app exit, updater, installer signing and production release hardening remain future work.
+The current milestone is the cross-platform migration while preserving the WPF application. Tauri packaging is in progress. A one-time, read-only WPF SQLite history importer is being added in draft PR #37. SignalR, native notification delivery after app exit, updater, installer signing and production release hardening remain future work.
 
 No open-source licence has been selected. Do not assume redistribution rights until a licence is added.
