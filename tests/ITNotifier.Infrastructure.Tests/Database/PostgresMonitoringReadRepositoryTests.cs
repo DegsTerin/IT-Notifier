@@ -41,7 +41,19 @@ public sealed class PostgresMonitoringReadRepositoryTests
         };
         await processor.ApplyAsync(firingSnapshots, occurredAt, CancellationToken.None);
 
-        var inventoryAt = occurredAt.AddSeconds(5);
+        await processor.ApplyAsync(
+            [Available("Prometheus"), Unavailable("Grafana")],
+            occurredAt.AddSeconds(15),
+            CancellationToken.None);
+        await processor.ApplyAsync(
+            [Available("Prometheus"), Available("Grafana", Alert(
+                "shared-critical-alert",
+                AlertSeverity.Critical,
+                "Grafana"))],
+            occurredAt.AddSeconds(30),
+            CancellationToken.None);
+
+        var inventoryAt = occurredAt.AddSeconds(35);
         var inventoryStore = new PostgresMonitoringInventoryStore(dataSource);
         await inventoryStore.SaveAsync(
             new MonitoringInventorySnapshot(
@@ -81,6 +93,11 @@ public sealed class PostgresMonitoringReadRepositoryTests
         var recentEvent = Assert.Single(snapshot.RecentEvents);
         Assert.Equal("Firing", recentEvent.Transition);
         Assert.Equal(AlertSeverity.Critical, recentEvent.Severity);
+
+        Assert.Equal(2, snapshot.RecentSourceEvents.Count);
+        Assert.Equal("Recovered", snapshot.RecentSourceEvents[0].Transition);
+        Assert.Equal("Unavailable", snapshot.RecentSourceEvents[1].Transition);
+        Assert.Equal("Grafana", snapshot.RecentSourceEvents[0].Source);
     }
 
     private static async Task ResetDatabaseAsync(NpgsqlDataSource dataSource)
@@ -106,6 +123,13 @@ public sealed class PostgresMonitoringReadRepositoryTests
             await deleteEvents.ExecuteNonQueryAsync();
         }
 
+        await using (var deleteSourceEvents = new NpgsqlCommand(
+            "DELETE FROM source_health_events;",
+            connection))
+        {
+            await deleteSourceEvents.ExecuteNonQueryAsync();
+        }
+
         await using var deleteSources = new NpgsqlCommand(
             "DELETE FROM monitoring_source_states;",
             connection);
@@ -128,6 +152,9 @@ public sealed class PostgresMonitoringReadRepositoryTests
 
     private static AlertSourceSnapshot Available(string source, params MonitorAlert[] alerts) =>
         new(source, true, alerts, null);
+
+    private static AlertSourceSnapshot Unavailable(string source) =>
+        new(source, false, [], "Simulated source outage");
 
     private static MonitorAlert Alert(string fingerprint, AlertSeverity severity, string source) =>
         new(
