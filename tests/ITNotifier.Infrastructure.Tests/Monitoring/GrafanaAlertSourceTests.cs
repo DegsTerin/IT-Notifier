@@ -68,7 +68,7 @@ public sealed class GrafanaAlertSourceTests
 
         Assert.False(result.IsAvailable);
         Assert.Empty(result.Alerts);
-        Assert.Contains("token", result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.True(result.Error?.Contains("token", StringComparison.OrdinalIgnoreCase));
     }
 
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responseFactory)
