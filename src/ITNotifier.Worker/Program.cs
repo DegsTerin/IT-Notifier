@@ -35,7 +35,7 @@ builder.Services.AddTransient<IMonitoringSource>(services =>
 builder.Services.AddTransient<IMonitoringSource>(services =>
     services.GetRequiredService<GrafanaAlertSource>());
 
-var databaseConnectionString = builder.Configuration.GetConnectionString("ITNotifier");
+var databaseConnectionString = builder.Configuration["ConnectionStrings:ITNotifier"];
 if (!string.IsNullOrWhiteSpace(databaseConnectionString))
 {
     builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(databaseConnectionString));
