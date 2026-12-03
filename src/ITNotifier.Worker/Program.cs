@@ -1,8 +1,12 @@
 using System.Net.Http.Headers;
-using Microsoft.Extensions.DependencyInjection;
+using ITNotifier.Application.Alerts;
 using ITNotifier.Application.Monitoring;
+using ITNotifier.Domain.Alerts;
+using ITNotifier.Infrastructure.Database;
 using ITNotifier.Infrastructure.Monitoring;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -31,8 +35,21 @@ builder.Services.AddTransient<IMonitoringSource>(services =>
 builder.Services.AddTransient<IMonitoringSource>(services =>
     services.GetRequiredService<GrafanaAlertSource>());
 
+var databaseConnectionString = builder.Configuration["ConnectionStrings:ITNotifier"];
+if (!string.IsNullOrWhiteSpace(databaseConnectionString))
+{
+    builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(databaseConnectionString));
+    builder.Services.AddSingleton<PostgresDatabaseMigrator>();
+    builder.Services.AddSingleton<AlertLifecycleProcessor>();
+    builder.Services.AddScoped<IAlertSnapshotProcessor, PostgresAlertSnapshotProcessor>();
+}
+
 using var host = builder.Build();
 
-// Source adapters are registered and independently testable. The Worker does
-// not start polling until transactional incident persistence is implemented.
+// Apply the idempotent schema migrations when a database connection is configured.
+// The monitoring loop remains disabled until its orchestration is implemented.
+var migrator = host.Services.GetService<PostgresDatabaseMigrator>();
+if (migrator is not null)
+    await migrator.MigrateAsync(CancellationToken.None);
+
 await host.RunAsync();
