@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS notification_deliveries
     next_attempt_at timestamptz NOT NULL DEFAULT now(),
     lease_until timestamptz NULL,
     completed_at timestamptz NULL,
+    failed_at timestamptz NULL,
     last_error text NULL,
     UNIQUE (outbox_id, subscription_id)
 );
