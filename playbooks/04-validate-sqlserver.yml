@@ -1,11 +1,11 @@
 
 ---
-- name: Validar SQL Server 2025
+- name: Validate SQL Server 2025
   hosts: windows11
   gather_facts: false
 
   tasks:
-    - name: Consultar versão, edição e permissões
+    - name: Retrieve the version, edition and permissions
       ansible.windows.win_powershell:
         script: |
           $connectionString = "Server=localhost,1433;Database=master;Integrated Security=True;TrustServerCertificate=True;Connection Timeout=15"
@@ -45,6 +45,6 @@
           }
       register: sql_validation
 
-    - name: Exibir resultado
+    - name: Display the results
       ansible.builtin.debug:
         var: sql_validation.result

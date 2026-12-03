@@ -1,6 +1,6 @@
 
 ---
-- name: Preparar instalador do SQL Server 2025 Standard Developer
+- name: Prepare the SQL Server 2025 Standard Developer installer
   hosts: windows11
   gather_facts: false
 
@@ -10,28 +10,28 @@
     sql_installer_path: 'C:\SQLMedia\SQL2025-SSEI-StdDev.exe'
 
   tasks:
-    - name: Criar diretório da mídia
+    - name: Create the installation media directory
       ansible.windows.win_file:
         path: "{{ sql_media_dir }}"
         state: directory
 
-    - name: Baixar instalador oficial da Microsoft
+    - name: Download the official Microsoft installer
       ansible.windows.win_get_url:
         url: "{{ sql_installer_url }}"
         dest: "{{ sql_installer_path }}"
         force: false
 
-    - name: Consultar parâmetros aceitos pelo instalador
+    - name: Check the installer’s supported parameters
       ansible.windows.win_command:
         cmd: '"{{ sql_installer_path }}" /Help'
       register: sql_installer_help
       changed_when: false
 
-    - name: Exibir ajuda do instalador
+    - name: Display the installer help
       ansible.builtin.debug:
         msg: "{{ sql_installer_help.stdout }}"
 
-    - name: Exibir erros ou mensagens adicionais
+    - name: Display errors or additional messages
       ansible.builtin.debug:
         msg: "{{ sql_installer_help.stderr }}"
       when: sql_installer_help.stderr | length > 0

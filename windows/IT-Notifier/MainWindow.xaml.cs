@@ -105,8 +105,12 @@ public partial class MainWindow : Window
             "Ubuntu Server - Hyper-V");
         SetEnvironmentServices(WslServicesList, WslServicesEmpty, initialEnvironmentStatus,
             "Ubuntu 24.04 - WSL2");
-        SetEnvironmentServices(WindowsServicesList, WindowsServicesEmpty, initialEnvironmentStatus,
-            "Windows 11 - Notebook");
+        SetEnvironmentServices(
+            WindowsServicesList,
+            WindowsServicesEmpty,
+            initialEnvironmentStatus,
+            "Windows 11 - Notebook",
+            [new MonitoredServiceState("Microsoft SQL Server", 0, 0)]);
         UpdateEmptyStates();
     }
 
@@ -114,7 +118,8 @@ public partial class MainWindow : Window
         string overallStatus,
         IReadOnlyList<AlertSourceSnapshot> sources,
         AlertStateSnapshot state,
-        MonitoredEnvironmentSnapshot environmentStatus)
+        MonitoredEnvironmentSnapshot environmentStatus,
+        MonitoredServiceState? sqlServerStatus = null)
     {
         SetOverallStatus(overallStatus);
 
@@ -188,8 +193,12 @@ public partial class MainWindow : Window
                 ToServiceState("Prometheus API", sources.FirstOrDefault(item => item.Name == "Prometheus")),
                 ToServiceState("Grafana API", sources.FirstOrDefault(item => item.Name == "Grafana"))
             ]);
-        SetEnvironmentServices(WindowsServicesList, WindowsServicesEmpty, environmentStatus,
-            "Windows 11 - Notebook");
+        SetEnvironmentServices(
+            WindowsServicesList,
+            WindowsServicesEmpty,
+            environmentStatus,
+            "Windows 11 - Notebook",
+            [sqlServerStatus ?? new MonitoredServiceState("Microsoft SQL Server", 0, 0)]);
 
         var critical = state.ActiveAlerts.Count(alert => alert.Severity == "Critical");
         var warning = state.ActiveAlerts.Count(alert => alert.Severity == "Warning");
@@ -263,8 +272,12 @@ public partial class MainWindow : Window
             "Ubuntu Server - Hyper-V");
         SetEnvironmentServices(WslServicesList, WslServicesEmpty, unavailableEnvironmentStatus,
             "Ubuntu 24.04 - WSL2");
-        SetEnvironmentServices(WindowsServicesList, WindowsServicesEmpty, unavailableEnvironmentStatus,
-            "Windows 11 - Notebook");
+        SetEnvironmentServices(
+            WindowsServicesList,
+            WindowsServicesEmpty,
+            unavailableEnvironmentStatus,
+            "Windows 11 - Notebook",
+            [new MonitoredServiceState("Microsoft SQL Server", 0, 0)]);
         OverallDescription.Text = "Environment status unavailable · The last successful snapshot has been preserved where available.";
         LastRefresh.Text = "Refresh failed: " + message;
     }
@@ -393,17 +406,16 @@ public partial class MainWindow : Window
             string.Equals(item.Name, environmentName, StringComparison.OrdinalIgnoreCase));
         var services = new List<MonitoredServiceState>();
 
+        if (additionalServices is not null)
+            services.AddRange(additionalServices);
+
         if (!snapshot.IsAvailable)
         {
             services.Add(new MonitoredServiceState("Monitoring unavailable", 0, 0));
         }
-        else
+        else if (environment is not null)
         {
-            if (additionalServices is not null)
-                services.AddRange(additionalServices);
-
-            if (environment is not null)
-                services.AddRange(environment.Services);
+            services.AddRange(environment.Services);
         }
 
         itemsControl.ItemsSource = services;

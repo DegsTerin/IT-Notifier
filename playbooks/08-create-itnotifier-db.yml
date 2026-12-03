@@ -1,11 +1,11 @@
 
 ---
-- name: Provisionar banco ITNotifier e login da aplicacao
+- name: Provision the ITNotifier database and application login
   hosts: windows11
   gather_facts: false
 
   tasks:
-    - name: Criar banco, login e permissões da aplicação
+    - name: Create the database, login and application permissions
       ansible.windows.win_powershell:
         script: |
           $ErrorActionPreference = "Stop"
@@ -56,7 +56,7 @@
           try {
             $connection.Open()
 
-            # Criar banco se necessário.
+            # Create the database if required.
             $databaseExists = Invoke-SqlScalar -Connection $connection -Sql "SELECT DB_ID(N'ITNotifier')"
 
             if ($null -eq $databaseExists -or $databaseExists -is [DBNull]) {
@@ -64,7 +64,7 @@
               $changed = $true
             }
 
-            # Criar login se necessário.
+            # Create the login if required.
             $loginExists = Invoke-SqlScalar -Connection $connection -Sql "SELECT SUSER_ID(N'itnotifier_app')"
 
             if ($null -eq $loginExists -or $loginExists -is [DBNull]) {
@@ -79,7 +79,7 @@
               $changed = $true
             }
 
-            # Habilitar login se estiver desabilitado.
+            # Enable the login if it is disabled.
             $loginDisabled = Invoke-SqlScalar -Connection $connection -Sql "SELECT is_disabled FROM sys.sql_logins WHERE name = N'itnotifier_app'"
 
             if ([int]$loginDisabled -eq 1) {
@@ -87,7 +87,7 @@
               $changed = $true
             }
 
-            # Criar usuário e atribuir roles mínimas.
+            # Create the user and assign the minimum required roles.
             $userExists = Invoke-SqlScalar -Connection $connection -Sql "SELECT COUNT(*) FROM ITNotifier.sys.database_principals WHERE name = N'itnotifier_app'"
 
             if ([int]$userExists -eq 0) {
@@ -121,7 +121,7 @@
               $changed = $true
             }
 
-            Write-Output "Provisionamento executado."
+            Write-Output "Provisioning completed."
             $Ansible.Changed = $changed
           }
           finally {
@@ -175,7 +175,7 @@
             $reader = $command.ExecuteReader()
 
             if (-not $reader.Read()) {
-              throw "Consulta de validacao sem resultados."
+              throw "The validation query returned no results."
             }
 
             $results = @{
@@ -203,7 +203,7 @@
               $results.HasReaderRole -ne 1 -or
               $results.HasWriterRole -ne 1
             ) {
-              throw "Validacao do banco, login ou permissoes falhou."
+              throw "Database, login or permissions validation failed."
             }
 
             $Ansible.Changed = $false
@@ -218,6 +218,6 @@
       register: validation_result
       changed_when: false
 
-    - name: Exibir resultado da validacao
+    - name: Display the validation results
       ansible.builtin.debug:
         var: validation_result.output

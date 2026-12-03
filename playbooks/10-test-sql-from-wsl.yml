@@ -1,6 +1,6 @@
 
 ---
-- name: Testar acesso SQL pelo WSL usando o Ansible Vault
+- name: Test SQL access from WSL using Ansible Vault
   hosts: localhost
   connection: local
   gather_facts: false
@@ -9,7 +9,7 @@
     - "{{ playbook_dir }}/../inventory/group_vars/windows/vault.yml"
 
   tasks:
-    - name: Autenticar no SQL Server pelo sqlcmd
+    - name: Authenticate with SQL Server using sqlcmd
       ansible.builtin.command:
         argv:
           - /opt/mssql-tools18/bin/sqlcmd
@@ -30,6 +30,6 @@
       changed_when: false
       no_log: true
 
-    - name: Exibir resultado do teste
+    - name: Display the test results
       ansible.builtin.debug:
         var: sql_test.stdout_lines

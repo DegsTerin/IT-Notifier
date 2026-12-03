@@ -1,6 +1,6 @@
 
 ---
-- name: Baixar e preparar a mídia do SQL Server 2025
+- name: Download and prepare the SQL Server 2025 installation media
   hosts: windows11
   gather_facts: false
 
@@ -9,19 +9,19 @@
     sql_media_dir: 'C:\SQLMedia\SetupMedia'
 
   tasks:
-    - name: Criar diretório da mídia
+    - name: Create the installation media directory
       ansible.windows.win_file:
         path: "{{ sql_media_dir }}"
         state: directory
 
-    - name: Procurar setup.exe na mídia existente
+    - name: Search for setup.exe in the existing media
       ansible.windows.win_find:
         paths: "{{ sql_media_dir }}"
         patterns: setup.exe
         recurse: true
       register: sql_setup_before
 
-    - name: Baixar e extrair mídia CAB
+    - name: Download and extract the CAB media
       ansible.windows.win_command:
         cmd: >-
           "{{ sql_installer_path }}"
@@ -34,21 +34,21 @@
           /Verbose
       when: sql_setup_before.matched | int == 0
 
-    - name: Localizar setup.exe após o download
+    - name: Locate setup.exe after the download
       ansible.windows.win_find:
         paths: "{{ sql_media_dir }}"
         patterns: setup.exe
         recurse: true
       register: sql_setup_after
 
-    - name: Validar existência do instalador principal
+    - name: Validate the presence of the main installer
       ansible.builtin.assert:
         that:
           - sql_setup_after.matched | int > 0
         fail_msg: >-
-          setup.exe não foi encontrado na mídia extraída.
-          Verifique o conteúdo de C:\SQLMedia\SetupMedia.
+          setup.exe was not found in the extracted media.
+          Check the contents of C:\SQLMedia\SetupMedia.
 
-    - name: Exibir localização do setup.exe
+    - name: Display the location of setup.exe
       ansible.builtin.debug:
         msg: "{{ sql_setup_after.files | map(attribute='path') | list }}"
