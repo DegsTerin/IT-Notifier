@@ -15,6 +15,7 @@ public sealed class PostgresWebPushDispatcher(
     PushSubscriptionCipher cipher,
     WebPushConfiguration configuration)
 {
+    // Provider acceptance is the delivery boundary; operating-system display cannot be confirmed.
     private const int MaximumAttempts = 12;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly WebPushClient _client = new();
