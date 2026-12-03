@@ -1,0 +1,98 @@
+using ITNotifier.Domain.Alerts;
+using ITNotifier.Infrastructure.Database;
+using Npgsql;
+using Xunit;
+
+namespace ITNotifier.Infrastructure.Tests.Database;
+
+public sealed class PostgresAlertSnapshotProcessorTests
+{
+    [Fact]
+    public async Task Persists_state_and_transitions_atomically_and_serialises_concurrent_processing()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("ITNOTIFIER_TEST_CONNECTION_STRING");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString!);
+        var migrator = new PostgresDatabaseMigrator(dataSource);
+        await migrator.MigrateAsync(CancellationToken.None);
+        await ResetDatabaseAsync(dataSource);
+
+        var processor = new PostgresAlertSnapshotProcessor(dataSource, new AlertLifecycleProcessor());
+        var baselineAt = new DateTimeOffset(2026, 12, 3, 15, 0, 0, TimeSpan.Zero);
+        var firingAt = baselineAt.AddSeconds(15);
+
+        var baseline = await processor.ApplyAsync(
+            [Available("Prometheus")],
+            baselineAt,
+            CancellationToken.None);
+        Assert.Empty(baseline.Changes);
+
+        var alert = new MonitorAlert(
+            "postgres-integration-alert",
+            "HostDown",
+            AlertSeverity.Critical,
+            "Firing",
+            "integration-host",
+            "Integration test alert",
+            firingAt,
+            "Prometheus",
+            false);
+        var firingSnapshot = new[] { Available("Prometheus", alert) };
+
+        var concurrentResults = await Task.WhenAll(
+            processor.ApplyAsync(firingSnapshot, firingAt, CancellationToken.None),
+            processor.ApplyAsync(firingSnapshot, firingAt, CancellationToken.None));
+
+        Assert.Equal(1, concurrentResults.Sum(result =>
+            result.Changes.Count(change => change.Transition == "Firing")));
+        Assert.All(concurrentResults, result => Assert.Single(result.ActiveAlerts));
+
+        var outage = await processor.ApplyAsync(
+            [Unavailable("Prometheus")],
+            firingAt.AddSeconds(15),
+            CancellationToken.None);
+        Assert.Single(outage.ActiveAlerts);
+        Assert.Empty(outage.Changes);
+
+        var recovery = await processor.ApplyAsync(
+            [Available("Prometheus")],
+            firingAt.AddSeconds(30),
+            CancellationToken.None);
+        Assert.Empty(recovery.ActiveAlerts);
+        Assert.Equal("Resolved", Assert.Single(recovery.Changes).Transition);
+
+        var transitionCount = await CountTransitionsAsync(dataSource);
+        Assert.Equal(2, transitionCount);
+    }
+
+    private static async Task ResetDatabaseAsync(NpgsqlDataSource dataSource)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            """
+            UPDATE alert_processing_state
+            SET payload = CAST(@payload AS jsonb), updated_at = now()
+            WHERE id = 1;
+            DELETE FROM incident_transitions;
+            """,
+            connection);
+        command.Parameters.AddWithValue("payload", """{"sourceAlerts":[],"baselinedSources":[]}""");
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<int> CountTransitionsAsync(NpgsqlDataSource dataSource)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*)::int FROM incident_transitions;",
+            connection);
+        return (int)(await command.ExecuteScalarAsync())!;
+    }
+
+    private static AlertSourceSnapshot Available(string source, params MonitorAlert[] alerts) =>
+        new(source, true, alerts, null);
+
+    private static AlertSourceSnapshot Unavailable(string source) =>
+        new(source, false, [], "Simulated source outage");
+}
