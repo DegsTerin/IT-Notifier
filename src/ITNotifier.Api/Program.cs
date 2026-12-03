@@ -189,7 +189,7 @@ api.MapPost("/push/subscriptions", async (
         return Results.Unauthorized();
 
     if (!IsAllowedPushEndpoint(request.Endpoint) ||
-        !IsValidBase64Url(request.Keys?.P256dh, 65) ||
+        !IsValidP256dh(request.Keys?.P256dh) ||
         !IsValidBase64Url(request.Keys?.Auth, 16))
         return Results.BadRequest(new { error = "invalid_push_subscription" });
 
@@ -236,7 +236,8 @@ static string? GetPushOwnerId(ClaimsPrincipal principal, bool authenticationEnab
 
 static bool IsAllowedPushEndpoint(string? value)
 {
-    if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+    if (string.IsNullOrWhiteSpace(value) || value.Length > 4096 ||
+        !Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
         uri.Scheme != Uri.UriSchemeHttps ||
         !string.IsNullOrEmpty(uri.UserInfo) ||
         uri.Port != 443 ||
@@ -254,8 +255,26 @@ static bool IsAllowedPushEndpoint(string? value)
            host.EndsWith(".notify.windows.com", StringComparison.Ordinal);
 }
 
+static bool IsValidP256dh(string? value)
+{
+    if (!TryDecodeBase64Url(value, out var bytes))
+        return false;
+
+    return bytes.Length == 65 && bytes[0] == 0x04;
+}
+
 static bool IsValidBase64Url(string? value, int expectedLength)
 {
+    if (string.IsNullOrWhiteSpace(value) || value.Length > 256 ||
+        value.Any(character => !(char.IsAsciiLetterOrDigit(character) || character is '-' or '_')))
+        return false;
+
+    return TryDecodeBase64Url(value, out var bytes) && bytes.Length == expectedLength;
+}
+
+static bool TryDecodeBase64Url(string? value, out byte[] bytes)
+{
+    bytes = [];
     if (string.IsNullOrWhiteSpace(value) || value.Length > 256 ||
         value.Any(character => !(char.IsAsciiLetterOrDigit(character) || character is '-' or '_')))
         return false;
@@ -264,7 +283,8 @@ static bool IsValidBase64Url(string? value, int expectedLength)
     {
         var base64 = value.Replace('-', '+').Replace('_', '/');
         base64 = base64.PadRight((base64.Length + 3) / 4 * 4, '=');
-        return Convert.FromBase64String(base64).Length == expectedLength;
+        bytes = Convert.FromBase64String(base64);
+        return true;
     }
     catch (FormatException)
     {
