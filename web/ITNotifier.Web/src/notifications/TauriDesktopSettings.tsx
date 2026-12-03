@@ -12,13 +12,13 @@ export default function TauriDesktopSettings() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [apiBaseUrl, setApiBaseUrl] = useState(() =>
-    localStorage.getItem('itnotifier.apiBaseUrl') || import.meta.env.VITE_API_BASE_URL || '');
+    window.localStorage.getItem('itnotifier.apiBaseUrl') || import.meta.env.VITE_API_BASE_URL || '');
   const [oidcAuthority, setOidcAuthority] = useState(() =>
-    localStorage.getItem('itnotifier.oidcAuthority') || import.meta.env.VITE_OIDC_AUTHORITY || '');
+    window.localStorage.getItem('itnotifier.oidcAuthority') || import.meta.env.VITE_OIDC_AUTHORITY || '');
   const [oidcClientId, setOidcClientId] = useState(() =>
-    localStorage.getItem('itnotifier.oidcClientId') || import.meta.env.VITE_OIDC_CLIENT_ID || '');
+    window.localStorage.getItem('itnotifier.oidcClientId') || import.meta.env.VITE_OIDC_CLIENT_ID || '');
   const [oidcScope, setOidcScope] = useState(() =>
-    localStorage.getItem('itnotifier.oidcScope') || import.meta.env.VITE_OIDC_SCOPE || 'openid profile email');
+    window.localStorage.getItem('itnotifier.oidcScope') || import.meta.env.VITE_OIDC_SCOPE || 'openid profile email');
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -47,7 +47,7 @@ export default function TauriDesktopSettings() {
       const apiValue = apiBaseUrl.trim();
       if (apiValue) {
         const apiUrl = new URL(apiValue);
-        const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(apiUrl.hostname);
+        const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(apiUrl.hostname) || apiUrl.hostname.endsWith('.localhost');
         if (!['http:', 'https:'].includes(apiUrl.protocol) ||
             apiUrl.username ||
             apiUrl.password ||
@@ -73,7 +73,7 @@ export default function TauriDesktopSettings() {
 
       if (apiValue) {
         const parsedApi = new URL(apiValue);
-        const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(parsedApi.hostname);
+        const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(parsedApi.hostname) || parsedApi.hostname.endsWith('.localhost');
         if (!isLoopback && !authorityValue)
           throw new Error('Remote API endpoints require OIDC issuer and client ID settings.');
       }
