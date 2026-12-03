@@ -73,6 +73,16 @@ export interface IncidentEvent {
   occurredAt: string;
 }
 
+export interface SourceHealthEvent {
+  eventKey: string;
+  source: string;
+  transition: 'Unavailable' | 'Recovered' | string;
+  severity: 'Warning' | 'Information' | string;
+  message: string;
+  occurredAt: string;
+}
+
+
 export interface MonitoringDashboardSnapshot {
   generatedAt: string;
   overallHealth: 'HEALTHY' | 'DEGRADED' | 'CRITICAL' | 'UNAVAILABLE' | 'UNKNOWN' | string;
@@ -81,6 +91,7 @@ export interface MonitoringDashboardSnapshot {
   inventory: MonitoringInventorySnapshot;
   activeAlerts: MonitorAlert[];
   recentEvents: IncidentEvent[];
+  recentSourceEvents: SourceHealthEvent[];
 }
 
 const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim();
@@ -131,6 +142,7 @@ function validateSnapshot(value: unknown): MonitoringDashboardSnapshot {
       !Array.isArray(value.sources) ||
       !Array.isArray(value.activeAlerts) ||
       !Array.isArray(value.recentEvents) ||
+      !Array.isArray(value.recentSourceEvents) ||
       !Array.isArray(value.inventory.environments)) {
     throw new Error('The monitoring API returned an invalid dashboard response.');
   }
@@ -177,6 +189,18 @@ function validateSnapshot(value: unknown): MonitoringDashboardSnapshot {
           !isFiniteNumber(service.healthyTargetCount)) {
         throw new Error('The monitoring API returned an invalid service inventory.');
       }
+    }
+  }
+
+  for (const sourceEvent of value.recentSourceEvents) {
+    if (!isRecord(sourceEvent) ||
+        typeof sourceEvent.eventKey !== 'string' ||
+        typeof sourceEvent.source !== 'string' ||
+        typeof sourceEvent.transition !== 'string' ||
+        typeof sourceEvent.severity !== 'string' ||
+        typeof sourceEvent.message !== 'string' ||
+        typeof sourceEvent.occurredAt !== 'string') {
+      throw new Error('The monitoring API returned an invalid source health event.');
     }
   }
 
