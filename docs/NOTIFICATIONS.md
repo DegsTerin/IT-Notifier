@@ -145,3 +145,18 @@ The API and Worker must use the same subscription encryption key. Losing or rota
 - Push delivery requires valid VAPID configuration and outbound HTTPS access from the Worker to browser push services.
 - iOS/iPadOS Web Push requires a supported Home Screen web app and explicit permission. Android and desktop delivery also depend on browser and operating-system settings.
 - The current preferences page enables or disables push on the current device. Per-event severity preferences and Windows native notification dispatch remain separate work.
+
+
+## 8. Per-account notification preferences
+
+The Preferences page exposes account-wide notification filters. The settings apply to every registered device for the authenticated OIDC subject.
+
+- Critical incidents
+- Warning incidents
+- Informational events
+- Incident recovery events
+- Monitoring source outages and recoveries
+
+All filters are enabled by default. A missing preference row uses these defaults. The API stores explicit choices in `push_notification_preferences`.
+
+The Worker applies the filters when it expands an outbox event into per-device delivery rows. A filtered event is marked as processed without sending a push notification. The incident and source-health history remains unchanged. Preferences only control push delivery; they do not suppress incident creation, database history or dashboard data.
