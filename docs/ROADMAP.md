@@ -16,7 +16,7 @@ The cross-platform replacement must reach functional parity with the maintained 
 - [x] Record current and proposed architecture.
 - [x] Record migration principles and open decisions.
 - [ ] Reconcile the inventory against every WPF screen, setting, tray command, notification path and data model.
-- [ ] Review and approve hosting, authentication, database and desktop/mobile packaging decisions.
+- [x] Approve WSL2 local backend hosting, PostgreSQL, OIDC/JWT, React/PWA and Tauri 2 target architecture. Production hosting and platform acceptance remain pending.
 - [ ] Confirm whether the existing Infrastructure footprint change in PR #5 is accepted and validated.
 
 **Exit criteria:** approved feature inventory, architecture decision record and migration acceptance plan.
