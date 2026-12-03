@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.degsterin.itnotifier",
   "build": {
-    "beforeDevCommand": "npm --prefix ../../web/ITNotifier.Web run dev -- --host 127.0.0.1 --port 1420",
+    "beforeDevCommand": "cd ../../web/ITNotifier.Web && npm run dev -- --host 127.0.0.1 --port 1420",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm --prefix ../../web/ITNotifier.Web run build:tauri",
+    "beforeBuildCommand": "cd ../../web/ITNotifier.Web && npm run build:tauri",
     "frontendDist": "../../../web/ITNotifier.Web/dist"
   },
   "app": {
