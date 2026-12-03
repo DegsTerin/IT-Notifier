@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace ITNotifier.Domain.Alerts;
 
 /// <summary>
@@ -32,7 +35,7 @@ public sealed class AlertLifecycleProcessor
             }
 
             sourceAlerts.RemoveAll(item =>
-                string.Equals(item.Source, snapshot.Name, StringComparison.Ordinal));
+                string.Equals(item.Source, snapshot.Name, StringComparison.OrdinalIgnoreCase));
 
             sourceAlerts.AddRange(snapshot.Alerts.Select(alert =>
                 new SourceAlertRecord(snapshot.Name, alert with { Source = snapshot.Name })));
@@ -125,12 +128,22 @@ public sealed class AlertLifecycleProcessor
         _ => 0
     };
 
+    private static string CreateEventKey(
+        string fingerprint,
+        string transition,
+        DateTimeOffset occurredAt)
+    {
+        var identity = $"{fingerprint}|{transition}|{occurredAt.UtcDateTime.Ticks}";
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(identity));
+        return Convert.ToHexString(hash).ToLowerInvariant();
+    }
+
     private static AlertEvent CreateEvent(
         MonitorAlert alert,
         string transition,
         DateTimeOffset occurredAt) =>
         new(
-            Guid.NewGuid().ToString("N"),
+            CreateEventKey(alert.Fingerprint, transition, occurredAt),
             alert.Fingerprint,
             alert.Source,
             alert.Title,

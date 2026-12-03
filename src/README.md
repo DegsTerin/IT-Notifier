@@ -41,3 +41,7 @@ dotnet test tests/ITNotifier.Domain.Tests/ITNotifier.Domain.Tests.csproj --confi
 ```
 
 No PostgreSQL, EF Core, SignalR, authentication or push-provider packages are introduced in this increment. Those dependencies will be selected when their integration contracts and deployment requirements are implemented.
+
+## Transition idempotency
+
+Each emitted transition receives a deterministic SHA-256 key derived from the alert fingerprint, transition type and UTC occurrence instant. The application layer must create the occurrence instant once for a processing attempt and reuse it when retrying that same transaction. PostgreSQL must enforce a unique constraint on this key when durable transition storage is introduced. The key prevents duplicate persistence for retries of the same logical processing operation; it does not replace transaction boundaries or source-level deduplication.

@@ -21,6 +21,8 @@ on:
       - "windows/IT-Notifier.Core/**"
       - "windows/IT-Notifier.Tests/**"
       - ".github/workflows/infra-notifier.yml"
+      - "src/**"
+      - "tests/ITNotifier.Domain.Tests/**"
 
 jobs:
   build-and-test:
