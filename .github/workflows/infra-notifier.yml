@@ -16,6 +16,8 @@ on:
       - "src/**"
       - "tests/ITNotifier.Domain.Tests/**"
       - "tests/ITNotifier.Infrastructure.Tests/**"
+      - "web/ITNotifier.Web/**"
+      - ".github/workflows/deploy-pwa.yml"
   pull_request:
     paths:
       - "windows/IT-Notifier/**"
@@ -87,6 +89,26 @@ jobs:
 
       - name: Build Windows application
         run: dotnet build windows/IT-Notifier/IT-Notifier.csproj --configuration Release --no-restore
+
+  pwa-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install PWA dependencies
+        working-directory: web/ITNotifier.Web
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check and build PWA
+        working-directory: web/ITNotifier.Web
+        run: npm run build
 
   backend-build-and-test:
     runs-on: ubuntu-latest
