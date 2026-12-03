@@ -1,6 +1,6 @@
 # IT-Notifier architecture
 
-**Status:** current architecture documented; cross-platform target architecture is **PROPOSED**, not yet approved for implementation.  
+**Status:** current architecture documented; cross-platform target architecture approved on 3 December 2026. Implementation remains in progress.  
 **Reference date:** 30 November 2026.
 
 ## 1. Current architecture
@@ -25,7 +25,7 @@ The desired product is a single IT-Notifier experience available through:
 
 All clients must use the same authoritative backend and incident model. The browser/mobile UI must not become responsible for continuous monitoring.
 
-## 3. Proposed target architecture
+## 3. Approved target architecture
 
 ```mermaid
 flowchart TB
@@ -58,7 +58,7 @@ flowchart TB
 
   subgraph Clients[Client applications]
     WEB[React responsive web app / PWA]
-    DESKTOP[Windows desktop shell: Tauri or equivalent]
+    DESKTOP[Windows desktop shell: Tauri 2]
     MOBILE[Mobile PWA]
   end
   HUB <--> WEB
@@ -75,14 +75,14 @@ flowchart TB
 
 | Layer | Candidate | Status and rationale |
 |---|---|---|
-| Backend API | ASP.NET Core on .NET 10 | [PROPOSED] Reuses the existing .NET ecosystem and supports APIs and hosted background workers. |
-| Background processing | .NET Worker Service / hosted service | [PROPOSED] Owns polling, normalisation, deduplication, transitions and delivery retries independently of clients. |
-| Real-time updates | SignalR | [PROPOSED] Pushes live state to connected web and desktop clients. |
-| Web UI | React + TypeScript | [PROPOSED] Shared responsive UI and broad ecosystem. |
-| Installable web client | PWA | [PROPOSED] Browser-based installation and service-worker support; not a replacement for native Windows tray integration. |
-| Windows desktop shell | Tauri or equivalent native host | [PROPOSED] Provides tray, startup integration and native notification/audio capabilities while reusing the Web UI. |
-| Mobile push | Web Push / platform push integration | [PROPOSED] Must be validated separately for Android and iOS. |
-| Database | PostgreSQL for central deployment; SQLite for local/single-node mode if justified | [PROPOSED] Central persistence is required for multiple devices to share history and settings. |
+| Backend API | ASP.NET Core on .NET 10 | [APPROVED] Reuses the existing .NET ecosystem and supports APIs and hosted background workers. |
+| Background processing | .NET Worker Service / hosted service | [APPROVED] Owns polling, normalisation, deduplication, transitions and delivery retries independently of clients. |
+| Real-time updates | SignalR | [PLANNED] Pushes live state to connected web and desktop clients after the API/Worker event contract is implemented. |
+| Web UI | React + TypeScript | [APPROVED] Shared responsive UI and broad ecosystem. |
+| Installable web client | PWA | [APPROVED] Browser-based installation and service-worker support; not a replacement for native Windows tray integration. |
+| Windows desktop shell | Tauri 2 | [APPROVED] Provides tray, startup integration and native notification/audio capabilities while reusing the Web UI. Implementation has not started. |
+| Mobile push | Web Push | [IN PROGRESS] VAPID delivery and subscription management are implemented in draft PRs. Android and iOS device acceptance remains pending. |
+| Database | PostgreSQL | [APPROVED] Central persistence is required for multiple devices to share history and settings. SQLite remains the existing WPF store until history import is validated. |
 | Monitoring | Existing Prometheus, Grafana and Loki | [CURRENT] Retain these as the monitoring source of truth and detailed analysis tools. |
 
 Technology selection is not final. Before implementation, verify current support, packaging, licensing, security, mobile background behaviour and operational cost.
@@ -140,10 +140,10 @@ Technology selection is not final. Before implementation, verify current support
 - Preserve the current local SQLite database through a tested import/migration path.
 - Keep monitoring services private; expose only the intended IT-Notifier API endpoint.
 
-## 7. Deployment modes to evaluate
+## 7. Deployment modes
 
-1. **Local lab mode:** backend and database run on the existing WSL2/Ubuntu environment; Windows and mobile clients connect over a controlled network.
-2. **Always-on server mode:** backend and database run on an always-on Linux host or VM; clients connect remotely over HTTPS/VPN.
+1. **Local lab mode:** backend API, Worker and PostgreSQL run on the existing WSL2/Ubuntu environment. GitHub Pages hosts only the static PWA. Windows and mobile clients connect through a controlled HTTPS endpoint.
+2. **Always-on server mode:** backend and database run on an always-on Linux host or VM; clients connect remotely over HTTPS/VPN. This is required if monitoring must continue while the Windows/WSL2 host is off.
 3. **Single-user mode:** local-only deployment with no public exposure and a clearly documented limitation that remote mobile access requires network connectivity.
 
 The always-on backend is preferred if alerts must be detected while the user's PC is shut down. A backend hosted inside WSL2 or on the Windows laptop cannot provide reliable monitoring when that host is powered off or suspended.
@@ -170,3 +170,10 @@ The always-on backend is preferred if alerts must be detected while the user's P
 - Whether the existing WPF app remains a supported client during a transition period.
 
 These decisions require explicit review before implementation. See [DECISIONS.md](DECISIONS.md).
+
+
+## 9. Implementation status
+
+The approved stack is being delivered through draft pull requests. The backend foundation, monitoring adapters, PostgreSQL persistence, OIDC/JWT API protection, PWA dashboard, Web Push and per-account notification filters have implementation and automated validation in the current PR stack. WSL2 Docker deployment packaging is in progress.
+
+The Tauri desktop shell, SignalR real-time updates, WPF SQLite history import and end-to-end mobile device acceptance remain outstanding. Draft PRs are not production releases. Do not retire WPF or expose the backend publicly until the migration acceptance criteria pass.
