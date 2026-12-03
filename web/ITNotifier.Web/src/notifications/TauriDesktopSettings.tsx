@@ -43,6 +43,8 @@ export default function TauriDesktopSettings() {
   const [autostartEnabled, setAutostartEnabled] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
+  const [savingPreferences, setSavingPreferences] = useState(false);
+  const [preferences, setPreferences] = useState<PushNotificationPreferences>(readCachedNotificationPreferences());
   const [apiBaseUrl, setApiBaseUrl] = useState(() =>
     window.localStorage.getItem('itnotifier.apiBaseUrl') || import.meta.env.VITE_API_BASE_URL || '');
   const [oidcAuthority, setOidcAuthority] = useState(() =>
