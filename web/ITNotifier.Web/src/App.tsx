@@ -58,7 +58,7 @@ function EmptyState({ icon, title, description }: { icon: string; title: string;
 
 function EnvironmentCard({ platform, role, platformIcon, system, systemDetail, tag, tagTone, services }: {
   platform: string; role: string; platformIcon: string; system: string; systemDetail: string;
-  tag: string; tagTone: string; services: string;
+  tag: string; tagTone: string; services: { name: string; status: string }[];
 }) {
   return <article className="environment-card">
     <div className="environment-main">
@@ -69,7 +69,7 @@ function EnvironmentCard({ platform, role, platformIcon, system, systemDetail, t
       <Status />
       <small className="environment-detail">Waiting for Prometheus target data</small>
     </div>
-    <div className="service-list"><strong>SERVICES</strong><p>{services}</p></div>
+    <div className="service-list"><strong>SERVICES</strong><div className="service-status-list">{services.map(service => <div className="service-status-row" key={service.name}><span>{service.name}</span><Status label={service.status} /></div>)}</div></div>
   </article>;
 }
 
@@ -123,8 +123,8 @@ export default function App() {
         <div className="sidebar-bottom">
           <div className="sidebar-divider" />
           <span className="sidebar-heading">MONITORING APIS</span>
-          <div className="sidebar-source"><SourceBrand source="prometheus" /><span>Prometheus</span><small>Not connected</small></div>
-          <div className="sidebar-source"><SourceBrand source="grafana" /><span>Grafana</span><small>Offline</small></div>
+          <div className="sidebar-source"><SourceBrand source="prometheus" /><span className="source-indicator unknown" aria-hidden="true" /><span>Prometheus</span><small>Not connected</small></div>
+          <div className="sidebar-source"><SourceBrand source="grafana" /><span className="source-indicator unknown" aria-hidden="true" /><span>Grafana</span><small>Not connected</small></div>
           <span className="sidebar-heading database-heading">LOCAL INCIDENT STORE</span>
           <p className="database-status">Waiting for backend connection.</p>
         </div>
@@ -147,16 +147,16 @@ export default function App() {
           <section className="footprint-section">
             <div className="section-heading"><div><h2>Infrastructure footprint</h2><p>The three hosts that make up the current monitoring lab</p></div><span>LAB TOPOLOGY</span></div>
             <div className="environment-grid">
-              <EnvironmentCard platform="Hyper-V" role="Virtual machine host" platformIcon="hyperv" system="Ubuntu Server 24.04.5" systemDetail="Linux node · Node Exporter" tag="HYPER-V / LINUX VM" tagTone="hyperv-tag" services="Waiting for service target data" />
-              <EnvironmentCard platform="WSL 2" role="Monitoring control plane" platformIcon="wsl" system="Ubuntu 24.04.5" systemDetail="Prometheus · Grafana · Loki" tag="METRICS / ALERTING" tagTone="wsl-tag" services="Waiting for service target data" />
-              <EnvironmentCard platform="Windows 11 Enterprise" role="Physical host" platformIcon="windows" system="Windows Exporter 0.32.1" systemDetail="Host metrics · TCP 9182" tag="WINDOWS HOST" tagTone="windows-tag" services="Waiting for service target data" />
+              <EnvironmentCard platform="Hyper-V" role="Virtual machine host" platformIcon="hyperv" system="Ubuntu Server 24.04.5" systemDetail="Linux node · Node Exporter" tag="HYPER-V / LINUX VM" tagTone="hyperv-tag" services={[{ name: 'Monitoring unavailable', status: 'UNKNOWN' }]} />
+              <EnvironmentCard platform="WSL 2" role="Monitoring control plane" platformIcon="wsl" system="Ubuntu 24.04.5" systemDetail="Prometheus · Grafana · Loki" tag="METRICS / ALERTING" tagTone="wsl-tag" services={[{ name: 'Monitoring unavailable', status: 'UNKNOWN' }]} />
+              <EnvironmentCard platform="Windows 11 Enterprise" role="Physical host" platformIcon="windows" system="Windows Exporter 0.32.1" systemDetail="Host metrics · TCP 9182" tag="WINDOWS HOST" tagTone="windows-tag" services={[{ name: 'Microsoft SQL Server', status: 'UNKNOWN' }, { name: 'Monitoring unavailable', status: 'UNKNOWN' }]} />
             </div>
             <p className="footprint-note">Platform cards describe the configured lab topology. Node availability is evaluated through Prometheus and exporter metrics, not by direct host polling in this client.</p>
           </section>
 
           <section className="activity-grid">
             <DataPanel title="Active alerts" description="Currently firing alerts from Prometheus and Grafana" icon="alerts" emptyTitle="Alert data is unavailable." emptyDescription="Connect the backend to retrieve the current alert state." action={<button className="secondary-button" onClick={() => setPage('alerts')}>View alerts <span>→</span></button>} />
-            <DataPanel title="Recent incident activity" description="Latest firing, escalation and recovery events" icon="clock" emptyTitle="No incidents have been recorded yet." emptyDescription="Incident activity will appear here when an alert changes state." action={<button className="secondary-button" onClick={() => setPage('history')}>View history <span>→</span></button>} />
+            <DataPanel title="Recent incident activity" description="Latest firing, escalation and recovery events" icon="clock" emptyTitle="Incident history is unavailable." emptyDescription="Connect the backend to retrieve recent firing, escalation and recovery events." action={<button className="secondary-button" onClick={() => setPage('history')}>View history <span>→</span></button>} />
           </section>
         </div>}
 
