@@ -455,7 +455,7 @@ public sealed class AlertPoller : IDisposable
         return !string.IsNullOrWhiteSpace(value);
     }
 
-    public async Task<MonitoredServiceState> PollSqlServerStatusAsync(
+    public async Task<(MonitoredServiceState Service, AlertSourceSnapshot Alerts)> PollSqlServerStatusAsync(
         CancellationToken cancellationToken = default)
     {
         const string metricQuery =
@@ -480,7 +480,8 @@ public sealed class AlertPoller : IDisposable
                 results.ValueKind != JsonValueKind.Array ||
                 results.GetArrayLength() == 0)
             {
-                return new MonitoredServiceState("Microsoft SQL Server", 0, 0);
+                return CreateUnknownSqlServerSnapshot(
+                    "Prometheus did not return the MSSQLSERVER service metric.");
             }
 
             var sample = results[0];
@@ -489,25 +490,54 @@ public sealed class AlertPoller : IDisposable
                 value.GetArrayLength() < 2 ||
                 value[1].ValueKind != JsonValueKind.String)
             {
-                return new MonitoredServiceState("Microsoft SQL Server", 0, 0);
+                return CreateUnknownSqlServerSnapshot(
+                    "Prometheus returned an invalid MSSQLSERVER service metric.");
             }
 
+            var observedAt = DateTimeOffset.UtcNow;
             return value[1].GetString() switch
             {
-                "1" => new MonitoredServiceState("Microsoft SQL Server", 1, 1),
-                "0" => new MonitoredServiceState("Microsoft SQL Server", 1, 0),
-                _ => new MonitoredServiceState("Microsoft SQL Server", 0, 0)
+                "1" => (
+                    new MonitoredServiceState("Microsoft SQL Server", 1, 1),
+                    new AlertSourceSnapshot("Microsoft SQL Server", true, [], null)),
+                "0" => (
+                    new MonitoredServiceState("Microsoft SQL Server", 1, 0),
+                    new AlertSourceSnapshot(
+                        "Microsoft SQL Server",
+                        true,
+                        [
+                            new MonitorAlert(
+                                "mssql-database-down:localhost:MSSQLSERVER",
+                                "Microsoft SQL Server is down",
+                                "Critical",
+                                "Firing",
+                                "Windows 11 - Notebook",
+                                "The SQL Server Database Engine service (MSSQLSERVER) is stopped.",
+                                observedAt,
+                                "Microsoft SQL Server",
+                                false)
+                        ],
+                        null)),
+                _ => CreateUnknownSqlServerSnapshot(
+                    "Prometheus returned an unsupported MSSQLSERVER service state.")
             };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
-            return new MonitoredServiceState("Microsoft SQL Server", 0, 0);
+            return CreateUnknownSqlServerSnapshot(SafeError(ex));
         }
     }
+
+    private static (MonitoredServiceState Service, AlertSourceSnapshot Alerts)
+        CreateUnknownSqlServerSnapshot(string error) =>
+        (
+            new MonitoredServiceState("Microsoft SQL Server", 0, 0),
+            new AlertSourceSnapshot("Microsoft SQL Server", false, [], error)
+        );
 
     private async Task<AlertSourceSnapshot> FetchPrometheusAsync(CancellationToken cancellationToken)
     {
