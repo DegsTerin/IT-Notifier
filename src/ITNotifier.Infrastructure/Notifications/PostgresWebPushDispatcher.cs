@@ -101,7 +101,6 @@ public sealed class PostgresWebPushDispatcher(
                 connection,
                 transaction))
             {
-                insert.Parameters.AddWithValue("delivery_id", Guid.NewGuid());
                 insert.Parameters.AddWithValue("outbox_id", outboxId);
                 await insert.ExecuteNonQueryAsync(cancellationToken);
             }
