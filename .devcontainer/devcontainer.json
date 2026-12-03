@@ -1,0 +1,26 @@
+{
+  "name": "IT-Notifier Development",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "remoteUser": "node",
+  "postCreateCommand": "npm install --prefix web/ITNotifier.Web",
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": {
+      "label": "IT-Notifier PWA",
+      "onAutoForward": "openBrowser",
+      "visibility": "private"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "files.eol": "\n",
+        "editor.formatOnSave": true
+      },
+      "extensions": [
+        "GitHub.vscode-pull-request-github"
+      ]
+    }
+  }
+}
