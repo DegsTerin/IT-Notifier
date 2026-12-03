@@ -1,0 +1,46 @@
+name: IT-Notifier backend foundation
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/ITNotifier.Domain.Tests/**"
+      - ".github/workflows/backend.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "tests/ITNotifier.Domain.Tests/**"
+      - ".github/workflows/backend.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore backend projects
+        run: |
+          dotnet restore src/ITNotifier.Api/ITNotifier.Api.csproj
+          dotnet restore src/ITNotifier.Worker/ITNotifier.Worker.csproj
+          dotnet restore tests/ITNotifier.Domain.Tests/ITNotifier.Domain.Tests.csproj
+
+      - name: Build API
+        run: dotnet build src/ITNotifier.Api/ITNotifier.Api.csproj --configuration Release --no-restore
+
+      - name: Build Worker
+        run: dotnet build src/ITNotifier.Worker/ITNotifier.Worker.csproj --configuration Release --no-restore
+
+      - name: Run domain tests
+        run: dotnet test tests/ITNotifier.Domain.Tests/ITNotifier.Domain.Tests.csproj --configuration Release --no-restore
