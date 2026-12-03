@@ -437,7 +437,7 @@ export default function App() {
           <article className="detail-panel polling-panel source-events-panel">
             <header>
               <div><span className="field-label">SOURCE AVAILABILITY</span><h2>Recent source health transitions</h2><p>Outage and recovery events recorded by the backend.</p></div>
-              <Status label={snapshot?.recentSourceEvents.length ? `${snapshot.recentSourceEvents.length} EVENTS` : 'NO EVENTS'} tone={snapshot?.recentSourceEvents.length ? 'information' : 'unknown'} />
+              <Status label={snapshot?.recentSourceEvents.length ? `${snapshot.recentSourceEvents.length} EVENTS` : 'NO EVENTS'} tone={snapshot?.recentSourceEvents.length ? 'warning' : 'unknown'} />
             </header>
             {snapshot?.recentSourceEvents.length
               ? <div className="source-health-list">{snapshot.recentSourceEvents.map(event => <SourceHealthEventRow key={event.eventKey} event={event} />)}</div>
