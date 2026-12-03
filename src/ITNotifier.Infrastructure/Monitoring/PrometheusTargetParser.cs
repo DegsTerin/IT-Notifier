@@ -196,7 +196,7 @@ public static class PrometheusTargetParser
     private static string ResolveServiceName(string jobName) =>
         jobName.Trim().ToLowerInvariant() switch
         {
-            "node" or "wsl" or "linux" => "Node Exporter",
+            "node" or "wsl" => "Node Exporter",
             "windows" => "Windows Exporter",
             "mysql" or "mysql-exporter" => "MySQL Exporter",
             "postgres" or "postgresql" => "PostgreSQL Exporter",
