@@ -8,4 +8,9 @@ public interface IMonitoringReadRepository
     Task<MonitoringDashboardSnapshot> GetSnapshotAsync(
         int recentEventLimit,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ITNotifier.Domain.Alerts.AlertEvent>> GetIncidentHistoryAsync(
+        int limit,
+        int offset,
+        CancellationToken cancellationToken);
 }
