@@ -4,6 +4,7 @@ import TauriDesktopSettings from './notifications/TauriDesktopSettings';
 import useDesktopNotifications from './notifications/useDesktopNotifications';
 import { isTauri } from '@tauri-apps/api/core';
 import {
+  getIncidentHistory,
   getMonitoringSnapshot,
   isMonitoringApiConfigured,
   monitoringApiConfigurationError,
@@ -258,6 +259,12 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<MonitoringDashboardSnapshot | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState('');
+  const [historyItems, setHistoryItems] = useState<IncidentEvent[]>([]);
+  const [historyOffset, setHistoryOffset] = useState(0);
+  const [historyHasMore, setHistoryHasMore] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [historyError, setHistoryError] = useState('');
   const requestInFlight = useRef(false);
 
   useDesktopNotifications(snapshot?.recentEvents, snapshot?.recentSourceEvents);
@@ -302,6 +309,33 @@ export default function App() {
       window.clearInterval(interval);
     };
   }, [refresh]);
+
+  const loadIncidentHistory = useCallback(async (reset = false) => {
+    if (!isMonitoringApiConfigured || historyLoading)
+      return;
+
+    setHistoryLoading(true);
+    setHistoryError('');
+    const offset = reset ? 0 : historyOffset;
+
+    try {
+      const result = await getIncidentHistory(50, offset);
+      setHistoryItems(current => reset ? result.items : [...current, ...result.items]);
+      setHistoryOffset(offset + result.items.length);
+      setHistoryHasMore(result.hasMore);
+      setHistoryLoaded(true);
+    } catch (cause) {
+      setHistoryError(cause instanceof Error ? cause.message : 'Incident history could not be loaded.');
+      setHistoryLoaded(true);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [historyLoading, historyOffset]);
+
+  useEffect(() => {
+    if (page === 'history' && snapshot && !historyLoaded && !historyLoading)
+      void loadIncidentHistory(true);
+  }, [page, snapshot, historyLoaded, historyLoading, loadIncidentHistory]);
 
   const mark = import.meta.env.BASE_URL + 'it-notifier-mark.svg';
   const availableSources = snapshot?.sources.filter(source => source.isAvailable).length ?? 0;
@@ -355,9 +389,11 @@ export default function App() {
 
   const historyEmptyState = !snapshot
     ? <EmptyState icon="clock" title="Waiting for incident data" description="Incident activity will appear here when the backend responds." />
-    : recentEvents.length === 0
-      ? <EmptyState icon="clock" title="No incident events" description="No incident transitions have been recorded in the current history window." />
-      : null;
+    : historyItems.length === 0 && historyLoading
+      ? <EmptyState icon="clock" title="Loading incident history" description="Retrieving historical events from PostgreSQL." />
+      : historyItems.length === 0
+        ? <EmptyState icon="clock" title="No incident events" description="No incident transitions have been recorded." />
+        : null;
 
   return <div className="application-shell">
     <header className="application-toolbar">
@@ -432,8 +468,10 @@ export default function App() {
           {alertEmptyState ?? <div className="detail-list">{activeAlerts.map(alert => <AlertRow key={alert.fingerprint} alert={alert} />)}</div>}
         </section>}
 
-        {page === 'history' && <section className="detail-panel list-panel"><header><div><h2>Incident timeline</h2><p>Firing, escalation and recovery events stored by the backend.</p></div></header>
-          {historyEmptyState ?? <div className="detail-list">{recentEvents.map(event => <EventRow key={event.eventKey} event={event} />)}</div>}
+        {page === 'history' && <section className="detail-panel list-panel"><header><div><h2>Incident timeline</h2><p>Historical events from PostgreSQL, loaded in pages of 50.</p></div><button className="secondary-button" onClick={() => { setHistoryItems([]); setHistoryOffset(0); setHistoryHasMore(false); setHistoryLoaded(false); setHistoryError(''); void loadIncidentHistory(true); }} disabled={historyLoading}>Refresh history</button></header>
+          {historyEmptyState ?? <div className="detail-list">{historyItems.map(event => <EventRow key={event.eventKey} event={event} />)}</div>}
+          {historyError && <p className="source-error" role="alert">{historyError}</p>}
+          {historyHasMore && <div className="history-pagination"><button className="secondary-button" onClick={() => void loadIncidentHistory(false)} disabled={historyLoading}>{historyLoading ? 'Loading…' : 'Load more events'}</button></div>}
         </section>}
 
         {page === 'sources' && <section className="source-grid">
