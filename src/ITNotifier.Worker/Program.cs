@@ -4,6 +4,7 @@ using ITNotifier.Application.Monitoring;
 using ITNotifier.Domain.Alerts;
 using ITNotifier.Infrastructure.Database;
 using ITNotifier.Infrastructure.Monitoring;
+using ITNotifier.Infrastructure.Notifications;
 using ITNotifier.Worker;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -62,6 +63,15 @@ if (!string.IsNullOrWhiteSpace(databaseConnectionString))
     builder.Services.AddScoped<MonitoringPollingCoordinator>();
     builder.Services.AddSingleton(workerOptions);
     builder.Services.AddHostedService<MonitoringWorker>();
+
+    var webPushConfiguration = WebPushConfiguration.FromConfiguration(builder.Configuration);
+    if (webPushConfiguration is not null)
+    {
+        builder.Services.AddSingleton(webPushConfiguration);
+        builder.Services.AddSingleton(new PushSubscriptionCipher(webPushConfiguration.SubscriptionEncryptionKey));
+        builder.Services.AddSingleton<PostgresWebPushDispatcher>();
+        builder.Services.AddHostedService<WebPushDeliveryWorker>();
+    }
 }
 
 using var host = builder.Build();
