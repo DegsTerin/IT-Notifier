@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   getMonitoringSnapshot,
   isMonitoringApiConfigured,
+  monitoringApiConfigurationError,
   type ApiConnectionState,
   type IncidentEvent,
   type MonitorAlert,
@@ -154,7 +155,7 @@ export default function App() {
   const refresh = useCallback(async (silent = false, signal?: AbortSignal) => {
     if (!isMonitoringApiConfigured) {
       setApiState('not-configured');
-      if (!silent) setNotice('Set VITE_API_BASE_URL to connect this PWA to the IT-Notifier API.');
+      if (!silent) setNotice(monitoringApiConfigurationError ?? 'Set VITE_API_BASE_URL to connect this PWA to the IT-Notifier API.');
       return;
     }
     if (requestInFlight.current) return;
@@ -202,7 +203,7 @@ export default function App() {
     : apiState === 'unavailable' && snapshot
       ? `Showing last successful snapshot from ${formatDate(snapshot.generatedAt)}`
       : apiState === 'not-configured'
-        ? 'Configure the API URL for local development.'
+        ? (monitoringApiConfigurationError ?? 'Configure the API URL for local development.')
         : 'Waiting for a successful API response.';
   const headerStatus = apiState === 'connected'
     ? health
