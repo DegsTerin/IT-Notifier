@@ -1,20 +1,34 @@
 # Backend foundation
 
-**Status:** initial project scaffolding. This is not yet a functional monitoring backend.
+**Status:** initial project scaffold plus a pure alert-lifecycle engine. This is not yet a functional monitoring backend.
 
 ## Projects
 
-- `ITNotifier.Domain`: platform-neutral alert contracts and normalisation.
+- `ITNotifier.Domain`: platform-neutral alert contracts, severity normalisation and incident lifecycle rules.
 - `ITNotifier.Application`: monitoring-source and incident-processing ports.
 - `ITNotifier.Infrastructure`: reserved for external adapters and persistence.
 - `ITNotifier.Api`: ASP.NET Core API shell with a liveness endpoint.
 - `ITNotifier.Worker`: independent host shell; polling is not registered yet.
 
+## Extracted lifecycle behaviour
+
+`AlertLifecycleProcessor` is a pure, persistence-independent extraction of the current WPF `AlertStore.ApplySnapshots` transition rules:
+
+- Per-source baseline establishment without replaying existing alerts.
+- Aggregation/deduplication by fingerprint across sources.
+- Critical/Warning/Information severity precedence.
+- Pending, Firing, Escalated and Resolved transitions.
+- Suppressed new alerts remain active but do not emit a transition.
+- Unavailable sources retain their last-known source alerts.
+- A newly observed source establishes its own baseline without replaying alerts already tracked through another source.
+
+The processor receives and returns explicit state. A future repository must persist that state and emitted transitions transactionally. It is not yet wired to SQLite or PostgreSQL.
+
 ## Current parity boundary
 
-The WPF application remains the operational product. Its polling, incident persistence, tray integration and notification dispatch have not been moved by this scaffold.
+The WPF application remains the operational product. Its polling, SQLite persistence, API integration, tray integration and notification dispatch have not been moved by this scaffold.
 
-The first domain test locks the current WPF severity normalisation behaviour. Before extracting the incident processor, add parity tests for baseline establishment, cross-source deduplication, Pending-to-Firing, escalation, suppression, recovery and source-outage preservation.
+Domain tests cover baseline, cross-source deduplication, escalation, recovery, source outage, Pending-to-Firing, suppression and late source baselining. The existing WPF tests remain unchanged.
 
 ## Local build
 
@@ -26,4 +40,4 @@ dotnet build src/ITNotifier.Worker/ITNotifier.Worker.csproj --configuration Rele
 dotnet test tests/ITNotifier.Domain.Tests/ITNotifier.Domain.Tests.csproj --configuration Release
 ```
 
-No PostgreSQL, EF Core, SignalR or push-provider packages are introduced in this scaffold. Those dependencies will be selected when their integration contracts and deployment requirements are implemented.
+No PostgreSQL, EF Core, SignalR, authentication or push-provider packages are introduced in this increment. Those dependencies will be selected when their integration contracts and deployment requirements are implemented.
