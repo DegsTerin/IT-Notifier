@@ -37,14 +37,16 @@ export default function PushPreferences() {
 
     setPermission(Notification.permission);
     try {
-      const [config, registration] = await Promise.all([
-        getPushConfiguration(),
-        navigator.serviceWorker.ready,
-      ]);
-      setConfiguration(config);
+      const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
       setSubscribed(Boolean(subscription));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The local push subscription could not be read.');
+    }
 
+    try {
+      const config = await getPushConfiguration();
+      setConfiguration(config);
       if (config.enabled) {
         const result = await getPushSubscriptionCount();
         setCount(result.count);
@@ -105,12 +107,14 @@ export default function PushPreferences() {
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
       if (subscription) {
-        await deletePushSubscription(subscription.endpoint);
         await subscription.unsubscribe();
+        setSubscribed(false);
+        if (configuration?.enabled) {
+          await deletePushSubscription(subscription.endpoint);
+          const result = await getPushSubscriptionCount();
+          setCount(result.count);
+        }
       }
-      setSubscribed(false);
-      const result = await getPushSubscriptionCount();
-      setCount(result.count);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Push notifications could not be disabled.');
     } finally {
