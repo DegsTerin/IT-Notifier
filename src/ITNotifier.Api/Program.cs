@@ -11,4 +11,6 @@ app.MapGet("/health/live", () => Results.Ok(new
 
 app.Run();
 
-public partial class Program;
+public partial class Program
+{
+}
