@@ -12,4 +12,5 @@ public sealed record MonitoringDashboardSnapshot(
     IReadOnlyList<MonitoringSourceStatus> Sources,
     MonitoringInventorySnapshot Inventory,
     IReadOnlyList<MonitorAlert> ActiveAlerts,
-    IReadOnlyList<AlertEvent> RecentEvents);
+    IReadOnlyList<AlertEvent> RecentEvents,
+    IReadOnlyList<SourceHealthEvent> RecentSourceEvents);
