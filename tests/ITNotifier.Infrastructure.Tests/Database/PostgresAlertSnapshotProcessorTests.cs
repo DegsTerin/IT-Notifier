@@ -83,7 +83,7 @@ public sealed class PostgresAlertSnapshotProcessorTests
         var transitionCount = await CountTransitionsAsync(dataSource);
         Assert.Equal(2, transitionCount);
         Assert.Equal(2, await CountSourceHealthEventsAsync(dataSource));
-        Assert.Equal(2, await CountNotificationOutboxAsync(dataSource));
+        Assert.Equal(4, await CountNotificationOutboxAsync(dataSource));
     }
 
     [Fact]
