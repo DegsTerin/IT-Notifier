@@ -142,7 +142,6 @@ function validateSnapshot(value: unknown): MonitoringDashboardSnapshot {
       !Array.isArray(value.sources) ||
       !Array.isArray(value.activeAlerts) ||
       !Array.isArray(value.recentEvents) ||
-      !Array.isArray(value.recentSourceEvents) ||
       !Array.isArray(value.inventory.environments)) {
     throw new Error('The monitoring API returned an invalid dashboard response.');
   }
@@ -192,7 +191,11 @@ function validateSnapshot(value: unknown): MonitoringDashboardSnapshot {
     }
   }
 
-  for (const sourceEvent of value.recentSourceEvents) {
+  const recentSourceEvents = Array.isArray(value.recentSourceEvents)
+    ? value.recentSourceEvents
+    : [];
+
+  for (const sourceEvent of recentSourceEvents) {
     if (!isRecord(sourceEvent) ||
         typeof sourceEvent.eventKey !== 'string' ||
         typeof sourceEvent.source !== 'string' ||
@@ -204,7 +207,7 @@ function validateSnapshot(value: unknown): MonitoringDashboardSnapshot {
     }
   }
 
-  return value as unknown as MonitoringDashboardSnapshot;
+  return { ...value, recentSourceEvents } as unknown as MonitoringDashboardSnapshot;
 }
 
 export async function getMonitoringSnapshot(
