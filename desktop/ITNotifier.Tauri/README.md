@@ -1,0 +1,87 @@
+# IT-Notifier Tauri desktop shell
+
+**Status:** Windows desktop shell and NSIS packaging are in draft PR #35. The WPF application remains unchanged.
+
+The desktop app reuses the React + TypeScript frontend from `web/ITNotifier.Web`. It does not maintain a second UI implementation.
+
+## Desktop capabilities
+
+- Tauri 2 Windows host.
+- Native system tray with Open, Hide and Exit actions.
+- Closing the main window hides the application to the tray.
+- Single-instance enforcement. A second launch focuses the existing window.
+- Optional Windows startup registration.
+- Native Windows notifications for new incident events while the desktop app is running.
+- OIDC Authorization Code + PKCE callback through `it-notifier://auth/callback`.
+- Shared dashboard, incident history, source status and account settings from the PWA.
+
+The app polls the monitoring API through the shared frontend. Native notifications are generated when new incident transitions appear in the dashboard response.
+
+## Build prerequisites
+
+- Windows 10/11.
+- Node.js 22.
+- Rust 1.94.0 with the MSVC target.
+- Visual Studio C++ Build Tools.
+- WebView2 Runtime.
+- NSIS for the installer bundle.
+
+Tauri plugins used by this shell require Rust 1.94. Keep the toolchain pinned until the plugin requirements change.
+
+## Local development
+
+Run these commands from the repository root:
+
+```powershell
+npm install --prefix web/ITNotifier.Web
+npm install --prefix desktop/ITNotifier.Tauri
+npm --prefix desktop/ITNotifier.Tauri run icons
+npm --prefix desktop/ITNotifier.Tauri run dev
+```
+
+The Tauri development command starts the shared Vite frontend on port 1420.
+
+## Build the Windows installer
+
+Configure these environment variables before building:
+
+| Variable | Purpose |
+|---|---|
+| `VITE_API_BASE_URL` | HTTPS backend URL |
+| `VITE_OIDC_AUTHORITY` | OIDC issuer |
+| `VITE_OIDC_CLIENT_ID` | Public OIDC client ID |
+| `VITE_OIDC_SCOPE` | OIDC scopes |
+
+The desktop build sets these callback URIs:
+
+```text
+it-notifier://auth/callback
+```
+
+Register that URI as both the sign-in redirect URI and post-logout redirect URI in the identity provider.
+
+Build the per-user NSIS installer:
+
+```powershell
+npm --prefix desktop/ITNotifier.Tauri run build:windows
+```
+
+The installer is written to:
+
+```text
+desktop/ITNotifier.Tauri/src-tauri/target/release/bundle/nsis/
+```
+
+The GitHub Actions workflow builds the installer and uploads it as an artifact. It does not publish or sign the installer.
+
+## Runtime requirements and limitations
+
+- The backend API must be reachable over HTTPS.
+- The OIDC issuer must accept the custom callback URI.
+- The API base URL and OIDC client configuration are embedded at build time. A runtime endpoint editor is not included yet.
+- Windows native notifications are supported by the Tauri notification plugin for installed applications. Development mode can show the PowerShell host identity instead of the final app name/icon.
+- Native notifications are generated while the desktop process is running. Closing the window hides the app to the tray. Selecting Exit stops the process.
+- Native notification delivery after the process exits is not implemented. The WSL2 Worker continues monitoring, but it does not yet wake or notify a stopped Tauri app.
+- The desktop shell does not replace the WPF application yet. SQLite history import, audio parity, full tray behaviour parity, updater, code signing and end-to-end acceptance remain outstanding.
+
+Do not uninstall WPF until the Tauri application passes the migration acceptance checklist.
