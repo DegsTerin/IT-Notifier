@@ -48,6 +48,9 @@ jobs:
       - name: Install Tauri dependencies
         run: npm install --prefix desktop/ITNotifier.Tauri --no-audit --no-fund
 
+      - name: Install NSIS
+        run: choco install nsis --yes --no-progress
+
       - name: Generate application icons
         run: npm --prefix desktop/ITNotifier.Tauri run icons
 
