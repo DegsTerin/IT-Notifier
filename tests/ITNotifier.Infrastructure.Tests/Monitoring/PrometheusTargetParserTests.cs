@@ -88,16 +88,17 @@ public sealed class PrometheusTargetParserTests
           }
         }
         """;
-        var sqlServer = $"""
+        const string sqlServerTemplate = """
         {
           "status": "success",
           "data": {
             "result": [
-              { "metric": { "service": "MSSQLSERVER", "state": "running" }, "value": [ 1, "{{sample}}" ] }
+              { "metric": { "service": "MSSQLSERVER", "state": "running" }, "value": [ 1, "__SAMPLE__" ] }
             ]
           }
         }
         """;
+        var sqlServer = sqlServerTemplate.Replace("__SAMPLE__", sample, StringComparison.Ordinal);
 
         var result = PrometheusTargetParser.Parse(
             targets,
