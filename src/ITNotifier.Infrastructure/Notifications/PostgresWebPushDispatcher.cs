@@ -13,12 +13,13 @@ namespace ITNotifier.Infrastructure.Notifications;
 public sealed class PostgresWebPushDispatcher(
     NpgsqlDataSource dataSource,
     PushSubscriptionCipher cipher,
-    WebPushConfiguration configuration)
+    WebPushConfiguration configuration,
+    IWebPushClient client)
 {
     // Provider acceptance is the delivery boundary; operating-system display cannot be confirmed.
     private const int MaximumAttempts = 12;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private readonly WebPushClient _client = new();
+    private readonly IWebPushClient _client = client;
     private readonly VapidDetails _vapid = new(
         configuration.Subject,
         configuration.PublicKey,
