@@ -7,6 +7,7 @@ import {
   type IncidentEvent,
   type MonitorAlert,
   type MonitoringDashboardSnapshot,
+  type MonitoringEnvironmentStatus,
   type MonitoringSourceStatus,
 } from './api/client';
 
@@ -131,6 +132,72 @@ function SourcePanel({ source, brand }: { source?: MonitoringSourceStatus; brand
   </article>;
 }
 
+function EnvironmentCard({ environment, stale }: { environment: MonitoringEnvironmentStatus; stale: boolean }) {
+  const name = environment.name;
+  const lowerName = name.toLowerCase();
+  const platform = lowerName.includes('hyper-v')
+    ? { title: 'Hyper-V', subtitle: name, tag: 'HYPER-V / LINUX VM', icon: 'monitor', className: 'hyperv' }
+    : lowerName.includes('wsl')
+      ? { title: 'WSL 2', subtitle: name, tag: 'METRICS / ALERTING', icon: 'server', className: 'wsl' }
+      : lowerName.includes('windows')
+        ? { title: 'Windows', subtitle: name, tag: 'WINDOWS HOST', icon: 'monitor', className: 'windows' }
+        : { title: name, subtitle: 'Prometheus monitored environment', tag: 'MONITORED ENVIRONMENT', icon: 'monitor', className: 'hyperv' };
+
+  const status = stale
+    ? 'STALE DATA'
+    : environment.isHealthy
+      ? 'HEALTHY'
+      : environment.isDegraded
+        ? 'DEGRADED'
+        : environment.isOnline
+          ? 'ONLINE'
+          : 'DOWN';
+  const tone = stale
+    ? 'warning'
+    : environment.isHealthy
+      ? 'healthy'
+      : environment.isDegraded
+        ? 'warning'
+        : environment.isOnline
+          ? 'healthy'
+          : 'critical';
+
+  return <article className="environment-card">
+    <div className="environment-main">
+      <div className="environment-title">
+        <span className={`platform-mark ${platform.className}`}><Icon name={platform.icon} size={21} /></span>
+        <span><strong>{platform.title}</strong><small>{platform.subtitle}</small></span>
+      </div>
+      <div className="environment-separator" />
+      <div className="platform-detail">
+        <span className="platform-symbol"><Icon name="server" size={15} /></span>
+        <span><strong>{environment.healthyTargetCount} / {environment.targetCount} targets healthy</strong><small>{environment.unhealthyTargetCount} unhealthy targets</small></span>
+      </div>
+      <span className={`platform-tag ${platform.className}-tag`}>{platform.tag}</span>
+      <Status label={status} tone={tone} />
+      <small className="environment-detail">{stale ? 'Showing the last successful inventory snapshot' : 'Live Prometheus target inventory'}</small>
+    </div>
+    <div className="service-list">
+      <strong>SERVICES</strong>
+      {environment.services.length === 0
+        ? <p>No labelled service targets found</p>
+        : environment.services.map(service => {
+          const serviceTone = service.status === 'UP'
+            ? 'healthy'
+            : service.status === 'DEGRADED'
+              ? 'warning'
+              : service.status === 'DOWN'
+                ? 'critical'
+                : 'unknown';
+          return <div className="environment-service" key={service.name}>
+            <span>{service.name}</span>
+            <Status label={service.status} tone={serviceTone} />
+          </div>;
+        })}
+    </div>
+  </article>;
+}
+
 const pages: Record<Page, { title: string; subtitle: string }> = {
   overview: { title: 'Infrastructure overview', subtitle: 'Operational health across your monitored environment.' },
   alerts: { title: 'Active alerts', subtitle: 'Current incidents reported by Prometheus and Grafana.' },
@@ -233,6 +300,8 @@ export default function App() {
     source ? (source.isAvailable ? 'Online' : 'Unavailable') : 'Waiting';
 
   const metrics = snapshot?.metrics;
+  const inventory = snapshot?.inventory;
+  const inventoryStale = Boolean(inventory && !inventory.isAvailable && inventory.lastSuccessAt);
   const activeAlerts = snapshot?.activeAlerts ?? [];
   const recentEvents = snapshot?.recentEvents ?? [];
 
@@ -293,7 +362,7 @@ export default function App() {
 
         {page === 'overview' && <div className="overview-page">
           <section className="metrics-grid" aria-label="Infrastructure metrics">
-            <Metric label="ENVIRONMENTS ONLINE" value="—" caption="Target inventory adapter pending" tone="healthy" />
+            <Metric label="ENVIRONMENTS ONLINE" value={inventory ? `${inventory.onlineCount} / ${inventory.totalCount}` : '—'} caption={inventory?.isAvailable ? 'Live Prometheus target inventory' : inventoryStale ? `Last successful poll: ${formatDate(inventory?.lastSuccessAt)}` : 'Waiting for target inventory'} tone={inventory?.isAvailable ? 'healthy' : 'unknown'} />
             <Metric label="ACTIVE ALERTS" value={metrics ? String(metrics.activeAlertCount) : '—'} caption={snapshot ? 'Current aggregated alerts' : 'Waiting for monitoring data'} tone="primary" />
             <Metric label="CRITICAL" value={metrics ? String(metrics.criticalAlertCount) : '—'} caption={snapshot ? 'Unsuppressed critical alerts' : 'Waiting for monitoring data'} tone="critical" />
             <Metric label="EVENTS TODAY" value={metrics ? String(metrics.eventsToday) : '—'} caption={snapshot ? 'UTC day · incident transitions' : 'Waiting for incident history'} tone="information" />
@@ -301,12 +370,12 @@ export default function App() {
 
           <section className="footprint-section">
             <div className="section-heading"><div><h2>Infrastructure footprint</h2><p>The three hosts that make up the current monitoring lab</p></div><span>LAB TOPOLOGY</span></div>
-            <div className="environment-grid">
-              <article className="environment-card"><div className="environment-main"><div className="environment-title"><span className="platform-mark hyperv"><Icon name="monitor" size={21} /></span><span><strong>Hyper-V</strong><small>Virtual machine host</small></span></div><div className="environment-separator" /><div className="platform-detail"><span className="platform-symbol ubuntu">U</span><span><strong>Ubuntu Server 24.04.5</strong><small>Linux node · Node Exporter</small></span></div><span className="platform-tag hyperv-tag">HYPER-V / LINUX VM</span><Status label="TARGET PENDING" /><small className="environment-detail">Waiting for Prometheus target inventory</small></div><div className="service-list"><strong>SERVICES</strong><p>Target discovery not implemented</p></div></article>
-              <article className="environment-card"><div className="environment-main"><div className="environment-title"><span className="platform-mark wsl"><Icon name="server" size={21} /></span><span><strong>WSL 2</strong><small>Monitoring control plane</small></span></div><div className="environment-separator" /><div className="platform-detail"><span className="platform-symbol ubuntu">U</span><span><strong>Ubuntu 24.04.5</strong><small>Prometheus · Grafana · Loki</small></span></div><span className="platform-tag wsl-tag">METRICS / ALERTING</span><Status label="TARGET PENDING" /><small className="environment-detail">Waiting for Prometheus target inventory</small></div><div className="service-list"><strong>SERVICES</strong><p>Target discovery not implemented</p></div></article>
-              <article className="environment-card"><div className="environment-main"><div className="environment-title"><span className="platform-mark windows"><Icon name="monitor" size={21} /></span><span><strong>Windows 11 Enterprise</strong><small>Physical host</small></span></div><div className="environment-separator" /><div className="platform-detail"><span className="platform-symbol windows-symbol"><Icon name="monitor" size={19} /></span><span><strong>Windows Exporter 0.32.1</strong><small>Host metrics · TCP 9182</small></span></div><span className="platform-tag windows-tag">WINDOWS HOST</span><Status label="TARGET PENDING" /><small className="environment-detail">Waiting for Prometheus target inventory</small></div><div className="service-list"><strong>SERVICES</strong><p>Target discovery not implemented</p></div></article>
-            </div>
-            <p className="footprint-note">Platform cards describe the configured lab topology. Live target and host availability will be added through the Prometheus target inventory adapter.</p>
+            {inventory && inventory.environments.length > 0
+              ? <div className="environment-grid">
+                  {inventory.environments.map(environment => <EnvironmentCard key={environment.name} environment={environment} stale={Boolean(inventoryStale)} />)}
+                </div>
+              : <EmptyState icon="server" title={inventory?.isAvailable ? 'No labelled targets found' : 'Waiting for Prometheus inventory'} description={inventory?.lastError ?? 'Environment and service status will appear after the first successful Prometheus target poll.'} />}
+            <p className="footprint-note">{inventoryStale ? `Inventory is unavailable. Showing data from the last successful poll at ${formatDate(inventory?.lastSuccessAt)}.` : inventory?.isAvailable ? 'Environment and service availability are derived from Prometheus active targets and database health metrics.' : 'Environment and service availability will appear after the backend completes its first successful target inventory poll.'}</p>
           </section>
 
           <section className="activity-grid">
