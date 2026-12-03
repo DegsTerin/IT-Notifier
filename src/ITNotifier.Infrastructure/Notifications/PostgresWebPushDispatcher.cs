@@ -53,6 +53,22 @@ public sealed class PostgresWebPushDispatcher(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
+        // Do not replay stale events after a long Worker or push-configuration outage.
+        await using (var expire = new NpgsqlCommand(
+            """
+            UPDATE notification_outbox
+            SET expanded_at = now(),
+                dispatched_at = now(),
+                last_error = 'Expired before push delivery.'
+            WHERE expanded_at IS NULL
+              AND created_at < now() - interval '24 hours';
+            """,
+            connection,
+            transaction))
+        {
+            await expire.ExecuteNonQueryAsync(cancellationToken);
+        }
+
         var pendingIds = new List<Guid>();
         await using (var select = new NpgsqlCommand(
             """
