@@ -20,8 +20,11 @@ let userManager: UserManager | null = null;
 
 if (isOidcConfigured) {
   const appBaseUrl = new URL(import.meta.env.BASE_URL, window.location.origin);
-  const redirectUri = (import.meta.env.VITE_OIDC_REDIRECT_URI ?? '').trim() || appBaseUrl.toString();
-  const postLogoutRedirectUri = (import.meta.env.VITE_OIDC_POST_LOGOUT_REDIRECT_URI ?? '').trim() || appBaseUrl.toString();
+  const defaultCallbackUri = import.meta.env.MODE === 'tauri'
+    ? 'it-notifier://auth/callback'
+    : appBaseUrl.toString();
+  const redirectUri = (import.meta.env.VITE_OIDC_REDIRECT_URI ?? '').trim() || defaultCallbackUri;
+  const postLogoutRedirectUri = (import.meta.env.VITE_OIDC_POST_LOGOUT_REDIRECT_URI ?? '').trim() || defaultCallbackUri;
 
   userManager = new UserManager({
     authority,
