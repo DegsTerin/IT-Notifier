@@ -97,6 +97,30 @@ public sealed class PrometheusTargetParserTests
     }
 
     [Fact]
+    public void Malformed_optional_database_metric_does_not_invalidate_target_inventory()
+    {
+        const string targets = """
+        {
+          "status": "success",
+          "data": {
+            "activeTargets": [
+              { "labels": { "job": "postgres", "instance": "10.0.0.1:9187", "monitor_host": "PostgreSQL 18 - Ubuntu Server - Hyper-V" }, "health": "up" }
+            ]
+          }
+        }
+        """;
+
+        var result = PrometheusTargetParser.Parse(
+            targets,
+            postgresHealthJson: "{ invalid json",
+            mysqlHealthJson: null,
+            attemptedAt: DateTimeOffset.UtcNow);
+
+        Assert.True(result.IsAvailable);
+        Assert.Equal("UNKNOWN", Assert.Single(result.Environments).Services.Single().Status);
+    }
+
+    [Fact]
     public void Rejects_unsuccessful_or_malformed_target_responses()
     {
         Assert.Throws<InvalidDataException>(() =>
