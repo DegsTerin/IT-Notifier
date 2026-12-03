@@ -284,3 +284,15 @@ button,select{font:inherit}button{cursor:pointer}button:focus-visible,select:foc
 .auth-gate-primary{width:100%;margin-top:8px;border:0;border-radius:7px;padding:11px 16px;background:var(--accent);color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .auth-gate-primary:hover{filter:brightness(1.08)}
 @media(max-width:640px){.auth-session-bar{padding-inline:14px}}
+
+
+.source-health-list{display:flex;flex-direction:column;gap:0;margin-top:14px}
+.source-health-event{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--border)}
+.source-health-dot{width:7px;height:7px;border-radius:50%;background:var(--critical)}
+.source-health-dot.recovered{background:var(--healthy)}
+.source-health-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.source-health-copy strong{color:var(--text);font-size:11px;font-weight:700}
+.source-health-copy small{color:var(--secondary);font-size:10px;line-height:1.4}
+.source-health-event time{color:var(--muted);font-size:10px;white-space:nowrap}
+.source-events-panel>p{margin:16px 0 2px;color:var(--secondary);font-size:11px}
+@media(max-width:640px){.source-health-event{grid-template-columns:8px minmax(0,1fr);gap:9px}.source-health-event time{grid-column:2;font-size:9px}}
