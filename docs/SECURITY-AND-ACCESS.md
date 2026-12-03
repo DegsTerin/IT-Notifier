@@ -89,7 +89,7 @@ https://degsterin.github.io
 
 For local development, the API allows an HTTP origin only when that origin is loopback and the environment is Development.
 
-The API allows GET and OPTIONS requests and the Accept and Authorization headers. It does not enable cookie credentials.
+The API allows GET, POST, DELETE and OPTIONS requests, with the Accept, Authorization and Content-Type headers. POST and DELETE are used for push-subscription management. The API does not enable cookie credentials.
 
 ## Token handling
 
