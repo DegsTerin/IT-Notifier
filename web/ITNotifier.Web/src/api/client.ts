@@ -279,8 +279,12 @@ export async function getIncidentHistory(
   if (!isMonitoringApiConfigured)
     throw new Error('The monitoring API URL is not configured.');
 
-  const boundedLimit = Math.max(1, Math.min(200, Math.trunc(limit)));
-  const boundedOffset = Math.max(0, Math.min(1_000_000, Math.trunc(offset)));
+  const boundedLimit = Number.isFinite(limit)
+    ? Math.max(1, Math.min(200, Math.trunc(limit)))
+    : 50;
+  const boundedOffset = Number.isFinite(offset)
+    ? Math.max(0, Math.min(1_000_000, Math.trunc(offset)))
+    : 0;
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), 8000);
   const abortFromCaller = () => controller.abort();
