@@ -95,7 +95,7 @@ public sealed class PostgresWebPushDispatcher(
                 """
                 INSERT INTO notification_deliveries
                     (delivery_id, outbox_id, subscription_id)
-                SELECT @delivery_id, @outbox_id, subscription_id
+                SELECT gen_random_uuid(), @outbox_id, subscription_id
                 FROM push_subscriptions
                 ON CONFLICT (outbox_id, subscription_id) DO NOTHING;
                 """,
