@@ -40,7 +40,7 @@ if (allowedOrigins.Length > 0)
 {
     builder.Services.AddCors(options => options.AddPolicy("BrowserClients", policy =>
         policy.WithOrigins(allowedOrigins)
-            .WithMethods("GET", "POST", "DELETE", "OPTIONS")
+            .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
             .WithHeaders("Accept", "Authorization", "Content-Type")));
 }
 
