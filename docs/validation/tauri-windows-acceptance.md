@@ -87,6 +87,8 @@ Do not enter an OIDC client secret in the desktop application. The client is a p
 - [ ] Test Asterisk, Beep, Exclamation, Hand and Question from Preferences.
 - [ ] Confirm changing a sound preference affects only the current Windows user profile.
 - [ ] Confirm account-wide event filters still apply to native notifications.
+- [ ] Hide the main window to the system tray, trigger a new event and confirm notification and sound delivery continue.
+- [ ] Select Exit and confirm the Tauri process stops. Do not expect native Tauri notifications after process exit.
 - [ ] Confirm notification text contains no credentials, tokens or private configuration.
 
 Sound delivery depends on the Windows sound scheme, volume, notification policy and user settings. Record the Windows version and active sound scheme with the test evidence.
