@@ -46,10 +46,7 @@ public sealed class PostgresMonitoringReadRepositoryTests
             occurredAt.AddSeconds(15),
             CancellationToken.None);
         await processor.ApplyAsync(
-            [Available("Prometheus"), Available("Grafana", Alert(
-                "shared-critical-alert",
-                AlertSeverity.Critical,
-                "Grafana"))],
+            firingSnapshots,
             occurredAt.AddSeconds(30),
             CancellationToken.None);
 
