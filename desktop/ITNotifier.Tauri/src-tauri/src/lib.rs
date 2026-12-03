@@ -4,7 +4,6 @@ use tauri::{
     Manager,
     WindowEvent,
 };
-use tauri_plugin_autostart::MacosLauncher;
 #[cfg(all(debug_assertions, windows))]
 use tauri_plugin_deep_link::DeepLinkExt;
 
@@ -30,10 +29,11 @@ pub fn run() {
             show_main_window(app);
         }))
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_autostart::init(
-            MacosLauncher::LaunchAgent,
-            None,
-        ))
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .app_name("IT-Notifier")
+                .build(),
+        )
         .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
             let show = MenuItem::with_id(
