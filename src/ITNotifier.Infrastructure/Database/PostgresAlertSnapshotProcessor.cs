@@ -38,6 +38,7 @@ public sealed class PostgresAlertSnapshotProcessor(
         var result = lifecycleProcessor.Apply(previousState, snapshots, occurredAt);
 
         await SaveStateAsync(connection, transaction, result.State, cancellationToken);
+        await SaveSourceStatusesAsync(connection, transaction, snapshots, occurredAt, cancellationToken);
         foreach (var transition in result.Snapshot.Changes)
             await InsertTransitionAsync(connection, transaction, transition, cancellationToken);
 
@@ -111,6 +112,46 @@ public sealed class PostgresAlertSnapshotProcessor(
         var affected = await command.ExecuteNonQueryAsync(cancellationToken);
         if (affected != 1)
             throw new InvalidOperationException("The alert-processing state row is missing.");
+    }
+
+    private static async Task SaveSourceStatusesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        IReadOnlyList<AlertSourceSnapshot> snapshots,
+        DateTimeOffset attemptedAt,
+        CancellationToken cancellationToken)
+    {
+        foreach (var source in snapshots)
+        {
+            await using var command = new NpgsqlCommand(
+                """
+                INSERT INTO monitoring_source_states
+                    (source_name, is_available, last_attempt_at, last_success_at, last_error, updated_at)
+                VALUES
+                    (@source_name, @is_available, @last_attempt_at,
+                     CASE WHEN @is_available THEN @last_attempt_at ELSE NULL END,
+                     @last_error, now())
+                ON CONFLICT (source_name) DO UPDATE SET
+                    is_available = EXCLUDED.is_available,
+                    last_attempt_at = EXCLUDED.last_attempt_at,
+                    last_success_at = CASE
+                        WHEN EXCLUDED.is_available THEN EXCLUDED.last_attempt_at
+                        ELSE monitoring_source_states.last_success_at
+                    END,
+                    last_error = EXCLUDED.last_error,
+                    updated_at = now();
+                """,
+                connection,
+                transaction);
+
+            command.Parameters.AddWithValue("source_name", source.Name);
+            command.Parameters.AddWithValue("is_available", source.IsAvailable);
+            command.Parameters.AddWithValue("last_attempt_at", attemptedAt.ToUniversalTime());
+            command.Parameters.AddWithValue(
+                "last_error",
+                (object?)source.Error ?? DBNull.Value);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
     }
 
     private static async Task InsertTransitionAsync(
