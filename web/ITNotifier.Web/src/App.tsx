@@ -132,6 +132,19 @@ function SourcePanel({ source, brand }: { source?: MonitoringSourceStatus; brand
   </article>;
 }
 
+function SourceHealthEventRow({ event }: { event: SourceHealthEvent }) {
+  const recovered = event.transition === 'Recovered';
+
+  return <div className="source-health-event">
+    <span className={`source-health-dot ${recovered ? 'recovered' : 'unavailable'}`} />
+    <div className="source-health-copy">
+      <strong>{event.source} {recovered ? 'recovered' : 'became unavailable'}</strong>
+      <small>{event.message}</small>
+    </div>
+    <time>{formatDate(event.occurredAt)}</time>
+  </div>;
+}
+
 function SqlServerSourcePanel({ source }: { source?: MonitoringSourceStatus }) {
   const label = source ? (source.isAvailable ? 'ONLINE' : 'UNAVAILABLE') : 'WAITING';
   const tone = source?.isAvailable ? 'healthy' : source ? 'critical' : 'unknown';
@@ -222,7 +235,7 @@ const pages: Record<Page, { title: string; subtitle: string }> = {
   overview: { title: 'Infrastructure overview', subtitle: 'Operational health across your monitored environment.' },
   alerts: { title: 'Active alerts', subtitle: 'Current incidents reported by Prometheus and Grafana.' },
   history: { title: 'Incident history', subtitle: 'Recorded firing, escalation and recovery events.' },
-  sources: { title: 'Monitoring APIs', subtitle: 'Connectivity and status of the Prometheus and Grafana APIs.' },
+  sources: { title: 'Monitoring APIs', subtitle: 'Source connectivity, SQL Server health and availability transitions.' },
   settings: { title: 'Preferences', subtitle: 'Application appearance and incident-history preferences.' },
 };
 
@@ -420,6 +433,15 @@ export default function App() {
           <SourcePanel source={getSource('Prometheus')} brand="prometheus" />
           <SourcePanel source={getSource('Grafana')} brand="grafana" />
           <SqlServerSourcePanel source={getSource('Microsoft SQL Server')} />
+          <article className="detail-panel polling-panel source-events-panel">
+            <header>
+              <div><span className="field-label">SOURCE AVAILABILITY</span><h2>Recent source health transitions</h2><p>Outage and recovery events recorded by the backend.</p></div>
+              <Status label={snapshot?.recentSourceEvents.length ? `${snapshot.recentSourceEvents.length} EVENTS` : 'NO EVENTS'} tone={snapshot?.recentSourceEvents.length ? 'information' : 'unknown'} />
+            </header>
+            {snapshot?.recentSourceEvents.length
+              ? <div className="source-health-list">{snapshot.recentSourceEvents.map(event => <SourceHealthEventRow key={event.eventKey} event={event} />)}</div>
+              : <p>No source availability transitions have been recorded.</p>}
+          </article>
           <article className="detail-panel polling-panel"><span className="field-label">POLLING CONFIGURATION</span><h2>Monitoring refresh</h2><p>Worker polling interval: 15 seconds by default. The API returns the last attempt, last successful poll and latest error for each source.</p></article>
         </section>}
 
