@@ -135,3 +135,6 @@ The API validates HTTPS subscription endpoints against known browser push-servic
 The VAPID private key and subscription encryption key must be supplied through the deployment secret manager. The API and Worker must use the same encryption key. Back it up securely. If it is lost, existing stored subscriptions cannot be decrypted. Do not rotate it without a migration that decrypts and re-encrypts all active subscriptions.
 
 The VAPID public key is not a secret. Do not expose the private key or encryption key through API responses, frontend environment variables, build artefacts or GitHub Pages.
+
+
+Push notification preferences are stored by OIDC subject. The API derives the owner from the authenticated token. The request body cannot select or override an account ID. The Worker applies these filters during notification fan-out. Preferences do not affect monitoring, incident processing or stored history.
