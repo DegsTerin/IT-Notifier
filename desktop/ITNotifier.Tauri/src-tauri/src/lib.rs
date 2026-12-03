@@ -11,10 +11,14 @@ use tauri_plugin_deep_link::DeepLinkExt;
 fn play_system_sound(sound: String) -> Result<(), String> {
     #[cfg(windows)]
     {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{
-            MessageBeep, MB_ICONASTERISK, MB_ICONEXCLAMATION, MB_ICONHAND,
-            MB_ICONQUESTION, MB_OK,
-        };
+        use windows_sys::Win32::System::Diagnostics::Debug::MessageBeep;
+
+        // Win32 MB_* values accepted by MessageBeep.
+        const MB_OK: u32 = 0x0000_0000;
+        const MB_ICONHAND: u32 = 0x0000_0010;
+        const MB_ICONQUESTION: u32 = 0x0000_0020;
+        const MB_ICONEXCLAMATION: u32 = 0x0000_0030;
+        const MB_ICONASTERISK: u32 = 0x0000_0040;
 
         let sound_type = match sound.as_str() {
             "Asterisk" => MB_ICONASTERISK,
