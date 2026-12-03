@@ -67,3 +67,28 @@ Configure the Worker through environment variables or a protected configuration 
 | `Monitoring__Grafana__BearerToken` | Required for Grafana polling |
 
 Do not commit bearer tokens or production endpoints containing credentials. The adapters are registered but polling remains disabled until the transactional processing and persistence pipeline is ready.
+
+
+## PostgreSQL incident persistence
+
+The Worker can now persist alert-processing state and incident transitions transactionally.
+
+- One PostgreSQL JSONB state row stores per-source alerts and baseline metadata.
+- A transaction-scoped advisory lock serialises processing across Worker replicas.
+- The state update and transition inserts commit in the same transaction.
+- Transition keys have a unique constraint. Duplicate inserts are ignored.
+- Source outages retain the last-known source alerts because the domain processor receives the persisted state.
+- The migration creates the state table, transition history table and query indexes.
+- The Worker applies the idempotent embedded migrations at startup when a database connection is configured.
+
+Configure the database through a protected connection string:
+
+```text
+ConnectionStrings__ITNotifier=Host=127.0.0.1;Port=5432;Database=it_notifier;Username=it_notifier;Password=<secret>
+```
+
+Set the connection string in the WSL2 environment or secret store. Do not commit it to the repository. Use a dedicated PostgreSQL role with only the permissions required by the application.
+
+The processing port requires the caller to supply `occurredAt` once. Reuse that timestamp when retrying the same processing operation so the deterministic transition keys remain stable.
+
+The Worker still does not start polling automatically. The database and transaction boundary are ready, but polling orchestration, API read models, authentication, SignalR and notification outbox delivery remain separate increments.
