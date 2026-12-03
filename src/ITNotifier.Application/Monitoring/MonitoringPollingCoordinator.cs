@@ -46,13 +46,21 @@ public sealed class MonitoringPollingCoordinator
 
         var snapshots = await Task.WhenAll(
             _sources.Select(source => PollSafelyAsync(source, cancellationToken)));
-
         var inventory = await inventoryTask;
-        if (inventory is not null && _inventoryStore is not null)
-            await _inventoryStore.SaveAsync(inventory, cancellationToken);
 
-        var alerts = await _processor.ApplyAsync(snapshots, occurredAt, cancellationToken);
-        return new MonitoringPollResult(snapshots, alerts, inventory);
+        var alertsTask = _processor.ApplyAsync(snapshots, occurredAt, cancellationToken);
+        var inventoryPersistenceTask = inventory is null || _inventoryStore is null
+            ? Task.FromResult<string?>(null)
+            : PersistInventorySafelyAsync(_inventoryStore, inventory, cancellationToken);
+
+        // A persistence error in the inventory stream must not skip incident processing.
+        await Task.WhenAll(alertsTask, inventoryPersistenceTask);
+
+        return new MonitoringPollResult(
+            snapshots,
+            await alertsTask,
+            inventory,
+            await inventoryPersistenceTask);
     }
 
     private static async Task<AlertSourceSnapshot> PollSafelyAsync(
@@ -95,6 +103,26 @@ public sealed class MonitoringPollingCoordinator
             return MonitoringInventorySnapshot.Unavailable(
                 attemptedAt,
                 "The Prometheus inventory adapter failed unexpectedly.");
+        }
+    }
+
+    private static async Task<string?> PersistInventorySafelyAsync(
+        IMonitoringInventoryStore store,
+        MonitoringInventorySnapshot inventory,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await store.SaveAsync(inventory, cancellationToken);
+            return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return "The Prometheus inventory snapshot could not be persisted. The last stored snapshot remains available.";
         }
     }
 }
