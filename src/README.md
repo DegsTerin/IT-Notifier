@@ -1,14 +1,14 @@
 # Backend foundation
 
-**Status:** initial project scaffold plus a pure alert-lifecycle engine. This is not yet a functional monitoring backend.
+**Status:** functional .NET 10 monitoring API and Worker foundation. Backend deployment packaging is in progress. The WPF application remains unchanged and is not yet retired.
 
 ## Projects
 
 - `ITNotifier.Domain`: platform-neutral alert contracts, severity normalisation and incident lifecycle rules.
 - `ITNotifier.Application`: monitoring-source and incident-processing ports.
-- `ITNotifier.Infrastructure`: reserved for external adapters and persistence.
-- `ITNotifier.Api`: ASP.NET Core API shell with a liveness endpoint.
-- `ITNotifier.Worker`: independent host shell; polling is not registered yet.
+- `ITNotifier.Infrastructure`: Prometheus/Grafana adapters, PostgreSQL persistence, migrations, notification outbox, encrypted push subscriptions and delivery pipeline.
+- `ITNotifier.Api`: ASP.NET Core API with health checks, dashboard read models, OIDC/JWT validation, CORS and push-subscription/preferences endpoints.
+- `ITNotifier.Worker`: independent monitoring and notification-delivery host. It polls Prometheus/Grafana, persists transitions and dispatches Web Push when configured.
 
 ## Extracted lifecycle behaviour
 
@@ -22,11 +22,11 @@
 - Unavailable sources retain their last-known source alerts.
 - A newly observed source establishes its own baseline without replaying alerts already tracked through another source.
 
-The processor receives and returns explicit state. A future repository must persist that state and emitted transitions transactionally. It is not yet wired to SQLite or PostgreSQL.
+The processor receives and returns explicit state. The PostgreSQL repository persists source state and emitted transitions transactionally. The WPF SQLite database is not yet imported into PostgreSQL.
 
 ## Current parity boundary
 
-The WPF application remains the operational product. Its polling, SQLite persistence, API integration, tray integration and notification dispatch have not been moved by this scaffold.
+The WPF application remains the existing Windows desktop product. The new backend now owns its own polling, PostgreSQL incident state and Web Push pipeline. WPF tray integration, native notification parity and SQLite history import remain outstanding.
 
 Domain tests cover baseline, cross-source deduplication, escalation, recovery, source outage, Pending-to-Firing, suppression and late source baselining. The existing WPF tests remain unchanged.
 
@@ -40,7 +40,7 @@ dotnet build src/ITNotifier.Worker/ITNotifier.Worker.csproj --configuration Rele
 dotnet test tests/ITNotifier.Domain.Tests/ITNotifier.Domain.Tests.csproj --configuration Release
 ```
 
-No PostgreSQL, EF Core, SignalR, authentication or push-provider packages are introduced in this increment. Those dependencies will be selected when their integration contracts and deployment requirements are implemented.
+PostgreSQL, Npgsql, OIDC/JWT validation and the WebPush library are now part of the backend. SignalR and Windows Tauri integration remain future increments.
 
 ## Transition idempotency
 
@@ -89,11 +89,11 @@ ConnectionStrings__ITNotifier=Host=127.0.0.1;Port=5432;Database=it_notifier;User
 
 Set the connection string in the WSL2 environment or secret store. Do not commit it to the repository. Use a dedicated PostgreSQL role with only the permissions required by the application.
 
-The processing port requires the caller to supply `occurredAt` once. Reuse that timestamp when retrying the same processing operation so the deterministic transition keys remain stable.
+The processing port requires the caller to supply `occurredAt` once. Reuse that timestamp when retrying the same processing operation so deterministic transition keys remain stable.
 
 The Worker starts its monitoring loop only when a PostgreSQL connection string is configured and all migrations complete successfully. It polls Prometheus and Grafana independently, then applies their snapshots in one transactional lifecycle operation. The default polling interval is 15 seconds and the accepted range is 5 to 300 seconds. Configure it with `Monitoring__PollIntervalSeconds`.
 
-The latest source availability, last attempt, last successful poll and last error are persisted separately from incident state. A source outage does not clear its last-known alerts or overwrite its last successful poll time. Run one Worker instance only until distributed polling ownership is implemented. API read models, authentication, SignalR, notification outbox delivery and SQLite import remain separate increments.
+The latest source availability, last attempt, last successful poll and last error are persisted separately from incident state. A source outage does not clear its last-known alerts or overwrite its last successful poll time. Run one Worker instance only until distributed polling ownership is implemented. SignalR and SQLite import remain separate increments.
 
 
 ## Read-only monitoring API
@@ -113,7 +113,7 @@ The dashboard snapshot uses a PostgreSQL repeatable-read transaction. It aggrega
 
 The API applies the idempotent database migrations at startup. It requires the same `ConnectionStrings__ITNotifier` setting as the Worker.
 
-The API binds to `http://127.0.0.1:5080` by default. It has no authentication or CORS policy yet. Do not change the bind address or expose it through a reverse proxy or the public internet until authentication, HTTPS and explicit origin policy are implemented. The hosted GitHub Pages PWA is not connected to this API yet.
+The API defaults to `http://127.0.0.1:5080` for local Development. Outside Development, authentication must be enabled. Non-loopback bindings must use HTTPS. CORS accepts exact configured origins and the required API methods/headers. The WSL2 Docker deployment template binds HTTPS on port 5443 and publishes it to loopback by default.
 
 For local PWA development, configure `Api__AllowedOrigins` with the exact Vite origins, separated by semicolons:
 
@@ -121,7 +121,7 @@ For local PWA development, configure `Api__AllowedOrigins` with the exact Vite o
 Api__AllowedOrigins=http://localhost:5173;http://127.0.0.1:5173
 ```
 
-No CORS origins are allowed by default. CORS is not authentication. Keep the API on loopback until an authenticated HTTPS access path is implemented. The GitHub Pages PWA must not be configured with a remote API URL yet.
+No CORS origins are allowed by default. CORS is not authentication. Configure the GitHub Pages Actions variables `VITE_API_BASE_URL`, `VITE_OIDC_AUTHORITY`, `VITE_OIDC_CLIENT_ID` and `VITE_OIDC_SCOPE` before deploying a connected PWA.
 
 
 ## Prometheus environment and service inventory
@@ -166,7 +166,7 @@ The Worker records source availability transitions separately from alert inciden
 - Event keys are deterministic and unique, so retries do not duplicate history.
 - The dashboard API exposes recent source health events separately from incident transitions.
 
-These events are now available for the notification policy. This change records and logs transitions; it does not yet dispatch Windows or Web Push notifications.
+These events are persisted and logged. They also enter the transactional notification outbox for Web Push delivery when VAPID configuration and device subscriptions are available.
 
 
 ## Web Push notifications
@@ -179,3 +179,12 @@ See [notification requirements](../docs/NOTIFICATIONS.md) and [security and acce
 
 
 Push notification filters are stored per OIDC subject in `push_notification_preferences`. The API derives the owner from the authenticated identity. The Worker applies severity, incident-recovery and source-health filters when creating per-device delivery rows. Missing preference rows use all-enabled defaults.
+
+
+## WSL2 Docker deployment
+
+The repository includes Dockerfiles for the API and Worker, a Docker Compose stack with PostgreSQL, a non-secret `.env.example` and a deployment guide.
+
+Follow [the WSL2 backend deployment guide](../docs/deployment/wsl2-backend.md). The deployment template keeps PostgreSQL on the private Compose network, publishes the API on loopback by default and requires HTTPS plus OIDC authentication. It does not expose Prometheus or Grafana.
+
+The Compose stack is a deployment template. Validate the certificate, OIDC issuer, CORS origin and WSL-to-monitoring network path before enabling remote clients.
