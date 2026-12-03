@@ -68,6 +68,13 @@ public sealed class MonitoringWorker(
                     }
                 }
 
+                if (!string.IsNullOrWhiteSpace(result.InventoryPersistenceError))
+                {
+                    logger.LogWarning(
+                        "{InventoryPersistenceError}",
+                        result.InventoryPersistenceError);
+                }
+
                 if (result.Alerts.Changes.Count > 0)
                 {
                     logger.LogInformation(
