@@ -1,0 +1,16 @@
+{
+  "name": "it-notifier-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "icons": "tauri icon ../../windows/IT-Notifier/Assets/IT-Notifier-Mark.svg --output src-tauri/icons",
+    "build": "tauri build --bundles nsis",
+    "build:windows": "tauri build --bundles nsis"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}
