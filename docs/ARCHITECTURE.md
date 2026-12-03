@@ -71,7 +71,7 @@ flowchart TB
   API <--> MOBILE
 ```
 
-## 4. Candidate technology choices
+## 4. Approved technology choices
 
 | Layer | Candidate | Status and rationale |
 |---|---|---|
