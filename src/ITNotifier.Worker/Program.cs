@@ -52,7 +52,7 @@ if (!string.IsNullOrWhiteSpace(databaseConnectionString))
 using var host = builder.Build();
 
 // Apply the idempotent schema migrations when a database connection is configured.
-// The monitoring loop remains disabled until its orchestration is implemented.
+// Hosted polling starts only after database migrations complete successfully.
 var migrator = host.Services.GetService<PostgresDatabaseMigrator>();
 if (migrator is not null)
     await migrator.MigrateAsync(CancellationToken.None);
