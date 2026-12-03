@@ -45,3 +45,25 @@ No PostgreSQL, EF Core, SignalR, authentication or push-provider packages are in
 ## Transition idempotency
 
 Each emitted transition receives a deterministic SHA-256 key derived from the alert fingerprint, transition type and UTC occurrence instant. The application layer must create the occurrence instant once for a processing attempt and reuse it when retrying that same transaction. PostgreSQL must enforce a unique constraint on this key when durable transition storage is introduced. The key prevents duplicate persistence for retries of the same logical processing operation; it does not replace transaction boundaries or source-level deduplication.
+
+## Monitoring source adapters
+
+The Worker registers independent Prometheus and Grafana implementations of `IMonitoringSource`.
+
+- Prometheus reads `GET /api/v1/alerts`.
+- Grafana reads `GET /api/alertmanager/grafana/api/v2/alerts`.
+- Both adapters preserve source availability separately from alert state.
+- HTTP errors, timeouts and invalid payloads return an unavailable source snapshot. They do not return a successful empty snapshot.
+- Caller-requested cancellation is propagated.
+- Grafana authentication uses a backend-only bearer token. It is never sent to the browser or written to logs.
+- Alert fingerprinting and severity normalisation preserve the current WPF rules.
+
+Configure the Worker through environment variables or a protected configuration provider:
+
+| Setting | Default |
+|---|---|
+| `Monitoring__Prometheus__BaseUrl` | `http://127.0.0.1:9090/` |
+| `Monitoring__Grafana__BaseUrl` | `http://127.0.0.1:3000/` |
+| `Monitoring__Grafana__BearerToken` | Required for Grafana polling |
+
+Do not commit bearer tokens or production endpoints containing credentials. The adapters are registered but polling remains disabled until the transactional processing and persistence pipeline is ready.
