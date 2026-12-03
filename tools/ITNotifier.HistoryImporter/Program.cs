@@ -65,8 +65,6 @@ if (string.IsNullOrWhiteSpace(connectionString))
 try
 {
     await using var dataSource = NpgsqlDataSource.Create(connectionString);
-    await new PostgresDatabaseMigrator(dataSource).MigrateAsync(CancellationToken.None);
-
     var importer = new SqliteIncidentHistoryImporter(dataSource);
     var sourceRows = await importer.CountSourceEventsAsync(sourcePath, CancellationToken.None);
 
@@ -80,6 +78,7 @@ try
         return 0;
     }
 
+    await new PostgresDatabaseMigrator(dataSource).MigrateAsync(CancellationToken.None);
     var result = await importer.ImportAsync(sourcePath, CancellationToken.None);
     Console.WriteLine($"Imported: {result.ImportedRows}");
     Console.WriteLine($"Already present: {result.ExistingRows}");
