@@ -91,6 +91,22 @@ jobs:
   backend-build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: it_notifier_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d it_notifier_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      ITNOTIFIER_TEST_CONNECTION_STRING: Host=localhost;Port=5432;Database=it_notifier_test;Username=postgres;Password=postgres
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
