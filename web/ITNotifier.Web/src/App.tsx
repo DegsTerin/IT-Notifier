@@ -9,6 +9,7 @@ import {
   type MonitoringDashboardSnapshot,
   type MonitoredEnvironmentStatus,
   type MonitoringSourceStatus,
+  type SourceHealthEvent,
 } from './api/client';
 
 type Page = 'overview' | 'alerts' | 'history' | 'sources' | 'settings';
