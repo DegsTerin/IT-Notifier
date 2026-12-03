@@ -59,8 +59,8 @@ public sealed class PostgresWebPushDispatcher(
             FROM notification_outbox
             WHERE expanded_at IS NULL
             ORDER BY created_at
-            FOR UPDATE SKIP LOCKED
-            LIMIT @limit;
+            LIMIT @limit
+            FOR UPDATE SKIP LOCKED;
             """,
             connection,
             transaction))
@@ -132,8 +132,8 @@ public sealed class PostgresWebPushDispatcher(
               AND d.next_attempt_at <= now()
               AND (d.lease_until IS NULL OR d.lease_until < now())
             ORDER BY d.next_attempt_at, d.delivery_id
-            FOR UPDATE OF d SKIP LOCKED
-            LIMIT 1;
+            LIMIT 1
+            FOR UPDATE OF d SKIP LOCKED;
             """,
             connection,
             transaction))
