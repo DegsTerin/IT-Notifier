@@ -24,10 +24,22 @@ const clientId = getDesktopSetting('oidcClientId', import.meta.env.VITE_OIDC_CLI
 const configuredScope = getDesktopSetting('oidcScope', import.meta.env.VITE_OIDC_SCOPE);
 const scope = configuredScope || 'openid profile email';
 
-export const oidcConfigurationError =
+let oidcConfigurationError: string | null =
   Boolean(authority) !== Boolean(clientId)
     ? 'Configure both the OIDC issuer and public client ID, or leave both empty.'
     : null;
+
+if (authority && !oidcConfigurationError) {
+  try {
+    const issuer = new URL(authority);
+    if (issuer.protocol !== 'https:' || issuer.username || issuer.password)
+      oidcConfigurationError = 'The OIDC issuer must use HTTPS and must not contain credentials.';
+  } catch {
+    oidcConfigurationError = 'The OIDC issuer must be an absolute HTTPS URL.';
+  }
+}
+
+export { oidcConfigurationError };
 
 export const isOidcConfigured = Boolean(authority && clientId) && !oidcConfigurationError;
 
