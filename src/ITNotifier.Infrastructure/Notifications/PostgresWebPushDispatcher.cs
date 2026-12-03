@@ -118,7 +118,7 @@ public sealed class PostgresWebPushDispatcher(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
-        PendingDelivery? delivery;
+        PendingDelivery? delivery = null;
         await using (var select = new NpgsqlCommand(
             """
             SELECT d.delivery_id, d.subscription_id, d.attempt_count + 1,
@@ -139,13 +139,9 @@ public sealed class PostgresWebPushDispatcher(
             transaction))
         {
             await using var reader = await select.ExecuteReaderAsync(cancellationToken);
-            if (!await reader.ReadAsync(cancellationToken))
+            if (await reader.ReadAsync(cancellationToken))
             {
-                await transaction.CommitAsync(cancellationToken);
-                return null;
-            }
-
-            delivery = new PendingDelivery(
+                delivery = new PendingDelivery(
                 reader.GetGuid(0),
                 reader.GetGuid(1),
                 reader.GetInt32(2),
@@ -159,6 +155,13 @@ public sealed class PostgresWebPushDispatcher(
                 reader.GetString(10),
                 reader.GetString(11),
                 reader.GetFieldValue<DateTimeOffset>(12));
+            }
+        }
+
+        if (delivery is null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return null;
         }
 
         await using (var update = new NpgsqlCommand(
