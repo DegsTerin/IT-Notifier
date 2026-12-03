@@ -56,7 +56,7 @@ The cross-platform replacement must reach functional parity with the maintained 
 
 **Status: [PLANNED]**
 
-- [ ] Select and validate Tauri or an alternative native shell.
+- [ ] Validate Tauri 2 packaging, tray, startup, notification, audio and update behaviour.
 - [ ] Package the shared UI as an installable Windows application.
 - [ ] Implement system tray icon, status changes and context menu.
 - [ ] Implement hide-to-tray and explicit Exit behaviour.
