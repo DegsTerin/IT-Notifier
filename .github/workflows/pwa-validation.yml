@@ -5,7 +5,6 @@ on:
     paths:
       - "web/ITNotifier.Web/**"
       - ".github/workflows/deploy-pwa.yml"
-      - ".github/workflows/pwa-validation.yml"
   push:
     branches:
       - main
