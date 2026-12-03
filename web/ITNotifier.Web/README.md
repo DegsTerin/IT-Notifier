@@ -58,4 +58,6 @@ The generated Workbox service worker imports `public/push-handler.js` to display
 Push notifications require HTTPS, except for browser loopback development. On iOS/iPadOS, install the PWA on the Home Screen and grant notification permission. Delivery is controlled by browser and operating-system policies.
 
 
+The Incident history page retrieves the complete PostgreSQL timeline in pages of 50 events. The API uses a stable timestamp/event-key ordering and bounded offsets.
+
 The Preferences page also supports account-wide push filters for critical, warning and informational events, incident recoveries, and monitoring-source availability. Changes apply to every device registered to the signed-in account.
