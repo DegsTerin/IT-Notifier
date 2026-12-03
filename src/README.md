@@ -114,3 +114,11 @@ The dashboard snapshot uses a PostgreSQL repeatable-read transaction. It aggrega
 The API applies the idempotent database migrations at startup. It requires the same `ConnectionStrings__ITNotifier` setting as the Worker.
 
 The API binds to `http://127.0.0.1:5080` by default. It has no authentication or CORS policy yet. Do not change the bind address or expose it through a reverse proxy or the public internet until authentication, HTTPS and explicit origin policy are implemented. The hosted GitHub Pages PWA is not connected to this API yet.
+
+For local PWA development, configure `Api__AllowedOrigins` with the exact Vite origins, separated by semicolons:
+
+```text
+Api__AllowedOrigins=http://localhost:5173;http://127.0.0.1:5173
+```
+
+No CORS origins are allowed by default. CORS is not authentication. Keep the API on loopback until an authenticated HTTPS access path is implemented. The GitHub Pages PWA must not be configured with a remote API URL yet.
