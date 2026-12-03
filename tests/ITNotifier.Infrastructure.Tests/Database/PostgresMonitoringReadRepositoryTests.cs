@@ -97,6 +97,51 @@ public sealed class PostgresMonitoringReadRepositoryTests
         Assert.Equal("Grafana", snapshot.RecentSourceEvents[0].Source);
     }
 
+    [Fact]
+    public async Task Returns_incident_history_in_stable_pages_without_skipping_rows()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("ITNOTIFIER_TEST_CONNECTION_STRING");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString!);
+        await new PostgresDatabaseMigrator(dataSource).MigrateAsync(CancellationToken.None);
+        await ResetDatabaseAsync(dataSource);
+
+        var occurredAt = DateTimeOffset.UtcNow;
+        await using (var connection = await dataSource.OpenConnectionAsync())
+        {
+            for (var index = 0; index < 3; index++)
+            {
+                await using var insert = new NpgsqlCommand(
+                    """
+                    INSERT INTO incident_transitions
+                        (event_key, fingerprint, source, title, severity, transition,
+                         host, summary, starts_at, occurred_at)
+                    VALUES
+                        (@event_key, @fingerprint, 'Prometheus', 'HostDown', 'Critical',
+                         'Firing', 'history-host', 'History pagination test',
+                         @starts_at, @occurred_at);
+                    """,
+                    connection);
+                insert.Parameters.AddWithValue("event_key", $"history-page-event-{index}");
+                insert.Parameters.AddWithValue("fingerprint", $"history-page-fingerprint-{index}");
+                insert.Parameters.AddWithValue("starts_at", occurredAt.AddMinutes(-10));
+                insert.Parameters.AddWithValue("occurred_at", occurredAt.AddMinutes(-index));
+                await insert.ExecuteNonQueryAsync();
+            }
+        }
+
+        var repository = new PostgresMonitoringReadRepository(dataSource);
+        var firstPage = await repository.GetIncidentHistoryAsync(2, 0, CancellationToken.None);
+        var secondPage = await repository.GetIncidentHistoryAsync(2, 2, CancellationToken.None);
+
+        Assert.Equal(2, firstPage.Count);
+        Assert.Single(secondPage);
+        Assert.Equal("history-page-event-0", firstPage[0].EventKey);
+        Assert.Equal("history-page-event-1", firstPage[1].EventKey);
+        Assert.Equal("history-page-event-2", secondPage[0].EventKey);
+    }
+
     private static async Task ResetDatabaseAsync(NpgsqlDataSource dataSource)
     {
         await using var connection = await dataSource.OpenConnectionAsync();

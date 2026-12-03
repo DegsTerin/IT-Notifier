@@ -74,6 +74,13 @@ export interface IncidentEvent {
   occurredAt: string;
 }
 
+export interface IncidentHistoryPage {
+  items: IncidentEvent[];
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}
+
 export interface SourceHealthEvent {
   eventKey: string;
   source: string;
@@ -258,6 +265,85 @@ export async function getMonitoringSnapshot(
     }
 
     return validateSnapshot(await response.json());
+  } finally {
+    window.clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', abortFromCaller);
+  }
+}
+
+export async function getIncidentHistory(
+  limit = 50,
+  offset = 0,
+  signal?: AbortSignal,
+): Promise<IncidentHistoryPage> {
+  if (!isMonitoringApiConfigured)
+    throw new Error('The monitoring API URL is not configured.');
+
+  const boundedLimit = Number.isFinite(limit)
+    ? Math.max(1, Math.min(200, Math.trunc(limit)))
+    : 50;
+  const boundedOffset = Number.isFinite(offset)
+    ? Math.max(0, Math.min(1_000_000, Math.trunc(offset)))
+    : 0;
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+  const abortFromCaller = () => controller.abort();
+  signal?.addEventListener('abort', abortFromCaller, { once: true });
+
+  try {
+    const accessToken = await getAccessToken();
+    if (isOidcConfigured && !accessToken)
+      throw new Error('Sign in to access incident history.');
+
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (accessToken)
+      headers.Authorization = `Bearer ${accessToken}`;
+
+    const query = new URLSearchParams({
+      limit: String(boundedLimit),
+      offset: String(boundedOffset),
+    });
+    const response = await fetch(
+      `${configuredBaseUrl}/api/v1/incidents/history?${query.toString()}`,
+      {
+        method: 'GET',
+        headers,
+        cache: 'no-store',
+        credentials: 'omit',
+        signal: controller.signal,
+      },
+    );
+
+    if (!response.ok)
+      throw new Error(`Incident history API returned HTTP ${response.status}.`);
+
+    const value: unknown = await response.json();
+    if (!isRecord(value) ||
+        !Array.isArray(value.items) ||
+        value.limit !== boundedLimit ||
+        value.offset !== boundedOffset ||
+        typeof value.hasMore !== 'boolean') {
+      throw new Error('The monitoring API returned an invalid incident history page.');
+    }
+
+    const items: IncidentEvent[] = value.items.map((item): IncidentEvent => {
+      if (!isRecord(item) ||
+          typeof item.eventKey !== 'string' ||
+          typeof item.fingerprint !== 'string' ||
+          typeof item.source !== 'string' ||
+          typeof item.title !== 'string' ||
+          typeof item.severity !== 'string' ||
+          typeof item.transition !== 'string' ||
+          typeof item.host !== 'string' ||
+          typeof item.summary !== 'string' ||
+          typeof item.startsAt !== 'string' ||
+          typeof item.occurredAt !== 'string') {
+        throw new Error('The monitoring API returned an invalid incident history event.');
+      }
+      return item as unknown as IncidentEvent;
+    });
+
+    return { items, limit: boundedLimit, offset: boundedOffset, hasMore: value.hasMore };
   } finally {
     window.clearTimeout(timeoutId);
     signal?.removeEventListener('abort', abortFromCaller);
