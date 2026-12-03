@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { User } from 'oidc-client-ts';
+import { isTauri } from '@tauri-apps/api/core';
 import {
   completeSignInCallback,
+  completeSignOutCallback,
   getOidcUser,
   getUserManager,
   isOidcConfigured,
@@ -59,6 +61,46 @@ export default function AuthenticationGate({ children }: AuthenticationGateProps
     }
 
     let active = true;
+    let unlistenDeepLink: (() => void) | null = null;
+    const processedDeepLinks = new Set<string>();
+
+    const showCallbackError = (cause: unknown) => {
+      if (!active)
+        return;
+      setError(cause instanceof Error
+        ? cause.message
+        : 'OpenID Connect callback could not be completed.');
+      setState('error');
+    };
+
+    const processDesktopCallback = async (callbackUrl: string) => {
+      if (processedDeepLinks.has(callbackUrl))
+        return;
+      processedDeepLinks.add(callbackUrl);
+
+      const callback = new URL(callbackUrl);
+      if (callback.protocol !== 'it-notifier:' ||
+          callback.hostname !== 'auth' ||
+          callback.pathname !== '/callback')
+        return;
+
+      if (callback.searchParams.has('code') || callback.searchParams.has('error')) {
+        const callbackUser = await completeSignInCallback(callbackUrl);
+        if (active) {
+          setUser(callbackUser);
+          setState(callbackUser && !callbackUser.expired ? 'authenticated' : 'signed-out');
+        }
+        return;
+      }
+
+      if (callback.searchParams.has('state')) {
+        await completeSignOutCallback(callbackUrl);
+        if (active) {
+          setUser(null);
+          setState('signed-out');
+        }
+      }
+    };
 
     const onTokenExpired = () => {
       if (!active)
@@ -71,6 +113,22 @@ export default function AuthenticationGate({ children }: AuthenticationGateProps
     manager.events.addAccessTokenExpired(onTokenExpired);
 
     const initialise = async () => {
+      if (isTauri()) {
+        const deepLink = await import('@tauri-apps/plugin-deep-link');
+        unlistenDeepLink = await deepLink.onOpenUrl(urls => {
+          for (const callbackUrl of urls)
+            void processDesktopCallback(callbackUrl).catch(showCallbackError);
+        });
+
+        const startUrls = await deepLink.getCurrent();
+        const callbackUrl = startUrls?.find(value =>
+          value.startsWith('it-notifier://auth/callback'));
+        if (callbackUrl) {
+          await processDesktopCallback(callbackUrl);
+          return;
+        }
+      }
+
       const url = new URL(window.location.href);
       const hasAuthorisationResponse = url.searchParams.has('code') ||
         url.searchParams.has('error');
@@ -91,19 +149,12 @@ export default function AuthenticationGate({ children }: AuthenticationGateProps
       setState(currentUser && !currentUser.expired ? 'authenticated' : 'signed-out');
     };
 
-    void initialise().catch((cause: unknown) => {
-      if (!active)
-        return;
-
-      setError(cause instanceof Error
-        ? cause.message
-        : 'OpenID Connect sign-in could not be completed.');
-      setState('error');
-    });
+    void initialise().catch(showCallbackError);
 
     return () => {
       active = false;
       manager.events.removeAccessTokenExpired(onTokenExpired);
+      unlistenDeepLink?.();
     };
   }, []);
 
