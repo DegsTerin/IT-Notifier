@@ -304,3 +304,9 @@ button,select{font:inherit}button{cursor:pointer}button:focus-visible,select:foc
 .settings-action{min-height:34px;padding:0 12px;border:1px solid var(--accent);border-radius:5px;background:var(--accent);color:#fff;font-size:10px;font-weight:650;cursor:pointer}
 .settings-action.secondary{border-color:var(--border-strong);background:var(--surface);color:var(--text)}
 .settings-action:disabled{opacity:.5;cursor:not-allowed}
+
+
+.push-preference-list{display:flex;flex-direction:column;gap:0;margin-top:18px;border-top:1px solid var(--border)}
+.push-preference-list>p{color:var(--secondary);font-size:10px;line-height:1.5;margin:12px 0 5px}
+.push-preference-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);color:var(--text);font-size:11px;cursor:pointer}
+.push-preference-row input{width:16px;height:16px;accent-color:var(--accent);flex:0 0 auto}
