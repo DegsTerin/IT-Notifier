@@ -156,10 +156,11 @@ public sealed class PostgresMonitoringReadRepository(NpgsqlDataSource dataSource
             TimeSpan.Zero);
 
         await using var command = new NpgsqlCommand(
-            "SELECT count(*)::int FROM incident_transitions WHERE occurred_at >= @utc_midnight;",
+            "SELECT count(*)::int FROM incident_transitions WHERE occurred_at >= @utc_midnight AND occurred_at < @next_utc_midnight;",
             connection,
             transaction);
         command.Parameters.AddWithValue("utc_midnight", utcMidnight);
+        command.Parameters.AddWithValue("next_utc_midnight", utcMidnight.AddDays(1));
         return (int)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
