@@ -344,13 +344,14 @@ public partial class App : System.Windows.Application
             var sqlServerTask = _poller.PollSqlServerStatusAsync();
             await Task.WhenAll(sourcesTask, environmentsTask, sqlServerTask);
 
-            var sources = await sourcesTask;
+            var sources = (await sourcesTask).ToList();
             var environmentStatus = await environmentsTask;
-            var sqlServerStatus = await sqlServerTask;
+            var sqlServerSnapshot = await sqlServerTask;
+            sources.Add(sqlServerSnapshot.Alerts);
             var state = _store.ApplySnapshots(sources);
             var overallStatus = DetermineOverallStatus(sources, state.ActiveAlerts);
 
-            _window?.UpdateSnapshot(overallStatus, sources, state, environmentStatus, sqlServerStatus);
+            _window?.UpdateSnapshot(overallStatus, sources, state, environmentStatus, sqlServerSnapshot.Service);
             UpdateTray(overallStatus, sources, state.ActiveAlerts, environmentStatus);
 
             foreach (var alertEvent in state.Changes)
