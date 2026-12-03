@@ -26,6 +26,7 @@ on:
       - "src/**"
       - "tests/ITNotifier.Domain.Tests/**"
       - "tests/ITNotifier.Infrastructure.Tests/**"
+      - "tools/ITNotifier.HistoryImporter/**"
 
 jobs:
   build-and-test:
