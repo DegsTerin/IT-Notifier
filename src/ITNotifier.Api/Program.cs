@@ -74,7 +74,8 @@ if (webPushConfiguration is not null)
     builder.Services.AddSingleton(webPushConfiguration);
     builder.Services.AddSingleton(new PushSubscriptionCipher(webPushConfiguration.SubscriptionEncryptionKey));
 }
-builder.Services.AddScoped<PostgresPushSubscriptionStore>();
+if (webPushConfiguration is not null)
+    builder.Services.AddScoped<PostgresPushSubscriptionStore>();
 
 var app = builder.Build();
 
@@ -159,9 +160,10 @@ api.MapGet("/push/config", () => webPushConfiguration is null
 
 api.MapGet("/push/subscriptions", async (
     ClaimsPrincipal principal,
-    PostgresPushSubscriptionStore? store,
+    IServiceProvider services,
     CancellationToken cancellationToken) =>
 {
+    var store = services.GetService<PostgresPushSubscriptionStore>();
     if (store is null)
         return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 
@@ -176,9 +178,10 @@ api.MapGet("/push/subscriptions", async (
 api.MapPost("/push/subscriptions", async (
     PushSubscriptionRequest request,
     ClaimsPrincipal principal,
-    PostgresPushSubscriptionStore? store,
+    IServiceProvider services,
     CancellationToken cancellationToken) =>
 {
+    var store = services.GetService<PostgresPushSubscriptionStore>();
     if (webPushConfiguration is null || store is null)
         return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 
@@ -203,9 +206,10 @@ api.MapPost("/push/subscriptions", async (
 api.MapDelete("/push/subscriptions", async (
     PushSubscriptionDeleteRequest request,
     ClaimsPrincipal principal,
-    PostgresPushSubscriptionStore? store,
+    IServiceProvider services,
     CancellationToken cancellationToken) =>
 {
+    var store = services.GetService<PostgresPushSubscriptionStore>();
     if (store is null)
         return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 
