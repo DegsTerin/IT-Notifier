@@ -48,3 +48,8 @@ inventory/group_vars/local.yml
 *:mshield
 **/bin/
 **/obj/
+
+# Node.js / PWA build output
+**/node_modules/
+**/dist/
+**/coverage/
