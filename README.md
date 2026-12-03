@@ -28,13 +28,13 @@ The target architecture is now being implemented incrementally:
 
 - **Backend:** .NET 10 API and Worker with PostgreSQL persistence, running in WSL2 for the local lab.
 - **Web and mobile:** React + TypeScript PWA, with GitHub Pages hosting the static frontend only.
-- **Windows target:** Tauri desktop shell, not yet implemented.
+- **Windows target:** Tauri 2 desktop shell in draft PR #35, reusing the shared React UI.
 - **Notifications:** VAPID Web Push for supported browser/PWA devices.
 - **Authentication:** OIDC/JWT for remote API access.
 
 The backend and PWA work is being delivered through draft pull requests. The WPF application remains intact until the Tauri replacement reaches feature parity. GitHub Pages does not host the API, Worker or database.
 
-See [the WSL2 backend deployment guide](docs/deployment/wsl2-backend.md) for the deployment template and its network/security requirements.
+See [the WSL2 backend deployment guide](docs/deployment/wsl2-backend.md) for the deployment template and its network/security requirements. See [the Tauri desktop guide](desktop/ITNotifier.Tauri/README.md) for Windows build and runtime requirements.
 
 ## Windows application
 
@@ -81,11 +81,12 @@ Run the application as the normal signed-in user, not elevated as Administrator.
 - `archive/IT-Notifier-Legacy/` – archived webhook prototype, retained for reference.
 - `.github/workflows/infra-notifier.yml` – backend and Windows test/build workflow.
 - `.github/workflows/wsl-backend-validation.yml` – Docker Compose and backend image validation.
+- `.github/workflows/tauri-windows-validation.yml` – Windows Tauri installer build.
 
 Keep real inventories, private addresses, credentials, tokens, local databases and generated build output out of Git. Human-readable project documentation uses English (UK).
 
 ## Scope
 
-The current milestone is the cross-platform migration while preserving the WPF application. Tauri packaging, SQLite history import, SignalR, end-to-end push validation, additional integrations, installer signing and production release hardening remain future work.
+The current milestone is the cross-platform migration while preserving the WPF application. Tauri packaging is in progress. SQLite history import, SignalR, native notification delivery after app exit, updater, installer signing and production release hardening remain future work.
 
 No open-source licence has been selected. Do not assume redistribution rights until a licence is added.

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import PushPreferences from './notifications/PushPreferences';
+import TauriDesktopSettings from './notifications/TauriDesktopSettings';
+import useDesktopNotifications from './notifications/useDesktopNotifications';
+import { isTauri } from '@tauri-apps/api/core';
 import {
   getMonitoringSnapshot,
   isMonitoringApiConfigured,
@@ -257,6 +260,8 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const requestInFlight = useRef(false);
 
+  useDesktopNotifications(snapshot?.recentEvents, snapshot?.recentSourceEvents);
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('it-notifier-theme', theme);
@@ -449,7 +454,7 @@ export default function App() {
 
         {page === 'settings' && <section className="settings-grid">
           <article className="detail-panel"><span className="field-label">APPEARANCE</span><h2>Application theme</h2><p>Choose how the application looks. Follow Windows tracks the operating system colour preference when supported.</p><label className="settings-label">Current theme<select value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">Follow Windows</option><option value="light">Light</option><option value="dark">Dark</option></select></label></article>
-          <PushPreferences />
+          {isTauri() ? <TauriDesktopSettings /> : <PushPreferences />}
           <article className="detail-panel"><span className="field-label">LOCAL INCIDENT HISTORY</span><h2>History storage</h2><p>Incident history is stored by the backend service. Credentials remain on the server and are never exposed to the browser.</p><div className="setting-row"><span>Database connection</span><strong>{snapshot ? 'Connected' : 'Waiting'}</strong></div><div className="setting-row"><span>History retention</span><strong>90 days · planned default</strong></div></article>
         </section>}
       </main>

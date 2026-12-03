@@ -80,7 +80,7 @@ flowchart TB
 | Real-time updates | SignalR | [PLANNED] Pushes live state to connected web and desktop clients after the API/Worker event contract is implemented. |
 | Web UI | React + TypeScript | [APPROVED] Shared responsive UI and broad ecosystem. |
 | Installable web client | PWA | [APPROVED] Browser-based installation and service-worker support; not a replacement for native Windows tray integration. |
-| Windows desktop shell | Tauri 2 | [APPROVED] Provides tray, startup integration and native notification/audio capabilities while reusing the Web UI. Implementation has not started. |
+| Windows desktop shell | Tauri 2 | [APPROVED] Provides tray, startup integration and native notification/audio capabilities while reusing the Web UI. The shell is in progress. Windows installer and runtime acceptance remain pending. |
 | Mobile push | Web Push | [IN PROGRESS] VAPID delivery and subscription management are implemented in draft PRs. Android and iOS device acceptance remains pending. |
 | Database | PostgreSQL | [APPROVED] Central persistence is required for multiple devices to share history and settings. SQLite remains the existing WPF store until history import is validated. |
 | Monitoring | Existing Prometheus, Grafana and Loki | [CURRENT] Retain these as the monitoring source of truth and detailed analysis tools. |
@@ -176,4 +176,4 @@ These decisions require explicit review before implementation. See [DECISIONS.md
 
 The approved stack is being delivered through draft pull requests. The backend foundation, monitoring adapters, PostgreSQL persistence, OIDC/JWT API protection, PWA dashboard, Web Push and per-account notification filters have implementation and automated validation in the current PR stack. WSL2 Docker deployment packaging is in progress.
 
-The Tauri desktop shell, SignalR real-time updates, WPF SQLite history import and end-to-end mobile device acceptance remain outstanding. Draft PRs are not production releases. Do not retire WPF or expose the backend publicly until the migration acceptance criteria pass.
+The Tauri desktop shell is being implemented in draft PR #35. SignalR real-time updates, WPF SQLite history import, native notification delivery after app exit and end-to-end mobile device acceptance remain outstanding. Draft PRs are not production releases. Do not retire WPF or expose the backend publicly until the migration acceptance criteria pass.

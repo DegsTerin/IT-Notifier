@@ -20,14 +20,19 @@ let userManager: UserManager | null = null;
 
 if (isOidcConfigured) {
   const appBaseUrl = new URL(import.meta.env.BASE_URL, window.location.origin);
+  const defaultCallbackUri = import.meta.env.MODE === 'tauri'
+    ? 'it-notifier://auth/callback'
+    : appBaseUrl.toString();
+  const redirectUri = (import.meta.env.VITE_OIDC_REDIRECT_URI ?? '').trim() || defaultCallbackUri;
+  const postLogoutRedirectUri = (import.meta.env.VITE_OIDC_POST_LOGOUT_REDIRECT_URI ?? '').trim() || defaultCallbackUri;
 
   userManager = new UserManager({
     authority,
     client_id: clientId,
     response_type: 'code',
     scope,
-    redirect_uri: appBaseUrl.toString(),
-    post_logout_redirect_uri: appBaseUrl.toString(),
+    redirect_uri: redirectUri,
+    post_logout_redirect_uri: postLogoutRedirectUri,
     loadUserInfo: false,
     monitorSession: false,
     automaticSilentRenew: false,
@@ -69,9 +74,16 @@ export async function signOut(): Promise<void> {
   await userManager.signoutRedirect();
 }
 
-export async function completeSignInCallback(): Promise<User> {
+export async function completeSignInCallback(callbackUrl?: string): Promise<User> {
   if (!userManager)
     throw new Error('OpenID Connect is not configured.');
 
-  return userManager.signinRedirectCallback();
+  return userManager.signinRedirectCallback(callbackUrl);
+}
+
+export async function completeSignOutCallback(callbackUrl?: string): Promise<void> {
+  if (!userManager)
+    throw new Error('OpenID Connect is not configured.');
+
+  await userManager.signoutRedirectCallback(callbackUrl);
 }
