@@ -147,9 +147,10 @@ public sealed class PostgresAlertSnapshotProcessor(
             command.Parameters.AddWithValue("source_name", source.Name);
             command.Parameters.AddWithValue("is_available", source.IsAvailable);
             command.Parameters.AddWithValue("last_attempt_at", attemptedAt.ToUniversalTime());
-            command.Parameters.AddWithValue(
-                "last_error",
-                (object?)source.Error ?? DBNull.Value);
+            command.Parameters.Add(new NpgsqlParameter("last_error", NpgsqlDbType.Text)
+            {
+                Value = (object?)source.Error ?? DBNull.Value
+            });
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
     }
