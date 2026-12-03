@@ -41,7 +41,7 @@ builder.Services.AddTransient<IMonitoringSource>(services =>
     services.GetRequiredService<PrometheusAlertSource>());
 builder.Services.AddTransient<IMonitoringSource>(services =>
     services.GetRequiredService<GrafanaAlertSource>());
-builder.Services.AddSingleton<IMonitoringInventorySource>(services =>
+builder.Services.AddTransient<IMonitoringInventorySource>(services =>
     services.GetRequiredService<PrometheusTargetSource>());
 
 var databaseConnectionString = builder.Configuration["ConnectionStrings:ITNotifier"];
