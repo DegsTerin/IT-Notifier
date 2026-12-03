@@ -22,6 +22,20 @@ Follow the [Ansible-first infrastructure workflow](docs/ansible-first.md). This 
 
 The Windows application is a companion, not a replacement for Prometheus or Grafana. It uses outbound API polling and does not expose an inbound webhook server.
 
+## Cross-platform backend work
+
+The target architecture is now being implemented incrementally:
+
+- **Backend:** .NET 10 API and Worker with PostgreSQL persistence, running in WSL2 for the local lab.
+- **Web and mobile:** React + TypeScript PWA, with GitHub Pages hosting the static frontend only.
+- **Windows target:** Tauri desktop shell, not yet implemented.
+- **Notifications:** VAPID Web Push for supported browser/PWA devices.
+- **Authentication:** OIDC/JWT for remote API access.
+
+The backend and PWA work is being delivered through draft pull requests. The WPF application remains intact until the Tauri replacement reaches feature parity. GitHub Pages does not host the API, Worker or database.
+
+See [the WSL2 backend deployment guide](docs/deployment/wsl2-backend.md) for the deployment template and its network/security requirements.
+
 ## Windows application
 
 The maintained WPF/.NET 10 application and its shared core/tests are:
@@ -65,12 +79,13 @@ Run the application as the normal signed-in user, not elevated as Administrator.
 - `docs/` – product architecture, feature inventory, roadmap, design, lab and validation records.
 - `windows/IT-Notifier/`, `windows/IT-Notifier.Core/`, `windows/IT-Notifier.Tests/` – maintained Windows application.
 - `archive/IT-Notifier-Legacy/` – archived webhook prototype, retained for reference.
-- `.github/workflows/infra-notifier.yml` – single Windows test/build workflow.
+- `.github/workflows/infra-notifier.yml` – backend and Windows test/build workflow.
+- `.github/workflows/wsl-backend-validation.yml` – Docker Compose and backend image validation.
 
 Keep real inventories, private addresses, credentials, tokens, local databases and generated build output out of Git. Human-readable project documentation uses English (UK).
 
 ## Scope
 
-The current milestone is a local Windows MVP. Remote agents, additional database and network-device integrations, centralised management, installer, code signing and production release hardening remain future work.
+The current milestone is the cross-platform migration while preserving the WPF application. Tauri packaging, SQLite history import, SignalR, end-to-end push validation, additional integrations, installer signing and production release hardening remain future work.
 
 No open-source licence has been selected. Do not assume redistribution rights until a licence is added.
