@@ -74,6 +74,25 @@ Place the PFX certificate at:
 secrets/api-cert.pfx
 ```
 
+For a temporary localhost-only certificate, OpenSSL can create a self-signed certificate and PFX:
+
+```bash
+openssl req -x509 -newkey rsa:3072 -sha256 -days 365 -nodes \
+  -keyout secrets/api.key \
+  -out secrets/api.crt \
+  -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+
+openssl pkcs12 -export \
+  -out secrets/api-cert.pfx \
+  -inkey secrets/api.key \
+  -in secrets/api.crt \
+  -name it-notifier-api \
+  -passout "pass:$API_CERT_PASSWORD"
+```
+
+Import `secrets/api.crt` into the trusted root certificate store on the Windows host before opening the local PWA API URL. This self-signed certificate is for localhost testing only. Use a trusted CA certificate for remote devices.
+
 The certificate must contain the DNS name used by the browser and must be trusted by each client device. A localhost development certificate is suitable only for local testing. It is not a trusted certificate for other devices. For remote access, use a certificate issued for the actual DNS name by a trusted CA or terminate TLS at a properly configured reverse proxy.
 
 The identity provider must allow this redirect URI and post-logout redirect URI:
