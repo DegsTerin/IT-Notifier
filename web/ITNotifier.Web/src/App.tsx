@@ -288,7 +288,7 @@ export default function App() {
       <main className="main-content">
         <header className="page-heading">
           <div><h1>{pages[page].title}</h1><p>{pages[page].subtitle}</p></div>
-          <span className="last-refresh">Last checked: {formatDate(latestSourceAttempt(snapshot))}</span>
+          <span className="last-refresh">Last checked: {latestSourceAttempt(snapshot) ? formatDate(latestSourceAttempt(snapshot)) : 'Waiting for first source poll'}</span>
         </header>
 
         {page === 'overview' && <div className="overview-page">
