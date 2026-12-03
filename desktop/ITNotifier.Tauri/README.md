@@ -89,4 +89,6 @@ The GitHub Actions workflow builds the installer and uploads it as an artifact. 
 - Native notification delivery after the process exits is not implemented. The WSL2 Worker continues monitoring, but it does not yet wake or notify a stopped Tauri app.
 - The desktop shell does not replace the WPF application yet. SQLite history import, audio parity, full tray behaviour parity, updater, code signing and end-to-end acceptance remain outstanding.
 
+Follow the [Tauri Windows acceptance plan](../../docs/validation/tauri-windows-acceptance.md) before considering WPF retirement.
+
 Do not uninstall WPF until the Tauri application passes the migration acceptance checklist.
