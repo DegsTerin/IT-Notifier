@@ -6,7 +6,8 @@ import {
 
 const authority = (import.meta.env.VITE_OIDC_AUTHORITY ?? '').trim();
 const clientId = (import.meta.env.VITE_OIDC_CLIENT_ID ?? '').trim();
-const scope = (import.meta.env.VITE_OIDC_SCOPE ?? 'openid profile email').trim();
+const configuredScope = (import.meta.env.VITE_OIDC_SCOPE ?? '').trim();
+const scope = configuredScope || 'openid profile email';
 
 export const oidcConfigurationError =
   Boolean(authority) !== Boolean(clientId)
