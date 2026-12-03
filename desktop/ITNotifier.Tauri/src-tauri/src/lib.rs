@@ -88,7 +88,7 @@ pub fn run() {
 
             // Register the configured scheme for local development. Bundled installs
             // register it through the Windows installer metadata.
-            #[cfg(debug_assertions)]
+            #[cfg(all(debug_assertions, windows))]
             app.deep_link().register_all()?;
 
             Ok(())
