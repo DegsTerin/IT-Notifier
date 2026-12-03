@@ -73,6 +73,16 @@ export interface IncidentEvent {
   occurredAt: string;
 }
 
+export interface SourceHealthEvent {
+  eventKey: string;
+  source: string;
+  transition: 'Unavailable' | 'Recovered' | string;
+  severity: 'Warning' | 'Information' | string;
+  message: string;
+  occurredAt: string;
+}
+
+
 export interface MonitoringDashboardSnapshot {
   generatedAt: string;
   overallHealth: 'HEALTHY' | 'DEGRADED' | 'CRITICAL' | 'UNAVAILABLE' | 'UNKNOWN' | string;
@@ -81,6 +91,7 @@ export interface MonitoringDashboardSnapshot {
   inventory: MonitoringInventorySnapshot;
   activeAlerts: MonitorAlert[];
   recentEvents: IncidentEvent[];
+  recentSourceEvents: SourceHealthEvent[];
 }
 
 const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim();
@@ -180,7 +191,23 @@ function validateSnapshot(value: unknown): MonitoringDashboardSnapshot {
     }
   }
 
-  return value as unknown as MonitoringDashboardSnapshot;
+  const recentSourceEvents = Array.isArray(value.recentSourceEvents)
+    ? value.recentSourceEvents
+    : [];
+
+  for (const sourceEvent of recentSourceEvents) {
+    if (!isRecord(sourceEvent) ||
+        typeof sourceEvent.eventKey !== 'string' ||
+        typeof sourceEvent.source !== 'string' ||
+        typeof sourceEvent.transition !== 'string' ||
+        typeof sourceEvent.severity !== 'string' ||
+        typeof sourceEvent.message !== 'string' ||
+        typeof sourceEvent.occurredAt !== 'string') {
+      throw new Error('The monitoring API returned an invalid source health event.');
+    }
+  }
+
+  return { ...value, recentSourceEvents } as unknown as MonitoringDashboardSnapshot;
 }
 
 export async function getMonitoringSnapshot(

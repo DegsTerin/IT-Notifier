@@ -153,3 +153,17 @@ The Worker monitors the Windows SQL Server Database Engine service (MSSQLSERVER)
 - The Windows environment inventory includes the Microsoft SQL Server service when the Windows target or service metric is available.
 
 This preserves the existing WPF behaviour and sends SQL Server transitions through the same incident lifecycle and PostgreSQL event history as Prometheus and Grafana alerts.
+
+
+## Source availability transitions
+
+The Worker records source availability transitions separately from alert incidents.
+
+- A transition from an established available state to unavailable creates an Unavailable event with Warning severity.
+- A transition from unavailable to available creates a Recovered event with Information severity, but only when the source had a prior successful poll.
+- The first observed source state is a baseline. An initial failure and its first subsequent success do not create false outage/recovery events.
+- Source transitions are persisted in the same transaction as source poll state and incident processing.
+- Event keys are deterministic and unique, so retries do not duplicate history.
+- The dashboard API exposes recent source health events separately from incident transitions.
+
+These events are now available for the notification policy. This change records and logs transitions; it does not yet dispatch Windows or Web Push notifications.

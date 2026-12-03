@@ -33,6 +33,15 @@ public sealed record AlertEvent(
     DateTimeOffset StartsAt,
     DateTimeOffset OccurredAt);
 
+public sealed record SourceHealthEvent(
+    string EventKey,
+    string Source,
+    string Transition,
+    AlertSeverity Severity,
+    string Message,
+    DateTimeOffset OccurredAt);
+
 public sealed record AlertStateSnapshot(
     IReadOnlyList<MonitorAlert> ActiveAlerts,
-    IReadOnlyList<AlertEvent> Changes);
+    IReadOnlyList<AlertEvent> Changes,
+    IReadOnlyList<SourceHealthEvent>? SourceHealthChanges = null);

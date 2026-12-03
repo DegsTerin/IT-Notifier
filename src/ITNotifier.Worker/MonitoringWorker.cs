@@ -75,6 +75,24 @@ public sealed class MonitoringWorker(
                         result.InventoryPersistenceError);
                 }
 
+                foreach (var sourceChange in result.Alerts.SourceHealthChanges ?? [])
+                {
+                    if (sourceChange.Transition == "Unavailable")
+                    {
+                        logger.LogWarning(
+                            "Monitoring source {SourceName} became unavailable: {Message}",
+                            sourceChange.Source,
+                            sourceChange.Message);
+                    }
+                    else
+                    {
+                        logger.LogInformation(
+                            "Monitoring source {SourceName} recovered: {Message}",
+                            sourceChange.Source,
+                            sourceChange.Message);
+                    }
+                }
+
                 if (result.Alerts.Changes.Count > 0)
                 {
                     logger.LogInformation(

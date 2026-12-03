@@ -1,4 +1,6 @@
 using System.Data;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ITNotifier.Application.Alerts;
@@ -9,8 +11,8 @@ using NpgsqlTypes;
 namespace ITNotifier.Infrastructure.Database;
 
 /// <summary>
-/// Persists lifecycle state and emitted transitions in one PostgreSQL transaction.
-/// A transaction-scoped advisory lock serialises processing across Worker replicas.
+/// Persists lifecycle state, source health transitions and alert transitions
+/// in one PostgreSQL transaction.
 /// </summary>
 public sealed class PostgresAlertSnapshotProcessor(
     NpgsqlDataSource dataSource,
@@ -35,15 +37,29 @@ public sealed class PostgresAlertSnapshotProcessor(
 
         await AcquireProcessingLockAsync(connection, transaction, cancellationToken);
         var previousState = await ReadStateAsync(connection, transaction, cancellationToken);
+        var previousSourceStatuses = await ReadSourceStatusesAsync(
+            connection,
+            transaction,
+            cancellationToken);
+
         var result = lifecycleProcessor.Apply(previousState, snapshots, occurredAt);
+        var sourceHealthChanges = CreateSourceHealthChanges(
+            previousSourceStatuses,
+            snapshots,
+            occurredAt);
 
         await SaveStateAsync(connection, transaction, result.State, cancellationToken);
         await SaveSourceStatusesAsync(connection, transaction, snapshots, occurredAt, cancellationToken);
+
         foreach (var transition in result.Snapshot.Changes)
             await InsertTransitionAsync(connection, transaction, transition, cancellationToken);
 
+        foreach (var sourceChange in sourceHealthChanges)
+            await InsertSourceHealthEventAsync(connection, transaction, sourceChange, cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
-        return result.Snapshot;
+
+        return result.Snapshot with { SourceHealthChanges = sourceHealthChanges };
     }
 
     private static async Task AcquireProcessingLockAsync(
@@ -83,6 +99,82 @@ public sealed class PostgresAlertSnapshotProcessor(
             new HashSet<string>(
                 persisted.BaselinedSources ?? [],
                 StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static async Task<IReadOnlyDictionary<string, PreviousSourceStatus>> ReadSourceStatusesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT source_name, is_available, last_success_at
+            FROM monitoring_source_states
+            FOR UPDATE;
+            """,
+            connection,
+            transaction);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+        var statuses = new Dictionary<string, PreviousSourceStatus>(StringComparer.OrdinalIgnoreCase);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            statuses[reader.GetString(0)] = new PreviousSourceStatus(
+                reader.GetBoolean(1),
+                reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2));
+        }
+
+        return statuses;
+    }
+
+    private static IReadOnlyList<SourceHealthEvent> CreateSourceHealthChanges(
+        IReadOnlyDictionary<string, PreviousSourceStatus> previousStatuses,
+        IReadOnlyList<AlertSourceSnapshot> snapshots,
+        DateTimeOffset occurredAt)
+    {
+        var changes = new List<SourceHealthEvent>();
+
+        foreach (var snapshot in snapshots)
+        {
+            if (!previousStatuses.TryGetValue(snapshot.Name, out var previous))
+                continue;
+
+            string? transition = null;
+            if (previous.IsAvailable && !snapshot.IsAvailable)
+                transition = "Unavailable";
+            else if (!previous.IsAvailable &&
+                     snapshot.IsAvailable &&
+                     previous.LastSuccessAt.HasValue)
+                transition = "Recovered";
+
+            if (transition is null)
+                continue;
+
+            var recovered = transition == "Recovered";
+            var message = recovered
+                ? $"{snapshot.Name} monitoring source recovered."
+                : $"{snapshot.Name} monitoring source became unavailable.";
+
+            changes.Add(new SourceHealthEvent(
+                CreateSourceEventKey(snapshot.Name, transition, occurredAt),
+                snapshot.Name,
+                transition,
+                recovered ? AlertSeverity.Information : AlertSeverity.Warning,
+                message,
+                occurredAt));
+        }
+
+        return changes;
+    }
+
+    private static string CreateSourceEventKey(
+        string source,
+        string transition,
+        DateTimeOffset occurredAt)
+    {
+        var identity = $"{source}|{transition}|{occurredAt.UtcDateTime.Ticks}";
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(identity));
+        return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
     private static async Task SaveStateAsync(
@@ -185,12 +277,42 @@ public sealed class PostgresAlertSnapshotProcessor(
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    private static async Task InsertSourceHealthEventAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        SourceHealthEvent sourceEvent,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            """
+            INSERT INTO source_health_events
+                (event_key, source_name, transition, severity, message, occurred_at)
+            VALUES
+                (@event_key, @source_name, @transition, @severity, @message, @occurred_at)
+            ON CONFLICT (event_key) DO NOTHING;
+            """,
+            connection,
+            transaction);
+
+        command.Parameters.AddWithValue("event_key", sourceEvent.EventKey);
+        command.Parameters.AddWithValue("source_name", sourceEvent.Source);
+        command.Parameters.AddWithValue("transition", sourceEvent.Transition);
+        command.Parameters.AddWithValue("severity", sourceEvent.Severity.ToString());
+        command.Parameters.AddWithValue("message", sourceEvent.Message);
+        command.Parameters.AddWithValue("occurred_at", sourceEvent.OccurredAt.ToUniversalTime());
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     private static JsonSerializerOptions CreateJsonOptions()
     {
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         options.Converters.Add(new JsonStringEnumConverter());
         return options;
     }
+
+    private sealed record PreviousSourceStatus(
+        bool IsAvailable,
+        DateTimeOffset? LastSuccessAt);
 
     private sealed record PersistedState(
         SourceAlertRecord[]? SourceAlerts,
