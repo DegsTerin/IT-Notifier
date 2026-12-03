@@ -28,6 +28,11 @@ builder.Services.AddHttpClient<PrometheusTargetSource>(client =>
     client.BaseAddress = new Uri(prometheusBaseUrl, UriKind.Absolute);
     client.Timeout = TimeSpan.FromSeconds(6);
 });
+builder.Services.AddHttpClient<PrometheusSqlServerSource>(client =>
+{
+    client.BaseAddress = new Uri(prometheusBaseUrl, UriKind.Absolute);
+    client.Timeout = TimeSpan.FromSeconds(6);
+});
 builder.Services.AddHttpClient<GrafanaAlertSource>(client =>
 {
     client.BaseAddress = new Uri(grafanaBaseUrl, UriKind.Absolute);
@@ -39,6 +44,8 @@ builder.Services.AddHttpClient<GrafanaAlertSource>(client =>
 
 builder.Services.AddTransient<IMonitoringSource>(services =>
     services.GetRequiredService<PrometheusAlertSource>());
+builder.Services.AddTransient<IMonitoringSource>(services =>
+    services.GetRequiredService<PrometheusSqlServerSource>());
 builder.Services.AddTransient<IMonitoringSource>(services =>
     services.GetRequiredService<GrafanaAlertSource>());
 builder.Services.AddTransient<IMonitoringInventorySource>(services =>
