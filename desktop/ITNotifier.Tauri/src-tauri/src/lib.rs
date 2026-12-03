@@ -5,6 +5,7 @@ use tauri::{
     WindowEvent,
 };
 use tauri_plugin_autostart::MacosLauncher;
+#[cfg(all(debug_assertions, windows))]
 use tauri_plugin_deep_link::DeepLinkExt;
 
 fn show_main_window(app: &tauri::AppHandle) {
