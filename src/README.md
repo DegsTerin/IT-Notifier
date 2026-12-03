@@ -94,3 +94,23 @@ The processing port requires the caller to supply `occurredAt` once. Reuse that 
 The Worker starts its monitoring loop only when a PostgreSQL connection string is configured and all migrations complete successfully. It polls Prometheus and Grafana independently, then applies their snapshots in one transactional lifecycle operation. The default polling interval is 15 seconds and the accepted range is 5 to 300 seconds. Configure it with `Monitoring__PollIntervalSeconds`.
 
 The latest source availability, last attempt, last successful poll and last error are persisted separately from incident state. A source outage does not clear its last-known alerts or overwrite its last successful poll time. Run one Worker instance only until distributed polling ownership is implemented. API read models, authentication, SignalR, notification outbox delivery and SQLite import remain separate increments.
+
+
+## Read-only monitoring API
+
+The API reads a consistent dashboard snapshot from PostgreSQL.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /health/live` | Process liveness |
+| `GET /health/ready` | Database and schema readiness |
+| `GET /api/v1/monitoring/snapshot` | Dashboard metrics, source health, active alerts and recent events |
+| `GET /api/v1/alerts` | Current aggregated alerts |
+| `GET /api/v1/incidents?limit=50` | Recent incident transitions. Limit is bounded to 1–200 |
+| `GET /api/v1/sources` | Last-known source availability and polling timestamps |
+
+The dashboard snapshot uses a PostgreSQL repeatable-read transaction. It aggregates alerts by fingerprint and combines duplicate source records. Overall health is derived from source availability and unsuppressed alert severity. The API does not fabricate environment or host metrics that are not yet collected by the backend.
+
+The API applies the idempotent database migrations at startup. It requires the same `ConnectionStrings__ITNotifier` setting as the Worker.
+
+The API binds to `http://127.0.0.1:5080` by default. It has no authentication or CORS policy yet. Do not change the bind address or expose it through a reverse proxy or the public internet until authentication, HTTPS and explicit origin policy are implemented. The hosted GitHub Pages PWA is not connected to this API yet.
