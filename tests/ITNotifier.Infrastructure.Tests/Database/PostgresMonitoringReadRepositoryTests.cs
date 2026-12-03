@@ -1,0 +1,107 @@
+using ITNotifier.Domain.Alerts;
+using ITNotifier.Infrastructure.Database;
+using Npgsql;
+using Xunit;
+
+namespace ITNotifier.Infrastructure.Tests.Database;
+
+[Collection("PostgreSQL integration")]
+public sealed class PostgresMonitoringReadRepositoryTests
+{
+    [Fact]
+    public async Task Returns_consistent_dashboard_metrics_alerts_sources_and_recent_events()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("ITNOTIFIER_TEST_CONNECTION_STRING");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+
+        await using var dataSource = NpgsqlDataSource.Create(connectionString!);
+        await new PostgresDatabaseMigrator(dataSource).MigrateAsync(CancellationToken.None);
+        await ResetDatabaseAsync(dataSource);
+
+        var processor = new PostgresAlertSnapshotProcessor(dataSource, new AlertLifecycleProcessor());
+        var baselineAt = DateTimeOffset.UtcNow.AddMinutes(-2);
+        var occurredAt = DateTimeOffset.UtcNow;
+
+        await processor.ApplyAsync(
+            [Available("Prometheus"), Available("Grafana")],
+            baselineAt,
+            CancellationToken.None);
+
+        var firingSnapshots = new[]
+        {
+            Available("Prometheus", Alert(
+                "shared-critical-alert",
+                AlertSeverity.Warning,
+                "Prometheus")),
+            Available("Grafana", Alert(
+                "shared-critical-alert",
+                AlertSeverity.Critical,
+                "Grafana"))
+        };
+        await processor.ApplyAsync(firingSnapshots, occurredAt, CancellationToken.None);
+
+        var repository = new PostgresMonitoringReadRepository(dataSource);
+        var snapshot = await repository.GetSnapshotAsync(20, CancellationToken.None);
+
+        Assert.Equal("CRITICAL", snapshot.OverallHealth);
+        Assert.Equal(1, snapshot.Metrics.ActiveAlertCount);
+        Assert.Equal(1, snapshot.Metrics.CriticalAlertCount);
+        Assert.Equal(0, snapshot.Metrics.WarningAlertCount);
+        Assert.Equal(1, snapshot.Metrics.EventsToday);
+
+        var activeAlert = Assert.Single(snapshot.ActiveAlerts);
+        Assert.Equal("shared-critical-alert", activeAlert.Fingerprint);
+        Assert.Equal(AlertSeverity.Critical, activeAlert.Severity);
+        Assert.Equal("Grafana + Prometheus", activeAlert.Source);
+
+        Assert.Equal(2, snapshot.Sources.Count);
+        Assert.All(snapshot.Sources, source => Assert.True(source.IsAvailable));
+        var recentEvent = Assert.Single(snapshot.RecentEvents);
+        Assert.Equal("Firing", recentEvent.Transition);
+        Assert.Equal(AlertSeverity.Critical, recentEvent.Severity);
+    }
+
+    private static async Task ResetDatabaseAsync(NpgsqlDataSource dataSource)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync();
+
+        await using (var update = new NpgsqlCommand(
+            """
+            UPDATE alert_processing_state
+            SET payload = CAST(@payload AS jsonb), updated_at = now()
+            WHERE id = 1;
+            """,
+            connection))
+        {
+            update.Parameters.AddWithValue("payload", """{"sourceAlerts":[],"baselinedSources":[]}""");
+            await update.ExecuteNonQueryAsync();
+        }
+
+        await using (var deleteEvents = new NpgsqlCommand(
+            "DELETE FROM incident_transitions;",
+            connection))
+        {
+            await deleteEvents.ExecuteNonQueryAsync();
+        }
+
+        await using var deleteSources = new NpgsqlCommand(
+            "DELETE FROM monitoring_source_states;",
+            connection);
+        await deleteSources.ExecuteNonQueryAsync();
+    }
+
+    private static AlertSourceSnapshot Available(string source, params MonitorAlert[] alerts) =>
+        new(source, true, alerts, null);
+
+    private static MonitorAlert Alert(string fingerprint, AlertSeverity severity, string source) =>
+        new(
+            fingerprint,
+            "HostDown",
+            severity,
+            "Firing",
+            "integration-host",
+            "Integration test alert",
+            DateTimeOffset.UtcNow,
+            source,
+            false);
+}

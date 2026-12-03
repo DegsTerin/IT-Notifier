@@ -5,6 +5,7 @@ using Xunit;
 
 namespace ITNotifier.Infrastructure.Tests.Database;
 
+[Collection("PostgreSQL integration")]
 public sealed class PostgresAlertSnapshotProcessorTests
 {
     [Fact]
