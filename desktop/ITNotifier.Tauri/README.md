@@ -33,10 +33,11 @@ Tauri plugins used by this shell require Rust 1.94. Keep the toolchain pinned un
 Run these commands from the repository root:
 
 ```powershell
-npm install --prefix web/ITNotifier.Web
-npm install --prefix desktop/ITNotifier.Tauri
-npm --prefix desktop/ITNotifier.Tauri run icons
-npm --prefix desktop/ITNotifier.Tauri run dev
+npm install
+cd ..\..\desktop\ITNotifier.Tauri
+npm install
+npm run icons
+npm run dev
 ```
 
 The Tauri development command starts the shared Vite frontend on port 1420.
@@ -63,7 +64,8 @@ Register that URI as both the sign-in redirect URI and post-logout redirect URI 
 Build the per-user NSIS installer:
 
 ```powershell
-npm --prefix desktop/ITNotifier.Tauri run build:windows
+cd ..\..\desktop\ITNotifier.Tauri
+npm run build:windows
 ```
 
 The installer is written to:
