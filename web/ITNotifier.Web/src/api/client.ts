@@ -95,9 +95,14 @@ export interface MonitoringDashboardSnapshot {
   recentSourceEvents: SourceHealthEvent[];
 }
 
-const desktopApiBaseUrl = isTauri()
-  ? (window.localStorage.getItem('itnotifier.apiBaseUrl') ?? '').trim()
-  : '';
+let desktopApiBaseUrl = '';
+if (isTauri()) {
+  try {
+    desktopApiBaseUrl = (window.localStorage.getItem('itnotifier.apiBaseUrl') ?? '').trim();
+  } catch {
+    desktopApiBaseUrl = '';
+  }
+}
 const rawBaseUrl = desktopApiBaseUrl || (import.meta.env.VITE_API_BASE_URL ?? '').trim();
 let configuredBaseUrl = '';
 let configurationError: string | null = null;
