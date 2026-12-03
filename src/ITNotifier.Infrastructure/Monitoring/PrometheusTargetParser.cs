@@ -14,7 +14,8 @@ public static class PrometheusTargetParser
         string targetsJson,
         string? postgresHealthJson,
         string? mysqlHealthJson,
-        DateTimeOffset attemptedAt)
+        DateTimeOffset attemptedAt,
+        string? sqlServerHealthJson = null)
     {
         using var document = JsonDocument.Parse(targetsJson);
         var root = document.RootElement;
@@ -86,6 +87,34 @@ public static class PrometheusTargetParser
                     "MySQL",
                     labels,
                     mysqlByInstance);
+            }
+        }
+
+        var sqlServerHealthy = ParseSingleMetricHealth(sqlServerHealthJson);
+        if (environments.TryGetValue("Windows 11 - Notebook", out var windowsEnvironment) ||
+            sqlServerHealthy.HasValue)
+        {
+            if (windowsEnvironment is null)
+            {
+                windowsEnvironment = new EnvironmentBuilder();
+                environments.Add("Windows 11 - Notebook", windowsEnvironment);
+            }
+
+            var sqlServer = windowsEnvironment.GetService("Microsoft SQL Server");
+            if (sqlServerHealthy.HasValue)
+            {
+                sqlServer.IsAvailable = true;
+                sqlServer.Total++;
+                if (sqlServerHealthy.Value)
+                    sqlServer.Healthy++;
+
+                windowsEnvironment.Total++;
+                if (sqlServerHealthy.Value)
+                    windowsEnvironment.Healthy++;
+            }
+            else
+            {
+                sqlServer.IsAvailable = false;
             }
         }
 
@@ -189,6 +218,49 @@ public static class PrometheusTargetParser
         }
 
         return result;
+    }
+
+    private static bool? ParseSingleMetricHealth(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (!TryGetString(root, "status", out var status) ||
+                !string.Equals(status, "success", StringComparison.OrdinalIgnoreCase) ||
+                !root.TryGetProperty("data", out var data) ||
+                data.ValueKind != JsonValueKind.Object ||
+                !data.TryGetProperty("result", out var results) ||
+                results.ValueKind != JsonValueKind.Array ||
+                results.GetArrayLength() == 0 ||
+                !results[0].TryGetProperty("value", out var value) ||
+                value.ValueKind != JsonValueKind.Array ||
+                value.GetArrayLength() < 2)
+            {
+                return null;
+            }
+
+            var sample = value[1].ValueKind == JsonValueKind.String
+                ? value[1].GetString()
+                : value[1].ToString();
+
+            if (!double.TryParse(sample, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
+                return null;
+
+            return number switch
+            {
+                1d => true,
+                0d => false,
+                _ => null
+            };
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static string ResolveEnvironmentName(string monitorHost)
