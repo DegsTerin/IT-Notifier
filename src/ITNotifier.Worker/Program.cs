@@ -9,6 +9,7 @@ using ITNotifier.Worker;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
+using WebPush;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -69,6 +70,7 @@ if (!string.IsNullOrWhiteSpace(databaseConnectionString))
     {
         builder.Services.AddSingleton(webPushConfiguration);
         builder.Services.AddSingleton(new PushSubscriptionCipher(webPushConfiguration.SubscriptionEncryptionKey));
+        builder.Services.AddSingleton<IWebPushClient, WebPushClient>();
         builder.Services.AddSingleton<PostgresWebPushDispatcher>();
         builder.Services.AddHostedService<WebPushDeliveryWorker>();
     }
