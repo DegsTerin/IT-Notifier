@@ -40,8 +40,8 @@ if (allowedOrigins.Length > 0)
 {
     builder.Services.AddCors(options => options.AddPolicy("BrowserClients", policy =>
         policy.WithOrigins(allowedOrigins)
-            .WithMethods("GET", "OPTIONS")
-            .WithHeaders("Accept", "Authorization")));
+            .WithMethods("GET", "POST", "DELETE", "OPTIONS")
+            .WithHeaders("Accept", "Authorization", "Content-Type")));
 }
 
 if (authenticationEnabled)
@@ -280,10 +280,6 @@ public sealed record PushSubscriptionRequest(
 public sealed record PushSubscriptionKeys(string P256dh, string Auth);
 
 public sealed record PushSubscriptionDeleteRequest(string Endpoint);
-
-public partial class Program
-{
-}
 
 public partial class Program
 {
