@@ -1,3 +1,4 @@
+using ITNotifier.Application.Monitoring;
 using ITNotifier.Domain.Alerts;
 using ITNotifier.Infrastructure.Database;
 using Npgsql;
@@ -9,7 +10,7 @@ namespace ITNotifier.Infrastructure.Tests.Database;
 public sealed class PostgresMonitoringReadRepositoryTests
 {
     [Fact]
-    public async Task Returns_consistent_dashboard_metrics_alerts_sources_and_recent_events()
+    public async Task Returns_consistent_dashboard_metrics_alerts_sources_inventory_and_recent_events()
     {
         var connectionString = Environment.GetEnvironmentVariable("ITNOTIFIER_TEST_CONNECTION_STRING");
         Assert.False(string.IsNullOrWhiteSpace(connectionString));
@@ -40,6 +41,23 @@ public sealed class PostgresMonitoringReadRepositoryTests
         };
         await processor.ApplyAsync(firingSnapshots, occurredAt, CancellationToken.None);
 
+        var inventoryAt = occurredAt.AddSeconds(5);
+        var inventoryStore = new PostgresMonitoringInventoryStore(dataSource);
+        await inventoryStore.SaveAsync(
+            new MonitoringInventorySnapshot(
+                true,
+                inventoryAt,
+                inventoryAt,
+                null,
+                [
+                    new MonitoredEnvironmentStatus(
+                        "Windows 11 - Notebook",
+                        2,
+                        1,
+                        [new MonitoredServiceStatus("Windows Exporter", 1, 1, true)])
+                ]),
+            CancellationToken.None);
+
         var repository = new PostgresMonitoringReadRepository(dataSource);
         var snapshot = await repository.GetSnapshotAsync(20, CancellationToken.None);
 
@@ -56,6 +74,10 @@ public sealed class PostgresMonitoringReadRepositoryTests
 
         Assert.Equal(2, snapshot.Sources.Count);
         Assert.All(snapshot.Sources, source => Assert.True(source.IsAvailable));
+        Assert.True(snapshot.Inventory.IsAvailable);
+        Assert.Equal(1, snapshot.Inventory.TotalCount);
+        Assert.Equal("Windows 11 - Notebook", Assert.Single(snapshot.Inventory.Environments).Name);
+
         var recentEvent = Assert.Single(snapshot.RecentEvents);
         Assert.Equal("Firing", recentEvent.Transition);
         Assert.Equal(AlertSeverity.Critical, recentEvent.Severity);
