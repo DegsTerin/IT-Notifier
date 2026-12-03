@@ -85,7 +85,7 @@ public sealed class MonitoringPollingCoordinator
         }
     }
 
-    private static async Task<MonitoringInventorySnapshot> PollInventorySafelyAsync(
+    private static async Task<MonitoringInventorySnapshot?> PollInventorySafelyAsync(
         IMonitoringInventorySource source,
         DateTimeOffset attemptedAt,
         CancellationToken cancellationToken)
