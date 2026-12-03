@@ -4,6 +4,7 @@ using ITNotifier.Application.Monitoring;
 using ITNotifier.Domain.Alerts;
 using ITNotifier.Infrastructure.Database;
 using ITNotifier.Infrastructure.Monitoring;
+using ITNotifier.Worker;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
@@ -15,6 +16,7 @@ var prometheusBaseUrl = builder.Configuration["Monitoring:Prometheus:BaseUrl"]
 var grafanaBaseUrl = builder.Configuration["Monitoring:Grafana:BaseUrl"]
     ?? "http://127.0.0.1:3000/";
 var grafanaBearerToken = builder.Configuration["Monitoring:Grafana:BearerToken"];
+var workerOptions = MonitoringWorkerOptions.FromConfiguration(builder.Configuration);
 
 builder.Services.AddHttpClient<PrometheusAlertSource>(client =>
 {
@@ -42,6 +44,9 @@ if (!string.IsNullOrWhiteSpace(databaseConnectionString))
     builder.Services.AddSingleton<PostgresDatabaseMigrator>();
     builder.Services.AddSingleton<AlertLifecycleProcessor>();
     builder.Services.AddScoped<IAlertSnapshotProcessor, PostgresAlertSnapshotProcessor>();
+    builder.Services.AddScoped<MonitoringPollingCoordinator>();
+    builder.Services.AddSingleton(workerOptions);
+    builder.Services.AddHostedService<MonitoringWorker>();
 }
 
 using var host = builder.Build();
