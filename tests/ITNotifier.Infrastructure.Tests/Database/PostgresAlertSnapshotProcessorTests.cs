@@ -153,6 +153,9 @@ public sealed class PostgresAlertSnapshotProcessorTests
         await using (var deleteSubscriptions = new NpgsqlCommand("DELETE FROM push_subscriptions;", connection))
             await deleteSubscriptions.ExecuteNonQueryAsync();
 
+        await using (var deletePreferences = new NpgsqlCommand("DELETE FROM push_notification_preferences;", connection))
+            await deletePreferences.ExecuteNonQueryAsync();
+
         await using var deleteSourceEvents = new NpgsqlCommand("DELETE FROM source_health_events;", connection);
         await deleteSourceEvents.ExecuteNonQueryAsync();
     }
