@@ -75,6 +75,8 @@ Use a public client. Enable Authorization Code Flow with PKCE. Do not configure 
 
 The scope must request the API scope that causes the identity provider to include the configured API audience in the access token. Exact scope and audience mapping depend on the identity provider.
 
+The identity provider must allow browser CORS requests from the PWA origin to its OpenID Provider metadata, authorization and token endpoints. Add the GitHub Pages origin to the provider's allowed web origins. Add the local Vite origin only for development.
+
 ## CORS
 
 Configure exact origins. Do not use wildcard origins.
