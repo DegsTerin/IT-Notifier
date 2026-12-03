@@ -254,3 +254,69 @@ export async function getMonitoringSnapshot(
     signal?.removeEventListener('abort', abortFromCaller);
   }
 }
+
+export interface PushConfiguration {
+  enabled: boolean;
+  publicKey: string | null;
+}
+
+async function pushRequest<T>(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+): Promise<T> {
+  if (!isMonitoringApiConfigured)
+    throw new Error('Configure the monitoring API before managing push notifications.');
+
+  const accessToken = await getAccessToken();
+  if (isOidcConfigured && !accessToken)
+    throw new Error('Sign in before managing push notifications.');
+
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined)
+    headers['Content-Type'] = 'application/json';
+  if (accessToken)
+    headers.Authorization = `Bearer ${accessToken}`;
+
+  const response = await fetch(`${configuredBaseUrl}/api/v1/push/${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: 'no-store',
+    credentials: 'omit',
+  });
+
+  if (!response.ok) {
+    if (response.status === 503)
+      throw new Error('Web Push is not configured on the backend.');
+    throw new Error(`Push API returned HTTP ${response.status}.`);
+  }
+
+  if (response.status === 204)
+    return undefined as T;
+
+  return await response.json() as T;
+}
+
+export function getPushConfiguration(): Promise<PushConfiguration> {
+  return pushRequest<PushConfiguration>('config');
+}
+
+export function getPushSubscriptionCount(): Promise<{ count: number }> {
+  return pushRequest<{ count: number }>('subscriptions');
+}
+
+export function savePushSubscription(subscription: PushSubscription): Promise<void> {
+  const value = subscription.toJSON();
+  if (!value.endpoint || !value.keys?.p256dh || !value.keys.auth)
+    throw new Error('The browser returned an incomplete push subscription.');
+
+  return pushRequest<void>('subscriptions', 'POST', {
+    endpoint: value.endpoint,
+    keys: { p256dh: value.keys.p256dh, auth: value.keys.auth },
+  });
+}
+
+export function deletePushSubscription(endpoint: string): Promise<void> {
+  return pushRequest<void>('subscriptions', 'DELETE', { endpoint });
+}
