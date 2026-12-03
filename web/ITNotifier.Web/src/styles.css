@@ -319,3 +319,10 @@ button,select{font:inherit}button{cursor:pointer}button:focus-visible,select:foc
 .desktop-connection-field{display:flex;flex-direction:column;gap:5px;color:var(--secondary);font-size:10px;font-weight:650}
 .desktop-connection-field input{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--border);border-radius:7px;background:var(--background);color:var(--text);font:inherit;font-size:11px}
 .desktop-connection-field input:focus{outline:2px solid var(--accent);outline-offset:1px}
+
+
+.desktop-sound-settings{display:flex;flex-direction:column;gap:12px;margin:20px 0;padding:16px;border:1px solid var(--border);border-radius:10px}
+.desktop-sound-settings>p{margin:-5px 0 2px;color:var(--secondary);font-size:11px;line-height:1.5}
+.desktop-sound-control{display:flex;gap:8px;align-items:center}
+.desktop-sound-control select{flex:1;min-width:0}
+.desktop-sound-control .settings-action{min-width:68px}

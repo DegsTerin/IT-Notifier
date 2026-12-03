@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import {
   getPushNotificationPreferences,
   isMonitoringApiConfigured,
@@ -19,6 +20,46 @@ const defaultNotificationPreferences: PushNotificationPreferences = {
   incidentRecoveryEnabled: true,
   sourceHealthEnabled: true,
 };
+
+type WindowsSystemSound = 'Asterisk' | 'Beep' | 'Exclamation' | 'Hand' | 'Question';
+
+interface DesktopSoundPreferences {
+  soundsEnabled: boolean;
+  criticalSound: WindowsSystemSound;
+  warningSound: WindowsSystemSound;
+  recoverySound: WindowsSystemSound;
+  recoverySoundEnabled: boolean;
+}
+
+const defaultSoundPreferences: DesktopSoundPreferences = {
+  soundsEnabled: true,
+  criticalSound: 'Hand',
+  warningSound: 'Exclamation',
+  recoverySound: 'Asterisk',
+  recoverySoundEnabled: false,
+};
+
+const soundOptions: WindowsSystemSound[] = [
+  'Asterisk', 'Beep', 'Exclamation', 'Hand', 'Question',
+];
+
+function readSoundPreferences(): DesktopSoundPreferences {
+  try {
+    const value = window.localStorage.getItem('itnotifier.desktopSoundPreferences');
+    if (!value)
+      return defaultSoundPreferences;
+    const parsed = JSON.parse(value) as Partial<DesktopSoundPreferences>;
+    if (typeof parsed.soundsEnabled !== 'boolean' ||
+        typeof parsed.recoverySoundEnabled !== 'boolean' ||
+        !soundOptions.includes(parsed.criticalSound as WindowsSystemSound) ||
+        !soundOptions.includes(parsed.warningSound as WindowsSystemSound) ||
+        !soundOptions.includes(parsed.recoverySound as WindowsSystemSound))
+      return defaultSoundPreferences;
+    return parsed as DesktopSoundPreferences;
+  } catch {
+    return defaultSoundPreferences;
+  }
+}
 
 function readCachedNotificationPreferences(): PushNotificationPreferences {
   try {
@@ -45,6 +86,7 @@ export default function TauriDesktopSettings() {
   const [error, setError] = useState('');
   const [savingPreferences, setSavingPreferences] = useState(false);
   const [preferences, setPreferences] = useState<PushNotificationPreferences>(readCachedNotificationPreferences());
+  const [soundPreferences, setSoundPreferences] = useState<DesktopSoundPreferences>(readSoundPreferences());
   const [apiBaseUrl, setApiBaseUrl] = useState(() =>
     window.localStorage.getItem('itnotifier.apiBaseUrl') || import.meta.env.VITE_API_BASE_URL || '');
   const [oidcAuthority, setOidcAuthority] = useState(() =>
@@ -169,6 +211,28 @@ export default function TauriDesktopSettings() {
     }
   };
 
+  const updateSoundPreference = <K extends keyof DesktopSoundPreferences>(
+    key: K,
+    value: DesktopSoundPreferences[K],
+  ) => {
+    const next = { ...soundPreferences, [key]: value };
+    setSoundPreferences(next);
+    try {
+      window.localStorage.setItem('itnotifier.desktopSoundPreferences', JSON.stringify(next));
+    } catch {
+      setError('Sound preferences could not be saved on this device.');
+    }
+  };
+
+  const testSystemSound = async (sound: WindowsSystemSound) => {
+    setError('');
+    try {
+      await invoke('play_system_sound', { sound });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The Windows system sound could not be played.');
+    }
+  };
+
   const enableNotifications = async () => {
     setBusy(true);
     setError('');
@@ -243,6 +307,21 @@ export default function TauriDesktopSettings() {
       <label className="push-preference-row"><span>Informational events</span><input type="checkbox" checked={preferences.informationEnabled} disabled={busy || savingPreferences} onChange={event => void updateNotificationPreference('informationEnabled', event.target.checked)} /></label>
       <label className="push-preference-row"><span>Incident recoveries</span><input type="checkbox" checked={preferences.incidentRecoveryEnabled} disabled={busy || savingPreferences} onChange={event => void updateNotificationPreference('incidentRecoveryEnabled', event.target.checked)} /></label>
       <label className="push-preference-row"><span>Monitoring source outages and recoveries</span><input type="checkbox" checked={preferences.sourceHealthEnabled} disabled={busy || savingPreferences} onChange={event => void updateNotificationPreference('sourceHealthEnabled', event.target.checked)} /></label>
+    </div>
+    <div className="desktop-sound-settings">
+      <span className="field-label">WINDOWS SYSTEM SOUNDS</span>
+      <p>Sound preferences are stored on this Windows device. Windows notification settings and Do Not Disturb can still affect playback.</p>
+      <label className="push-preference-row"><span>Enable alert sounds</span><input type="checkbox" checked={soundPreferences.soundsEnabled} onChange={event => updateSoundPreference('soundsEnabled', event.target.checked)} /></label>
+      <label className="desktop-connection-field">Critical alert sound
+        <span className="desktop-sound-control"><select value={soundPreferences.criticalSound} onChange={event => updateSoundPreference('criticalSound', event.target.value as WindowsSystemSound)}>{soundOptions.map(sound => <option key={sound} value={sound}>{sound}</option>)}</select><button type="button" className="settings-action secondary" onClick={() => void testSystemSound(soundPreferences.criticalSound)}>Test</button></span>
+      </label>
+      <label className="desktop-connection-field">Warning alert sound
+        <span className="desktop-sound-control"><select value={soundPreferences.warningSound} onChange={event => updateSoundPreference('warningSound', event.target.value as WindowsSystemSound)}>{soundOptions.map(sound => <option key={sound} value={sound}>{sound}</option>)}</select><button type="button" className="settings-action secondary" onClick={() => void testSystemSound(soundPreferences.warningSound)}>Test</button></span>
+      </label>
+      <label className="push-preference-row"><span>Play a sound for recoveries</span><input type="checkbox" checked={soundPreferences.recoverySoundEnabled} onChange={event => updateSoundPreference('recoverySoundEnabled', event.target.checked)} /></label>
+      <label className="desktop-connection-field">Recovery sound
+        <span className="desktop-sound-control"><select value={soundPreferences.recoverySound} onChange={event => updateSoundPreference('recoverySound', event.target.value as WindowsSystemSound)}>{soundOptions.map(sound => <option key={sound} value={sound}>{sound}</option>)}</select><button type="button" className="settings-action secondary" onClick={() => void testSystemSound(soundPreferences.recoverySound)}>Test</button></span>
+      </label>
     </div>
     <div className="setting-row">
       <span>Native notification permission</span>

@@ -7,6 +7,42 @@ use tauri::{
 #[cfg(all(debug_assertions, windows))]
 use tauri_plugin_deep_link::DeepLinkExt;
 
+#[tauri::command]
+fn play_system_sound(sound: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Diagnostics::Debug::MessageBeep;
+
+        // Win32 MB_* values accepted by MessageBeep.
+        const MB_OK: u32 = 0x0000_0000;
+        const MB_ICONHAND: u32 = 0x0000_0010;
+        const MB_ICONQUESTION: u32 = 0x0000_0020;
+        const MB_ICONEXCLAMATION: u32 = 0x0000_0030;
+        const MB_ICONASTERISK: u32 = 0x0000_0040;
+
+        let sound_type = match sound.as_str() {
+            "Asterisk" => MB_ICONASTERISK,
+            "Beep" => MB_OK,
+            "Exclamation" => MB_ICONEXCLAMATION,
+            "Hand" => MB_ICONHAND,
+            "Question" => MB_ICONQUESTION,
+            _ => return Err("Unsupported Windows system sound.".to_string()),
+        };
+
+        let played = unsafe { MessageBeep(sound_type) };
+        if played == 0 {
+            return Err("Windows could not play the selected system sound.".to_string());
+        }
+        return Ok(());
+    }
+
+    #[cfg(not(windows))]
+    {
+        let _ = sound;
+        Err("System sounds are only supported by the Windows desktop application.".to_string())
+    }
+}
+
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
@@ -24,6 +60,7 @@ fn hide_main_window(app: &tauri::AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![play_system_sound])
         // The single-instance plugin must be registered before the deep-link plugin.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main_window(app);

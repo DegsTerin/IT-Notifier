@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { isTauri } from '@tauri-apps/api/core';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import {
   getPushNotificationPreferences,
   isMonitoringApiConfigured,
@@ -15,6 +15,51 @@ const defaultPreferences: PushNotificationPreferences = {
   incidentRecoveryEnabled: true,
   sourceHealthEnabled: true,
 };
+
+type WindowsSystemSound = 'Asterisk' | 'Beep' | 'Exclamation' | 'Hand' | 'Question';
+
+interface DesktopSoundPreferences {
+  soundsEnabled: boolean;
+  criticalSound: WindowsSystemSound;
+  warningSound: WindowsSystemSound;
+  recoverySound: WindowsSystemSound;
+  recoverySoundEnabled: boolean;
+}
+
+const defaultSoundPreferences: DesktopSoundPreferences = {
+  soundsEnabled: true,
+  criticalSound: 'Hand',
+  warningSound: 'Exclamation',
+  recoverySound: 'Asterisk',
+  recoverySoundEnabled: false,
+};
+
+function readDesktopSoundPreferences(): DesktopSoundPreferences {
+  try {
+    const value = window.localStorage.getItem('itnotifier.desktopSoundPreferences');
+    if (!value)
+      return defaultSoundPreferences;
+    const parsed = JSON.parse(value) as Partial<DesktopSoundPreferences>;
+    const allowedSounds: WindowsSystemSound[] = ['Asterisk', 'Beep', 'Exclamation', 'Hand', 'Question'];
+    if (typeof parsed.soundsEnabled !== 'boolean' ||
+        typeof parsed.recoverySoundEnabled !== 'boolean' ||
+        !allowedSounds.includes(parsed.criticalSound as WindowsSystemSound) ||
+        !allowedSounds.includes(parsed.warningSound as WindowsSystemSound) ||
+        !allowedSounds.includes(parsed.recoverySound as WindowsSystemSound))
+      return defaultSoundPreferences;
+    return parsed as DesktopSoundPreferences;
+  } catch {
+    return defaultSoundPreferences;
+  }
+}
+
+function playDesktopSound(sound: WindowsSystemSound | undefined, preferences: DesktopSoundPreferences) {
+  if (!sound || !preferences.soundsEnabled)
+    return;
+  void invoke('play_system_sound', { sound }).catch(() => {
+    // Native sound failure must not interrupt monitoring or notification delivery.
+  });
+}
 
 function readCachedPreferences(): PushNotificationPreferences {
   try {
@@ -101,8 +146,8 @@ export default function useDesktopNotifications(
       preferencePromise,
     ]).then(async ([notifications, savedPreferences]) => {
       preferences.current = savedPreferences;
-      if (!await notifications.isPermissionGranted())
-        return;
+      const soundPreferences = readDesktopSoundPreferences();
+      const notificationPermissionGranted = await notifications.isPermissionGranted();
 
       const isSeverityEnabled = (severity: string) => {
         switch (severity) {
@@ -127,20 +172,42 @@ export default function useDesktopNotifications(
           .filter(value => Boolean(value?.trim()))
           .join(': ');
 
-        notifications.sendNotification({
-          title: `${event.severity} alert ${action}: ${event.title}`,
-          body: body || 'An infrastructure monitoring event was recorded.',
-        });
+        if (notificationPermissionGranted) {
+          notifications.sendNotification({
+            title: `${event.severity} alert ${action}: ${event.title}`,
+            body: body || 'An infrastructure monitoring event was recorded.',
+          });
+        }
+
+        const sound = event.transition === 'Resolved'
+          ? (soundPreferences.recoverySoundEnabled ? soundPreferences.recoverySound : undefined)
+          : event.severity === 'Critical'
+            ? soundPreferences.criticalSound
+            : event.severity === 'Warning'
+              ? soundPreferences.warningSound
+              : undefined;
+        playDesktopSound(sound, soundPreferences);
       }
 
       for (const event of newSourceEvents) {
         if (!preferences.current.sourceHealthEnabled || !isSeverityEnabled(event.severity))
           continue;
         const action = event.transition === 'Recovered' ? 'recovered' : 'unavailable';
-        notifications.sendNotification({
-          title: `${event.severity} source ${action}: ${event.source}`,
-          body: event.message,
-        });
+        if (notificationPermissionGranted) {
+          notifications.sendNotification({
+            title: `${event.severity} source ${action}: ${event.source}`,
+            body: event.message,
+          });
+        }
+
+        const sound = event.transition === 'Recovered'
+          ? (soundPreferences.recoverySoundEnabled ? soundPreferences.recoverySound : undefined)
+          : event.severity === 'Critical'
+            ? soundPreferences.criticalSound
+            : event.severity === 'Warning'
+              ? soundPreferences.warningSound
+              : undefined;
+        playDesktopSound(sound, soundPreferences);
       }
     }).catch(() => {
       // Native notification failures must not interrupt dashboard updates.

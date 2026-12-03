@@ -34,6 +34,7 @@ The current configuration supports global notification and sound toggles, separa
 - The tray icon reflects overall status.
 - Closing the main window hides the application in the tray; the tray Exit command stops it.
 - Future desktop shell must preserve native notifications, tray context menu, sound preferences and optional startup.
+- The Tauri Windows shell maps Critical, Warning and optional Recovery transitions to the Windows system sound API. The user can select Asterisk, Beep, Exclamation, Hand or Question. The global sound switch is independent of toast permission. Sound choices are stored per Windows user and do not sync across devices.
 - Sound playback while the UI window is closed must be tested in the packaged application and normal signed-in user session. Do not run the app elevated.
 
 ### Android
