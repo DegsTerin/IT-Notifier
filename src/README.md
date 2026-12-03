@@ -167,3 +167,12 @@ The Worker records source availability transitions separately from alert inciden
 - The dashboard API exposes recent source health events separately from incident transitions.
 
 These events are now available for the notification policy. This change records and logs transitions; it does not yet dispatch Windows or Web Push notifications.
+
+
+## Web Push notifications
+
+The API and Worker support Web Push with VAPID. Configure `WebPush:PublicKey`, `WebPush:PrivateKey`, `WebPush:Subject` and `WebPush:SubscriptionEncryptionKey` in both processes. The encryption key must be Base64 for exactly 32 random bytes and must be identical in the API and Worker.
+
+The API stores subscriptions by OIDC subject and encrypts endpoint and key material with AES-256-GCM. The monitoring transaction writes incident/source events to the notification outbox. The Worker expands each event into per-device deliveries, retries transient failures up to 12 times and removes expired subscriptions after HTTP 404/410 responses.
+
+See [notification requirements](../docs/NOTIFICATIONS.md) and [security and access](../docs/SECURITY-AND-ACCESS.md) before deployment.
