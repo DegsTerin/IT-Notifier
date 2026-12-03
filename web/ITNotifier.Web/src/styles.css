@@ -261,3 +261,10 @@ button,select{font:inherit}button{cursor:pointer}button:focus-visible,select:foc
   .event-row time{max-width:92px;font-size:8px}
   .detail-list{max-height:none}
 }
+
+
+.environment-service{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--border);color:var(--secondary);font-size:9px}
+.environment-service:first-of-type{margin-top:5px}
+.environment-service .status-badge{flex:0 0 auto;padding:4px 6px;font-size:7px}
+.environment-grid:has(.empty-state){grid-template-columns:1fr}
+.environment-grid>.empty-state{min-height:180px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}

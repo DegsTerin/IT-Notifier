@@ -1,0 +1,54 @@
+name: IT-Notifier PWA validation
+
+on:
+  pull_request:
+    paths:
+      - "web/ITNotifier.Web/**"
+      - ".github/workflows/deploy-pwa.yml"
+      - ".github/workflows/pwa-validation.yml"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      pwa: ${{ steps.filter.outputs.pwa }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect PWA changes
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            pwa:
+              - 'web/ITNotifier.Web/**'
+              - '.github/workflows/deploy-pwa.yml'
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.pwa == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install PWA dependencies
+        working-directory: web/ITNotifier.Web
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check and build PWA
+        working-directory: web/ITNotifier.Web
+        run: npm run build

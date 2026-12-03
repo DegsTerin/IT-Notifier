@@ -16,6 +16,36 @@ export interface MonitoringSourceStatus {
   lastError: string | null;
 }
 
+export interface MonitoredServiceStatus {
+  name: string;
+  targetCount: number;
+  healthyTargetCount: number;
+  isAvailable: boolean;
+  status: 'UP' | 'DEGRADED' | 'DOWN' | 'UNKNOWN' | string;
+}
+
+export interface MonitoredEnvironmentStatus {
+  name: string;
+  targetCount: number;
+  healthyTargetCount: number;
+  services: MonitoredServiceStatus[];
+  isOnline: boolean;
+  isHealthy: boolean;
+  isDegraded: boolean;
+  unhealthyTargetCount: number;
+}
+
+export interface MonitoringInventorySnapshot {
+  isAvailable: boolean;
+  lastAttemptAt: string;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  environments: MonitoredEnvironmentStatus[];
+  onlineCount: number;
+  totalCount: number;
+  unhealthyTargetCount: number;
+}
+
 export interface MonitorAlert {
   fingerprint: string;
   title: string;
@@ -46,6 +76,7 @@ export interface MonitoringDashboardSnapshot {
   overallHealth: 'HEALTHY' | 'DEGRADED' | 'CRITICAL' | 'UNAVAILABLE' | 'UNKNOWN' | string;
   metrics: MonitoringMetrics;
   sources: MonitoringSourceStatus[];
+  inventory: MonitoringInventorySnapshot;
   activeAlerts: MonitorAlert[];
   recentEvents: IncidentEvent[];
 }
@@ -75,14 +106,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
 function validateSnapshot(value: unknown): MonitoringDashboardSnapshot {
   if (!isRecord(value) ||
       typeof value.generatedAt !== 'string' ||
       typeof value.overallHealth !== 'string' ||
       !isRecord(value.metrics) ||
+      !isRecord(value.inventory) ||
       !Array.isArray(value.sources) ||
       !Array.isArray(value.activeAlerts) ||
-      !Array.isArray(value.recentEvents)) {
+      !Array.isArray(value.recentEvents) ||
+      !Array.isArray(value.inventory.environments)) {
     throw new Error('The monitoring API returned an invalid dashboard response.');
   }
 
@@ -95,8 +132,39 @@ function validateSnapshot(value: unknown): MonitoringDashboardSnapshot {
   ] as const;
 
   for (const key of metricKeys) {
-    if (typeof value.metrics[key] !== 'number' || !Number.isFinite(value.metrics[key])) {
+    if (!isFiniteNumber(value.metrics[key])) {
       throw new Error('The monitoring API returned invalid metric values.');
+    }
+  }
+
+  if (typeof value.inventory.isAvailable !== 'boolean' ||
+      typeof value.inventory.lastAttemptAt !== 'string' ||
+      !isFiniteNumber(value.inventory.onlineCount) ||
+      !isFiniteNumber(value.inventory.totalCount) ||
+      !isFiniteNumber(value.inventory.unhealthyTargetCount) ||
+      (value.inventory.lastSuccessAt !== null && typeof value.inventory.lastSuccessAt !== 'string') ||
+      (value.inventory.lastError !== null && typeof value.inventory.lastError !== 'string')) {
+    throw new Error('The monitoring API returned invalid inventory metadata.');
+  }
+
+  for (const environment of value.inventory.environments) {
+    if (!isRecord(environment) ||
+        typeof environment.name !== 'string' ||
+        !isFiniteNumber(environment.targetCount) ||
+        !isFiniteNumber(environment.healthyTargetCount) ||
+        !Array.isArray(environment.services)) {
+      throw new Error('The monitoring API returned an invalid environment inventory.');
+    }
+
+    for (const service of environment.services) {
+      if (!isRecord(service) ||
+          typeof service.name !== 'string' ||
+          typeof service.status !== 'string' ||
+          typeof service.isAvailable !== 'boolean' ||
+          !isFiniteNumber(service.targetCount) ||
+          !isFiniteNumber(service.healthyTargetCount)) {
+        throw new Error('The monitoring API returned an invalid service inventory.');
+      }
     }
   }
 
