@@ -3,9 +3,20 @@ import {
   deletePushSubscription,
   getPushConfiguration,
   getPushSubscriptionCount,
+  getPushNotificationPreferences,
+  savePushNotificationPreferences,
   savePushSubscription,
   type PushConfiguration,
+  type PushNotificationPreferences,
 } from '../api/client';
+
+const defaultNotificationPreferences: PushNotificationPreferences = {
+  criticalEnabled: true,
+  warningEnabled: true,
+  informationEnabled: true,
+  incidentRecoveryEnabled: true,
+  sourceHealthEnabled: true,
+};
 
 function decodeApplicationServerKey(value: string): Uint8Array {
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
@@ -20,6 +31,8 @@ export default function PushPreferences() {
   const [subscribed, setSubscribed] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default');
   const [count, setCount] = useState<number | null>(null);
+  const [preferences, setPreferences] = useState<PushNotificationPreferences>(defaultNotificationPreferences);
+  const [savingPreferences, setSavingPreferences] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
 
@@ -48,8 +61,12 @@ export default function PushPreferences() {
       const config = await getPushConfiguration();
       setConfiguration(config);
       if (config.enabled) {
-        const result = await getPushSubscriptionCount();
+        const [result, savedPreferences] = await Promise.all([
+          getPushSubscriptionCount(),
+          getPushNotificationPreferences(),
+        ]);
         setCount(result.count);
+        setPreferences(savedPreferences);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Push notification status could not be loaded.');
@@ -100,6 +117,25 @@ export default function PushPreferences() {
     }
   };
 
+  const updatePreference = async (
+    key: keyof PushNotificationPreferences,
+    checked: boolean,
+  ) => {
+    const previous = preferences;
+    const next = { ...previous, [key]: checked };
+    setPreferences(next);
+    setSavingPreferences(true);
+    setError('');
+    try {
+      await savePushNotificationPreferences(next);
+    } catch (cause) {
+      setPreferences(previous);
+      setError(cause instanceof Error ? cause.message : 'Notification preferences could not be saved.');
+    } finally {
+      setSavingPreferences(false);
+    }
+  };
+
   const disable = async () => {
     setBusy(true);
     setError('');
@@ -140,6 +176,14 @@ export default function PushPreferences() {
     </div>
     {error && <p className="push-preferences-error" role="alert">{error}</p>}
     {!configuration?.enabled && !busy && <p className="push-preferences-hint">The backend has not been configured with VAPID keys and subscription encryption.</p>}
+    {configuration?.enabled && <div className="push-preference-list">
+      <p>Account-wide filters apply to all registered devices.</p>
+      <label className="push-preference-row"><span>Critical incidents</span><input type="checkbox" checked={preferences.criticalEnabled} disabled={busy || savingPreferences} onChange={event => void updatePreference('criticalEnabled', event.target.checked)} /></label>
+      <label className="push-preference-row"><span>Warning incidents</span><input type="checkbox" checked={preferences.warningEnabled} disabled={busy || savingPreferences} onChange={event => void updatePreference('warningEnabled', event.target.checked)} /></label>
+      <label className="push-preference-row"><span>Informational events</span><input type="checkbox" checked={preferences.informationEnabled} disabled={busy || savingPreferences} onChange={event => void updatePreference('informationEnabled', event.target.checked)} /></label>
+      <label className="push-preference-row"><span>Incident recoveries</span><input type="checkbox" checked={preferences.incidentRecoveryEnabled} disabled={busy || savingPreferences} onChange={event => void updatePreference('incidentRecoveryEnabled', event.target.checked)} /></label>
+      <label className="push-preference-row"><span>Monitoring source outages and recoveries</span><input type="checkbox" checked={preferences.sourceHealthEnabled} disabled={busy || savingPreferences} onChange={event => void updatePreference('sourceHealthEnabled', event.target.checked)} /></label>
+    </div>}
     <div className="push-preferences-actions">
       {subscribed
         ? <button type="button" className="settings-action secondary" onClick={() => void disable()} disabled={busy}>Disable on this device</button>
