@@ -18,11 +18,24 @@ if (string.IsNullOrWhiteSpace(connectionString))
 var apiUrls = builder.Configuration["Api:Urls"] ?? "http://127.0.0.1:5080";
 builder.WebHost.UseUrls(apiUrls);
 
+var allowedOrigins = (builder.Configuration["Api:AllowedOrigins"] ?? string.Empty)
+    .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+if (allowedOrigins.Length > 0)
+{
+    builder.Services.AddCors(options => options.AddPolicy("PwaLocalDevelopment", policy =>
+        policy.WithOrigins(allowedOrigins)
+            .WithMethods("GET", "OPTIONS")
+            .WithHeaders("Accept")));
+}
+
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<PostgresDatabaseMigrator>();
 builder.Services.AddScoped<IMonitoringReadRepository, PostgresMonitoringReadRepository>();
 
 var app = builder.Build();
+
+if (allowedOrigins.Length > 0)
+    app.UseCors("PwaLocalDevelopment");
 
 app.UseExceptionHandler(handler => handler.Run(async context =>
 {
