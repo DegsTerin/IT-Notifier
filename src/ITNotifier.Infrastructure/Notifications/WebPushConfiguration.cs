@@ -37,10 +37,37 @@ public sealed record WebPushConfiguration(
             throw new InvalidOperationException(
                 "WebPush:Subject must be a mailto: or HTTPS URL.");
 
+        if (!IsBase64UrlKey(publicKey, 65, requireUncompressedPoint: true) ||
+            !IsBase64UrlKey(privateKey, 32))
+            throw new InvalidOperationException(
+                "WebPush:PublicKey and WebPush:PrivateKey must be valid URL-safe Base64 P-256 VAPID keys.");
+
         if (requireEncryptionKey && string.IsNullOrWhiteSpace(encryptionKey))
             throw new InvalidOperationException(
                 "WebPush:SubscriptionEncryptionKey must be configured when Web Push is enabled.");
 
         return new WebPushConfiguration(publicKey, privateKey, subject, encryptionKey ?? string.Empty);
+    }
+
+    private static bool IsBase64UrlKey(
+        string value,
+        int expectedLength,
+        bool requireUncompressedPoint = false)
+    {
+        if (value.Any(character => !(char.IsAsciiLetterOrDigit(character) || character is '-' or '_')))
+            return false;
+
+        try
+        {
+            var base64 = value.Replace('-', '+').Replace('_', '/');
+            base64 = base64.PadRight((base64.Length + 3) / 4 * 4, '=');
+            var bytes = Convert.FromBase64String(base64);
+            return bytes.Length == expectedLength &&
+                   (!requireUncompressedPoint || bytes[0] == 0x04);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 }
