@@ -63,6 +63,14 @@ function formatDate(value: string | null | undefined): string {
     : date.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
+function latestSourceAttempt(snapshot: MonitoringDashboardSnapshot | null): string | null {
+  if (!snapshot || snapshot.sources.length === 0) return null;
+  return snapshot.sources
+    .map(source => source.lastAttemptAt)
+    .filter(value => !Number.isNaN(new Date(value).getTime()))
+    .sort((left, right) => new Date(right).getTime() - new Date(left).getTime())[0] ?? null;
+}
+
 function severityTone(severity: string): string {
   switch (severity.toLowerCase()) {
     case 'critical': return 'critical';
@@ -280,7 +288,7 @@ export default function App() {
       <main className="main-content">
         <header className="page-heading">
           <div><h1>{pages[page].title}</h1><p>{pages[page].subtitle}</p></div>
-          <span className="last-refresh">Last checked: {snapshot ? formatDate(snapshot.generatedAt) : 'Waiting for first response'}</span>
+          <span className="last-refresh">Last checked: {formatDate(latestSourceAttempt(snapshot))}</span>
         </header>
 
         {page === 'overview' && <div className="overview-page">
