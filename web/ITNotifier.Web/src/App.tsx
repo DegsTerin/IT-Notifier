@@ -132,6 +132,26 @@ function SourcePanel({ source, brand }: { source?: MonitoringSourceStatus; brand
   </article>;
 }
 
+function SqlServerSourcePanel({ source }: { source?: MonitoringSourceStatus }) {
+  const label = source ? (source.isAvailable ? 'ONLINE' : 'UNAVAILABLE') : 'WAITING';
+  const tone = source?.isAvailable ? 'healthy' : source ? 'critical' : 'unknown';
+
+  return <article className="detail-panel source-panel">
+    <header>
+      <div className="source-title">
+        <span className="platform-mark windows"><Icon name="database" size={20} /></span>
+        <span><h2>Microsoft SQL Server</h2><p>Windows Database Engine service</p></span>
+      </div>
+      <Status label={label} tone={tone} />
+    </header>
+    <span className="field-label">SERVICE HEALTH</span>
+    <div className="source-detail-row"><span>Last attempt</span><strong>{formatDate(source?.lastAttemptAt)}</strong></div>
+    <div className="source-detail-row"><span>Last successful poll</span><strong>{formatDate(source?.lastSuccessAt)}</strong></div>
+    {source?.lastError && <p className="source-error">{source.lastError}</p>}
+    {!source && <p>SQL Server status will appear after the backend completes its first monitoring cycle.</p>}
+  </article>;
+}
+
 function EnvironmentCard({ environment, stale }: { environment: MonitoredEnvironmentStatus; stale: boolean }) {
   const name = environment.name;
   const lowerName = name.toLowerCase();
@@ -399,6 +419,7 @@ export default function App() {
         {page === 'sources' && <section className="source-grid">
           <SourcePanel source={getSource('Prometheus')} brand="prometheus" />
           <SourcePanel source={getSource('Grafana')} brand="grafana" />
+          <SqlServerSourcePanel source={getSource('Microsoft SQL Server')} />
           <article className="detail-panel polling-panel"><span className="field-label">POLLING CONFIGURATION</span><h2>Monitoring refresh</h2><p>Worker polling interval: 15 seconds by default. The API returns the last attempt, last successful poll and latest error for each source.</p></article>
         </section>}
 

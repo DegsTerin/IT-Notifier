@@ -141,3 +141,15 @@ The Worker also polls Prometheus target metadata independently from alert pollin
 The dashboard snapshot now includes inventory, with environment and service counts, status and freshness metadata. The PWA renders these values in the Infrastructure footprint section. It does not invent environment counts while the first successful inventory poll is pending.
 
 The Worker uses the same Monitoring__Prometheus__BaseUrl setting as the Prometheus alert adapter. No additional credentials are required for the Prometheus targets and instant-query endpoints.
+
+
+## Microsoft SQL Server service monitoring
+
+The Worker monitors the Windows SQL Server Database Engine service (MSSQLSERVER) through the Prometheus metric `windows_service_state{service="MSSQLSERVER",state="running"}`.
+
+- A value of 1 means the service is running.
+- A value of 0 creates a Critical incident and records the service as DOWN.
+- A missing or invalid metric marks the source and service state as UNKNOWN. It is never interpreted as healthy.
+- The Windows environment inventory includes the Microsoft SQL Server service when the Windows target or service metric is available.
+
+This preserves the existing WPF behaviour and sends SQL Server transitions through the same incident lifecycle and PostgreSQL event history as Prometheus and Grafana alerts.
