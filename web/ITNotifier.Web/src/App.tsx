@@ -7,7 +7,7 @@ import {
   type IncidentEvent,
   type MonitorAlert,
   type MonitoringDashboardSnapshot,
-  type MonitoringEnvironmentStatus,
+  type MonitoredEnvironmentStatus,
   type MonitoringSourceStatus,
 } from './api/client';
 
