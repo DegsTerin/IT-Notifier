@@ -34,7 +34,7 @@ The target architecture is now being implemented incrementally:
 
 The backend and PWA work is being delivered through draft pull requests. The WPF application remains intact until the Tauri replacement reaches feature parity. GitHub Pages does not host the API, Worker or database.
 
-See [the WSL2 backend deployment guide](docs/deployment/wsl2-backend.md) for the deployment template and its network/security requirements. See [the Tauri desktop guide](desktop/ITNotifier.Tauri/README.md) for Windows build and runtime requirements.
+See [the WSL2 backend deployment guide](docs/deployment/wsl2-backend.md) for the deployment template and its network/security requirements. See [the Tauri desktop guide](desktop/ITNotifier.Tauri/README.md) for Windows build and runtime requirements. The [Tauri Windows acceptance plan](docs/validation/tauri-windows-acceptance.md) defines the required migration checks.
 
 ## Windows application
 
