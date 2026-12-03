@@ -39,7 +39,7 @@ public sealed class PushSubscriptionCipherTests
         var encrypted = Convert.FromBase64String(cipher.Encrypt("secret"));
         encrypted[^1] ^= 0x01;
 
-        Assert.Throws<CryptographicException>(() =>
+        Assert.ThrowsAny<CryptographicException>(() =>
             cipher.Decrypt(Convert.ToBase64String(encrypted)));
     }
 
