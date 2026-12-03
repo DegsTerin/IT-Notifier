@@ -176,3 +176,6 @@ The API and Worker support Web Push with VAPID. Configure `WebPush:PublicKey`, `
 The API stores subscriptions by OIDC subject and encrypts endpoint and key material with AES-256-GCM. The monitoring transaction writes incident/source events to the notification outbox. The Worker expands each event into per-device deliveries, retries transient failures up to 12 times and removes expired subscriptions after HTTP 404/410 responses.
 
 See [notification requirements](../docs/NOTIFICATIONS.md) and [security and access](../docs/SECURITY-AND-ACCESS.md) before deployment.
+
+
+Push notification filters are stored per OIDC subject in `push_notification_preferences`. The API derives the owner from the authenticated identity. The Worker applies severity, incident-recovery and source-health filters when creating per-device delivery rows. Missing preference rows use all-enabled defaults.

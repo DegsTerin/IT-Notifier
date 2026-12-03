@@ -320,3 +320,22 @@ export function savePushSubscription(subscription: PushSubscription): Promise<vo
 export function deletePushSubscription(endpoint: string): Promise<void> {
   return pushRequest<void>('subscriptions', 'DELETE', { endpoint });
 }
+
+
+export interface PushNotificationPreferences {
+  criticalEnabled: boolean;
+  warningEnabled: boolean;
+  informationEnabled: boolean;
+  incidentRecoveryEnabled: boolean;
+  sourceHealthEnabled: boolean;
+}
+
+export function getPushNotificationPreferences(): Promise<PushNotificationPreferences> {
+  return pushRequest<PushNotificationPreferences>('preferences');
+}
+
+export function savePushNotificationPreferences(
+  preferences: PushNotificationPreferences,
+): Promise<void> {
+  return pushRequest<void>('preferences', 'PUT', preferences);
+}

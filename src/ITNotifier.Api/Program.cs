@@ -40,7 +40,7 @@ if (allowedOrigins.Length > 0)
 {
     builder.Services.AddCors(options => options.AddPolicy("BrowserClients", policy =>
         policy.WithOrigins(allowedOrigins)
-            .WithMethods("GET", "POST", "DELETE", "OPTIONS")
+            .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
             .WithHeaders("Accept", "Authorization", "Content-Type")));
 }
 
@@ -74,6 +74,7 @@ if (webPushConfiguration is not null)
     builder.Services.AddSingleton(webPushConfiguration);
     builder.Services.AddSingleton(new PushSubscriptionCipher(webPushConfiguration.SubscriptionEncryptionKey));
     builder.Services.AddScoped<PostgresPushSubscriptionStore>();
+    builder.Services.AddScoped<PostgresPushNotificationPreferencesStore>();
 }
 
 var app = builder.Build();
@@ -223,6 +224,47 @@ api.MapDelete("/push/subscriptions", async (
     return Results.NoContent();
 });
 
+api.MapGet("/push/preferences", async (
+    ClaimsPrincipal principal,
+    IServiceProvider services,
+    CancellationToken cancellationToken) =>
+{
+    var store = services.GetService<PostgresPushNotificationPreferencesStore>();
+    if (store is null)
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+    var ownerId = GetPushOwnerId(principal, authenticationEnabled);
+    if (ownerId is null)
+        return Results.Unauthorized();
+
+    var preferences = await store.GetAsync(ownerId, cancellationToken);
+    return Results.Ok(preferences);
+});
+
+api.MapPut("/push/preferences", async (
+    PushNotificationPreferencesRequest request,
+    ClaimsPrincipal principal,
+    IServiceProvider services,
+    CancellationToken cancellationToken) =>
+{
+    var store = services.GetService<PostgresPushNotificationPreferencesStore>();
+    if (store is null)
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+    var ownerId = GetPushOwnerId(principal, authenticationEnabled);
+    if (ownerId is null)
+        return Results.Unauthorized();
+
+    var preferences = new PushNotificationPreferences(
+        request.CriticalEnabled,
+        request.WarningEnabled,
+        request.InformationEnabled,
+        request.IncidentRecoveryEnabled,
+        request.SourceHealthEnabled);
+    await store.SaveAsync(ownerId, preferences, cancellationToken);
+    return Results.NoContent();
+});
+
 app.Run();
 
 static string? GetPushOwnerId(ClaimsPrincipal principal, bool authenticationEnabled)
@@ -299,6 +341,13 @@ public sealed record PushSubscriptionRequest(
 public sealed record PushSubscriptionKeys(string P256dh, string Auth);
 
 public sealed record PushSubscriptionDeleteRequest(string Endpoint);
+
+public sealed record PushNotificationPreferencesRequest(
+    bool CriticalEnabled,
+    bool WarningEnabled,
+    bool InformationEnabled,
+    bool IncidentRecoveryEnabled,
+    bool SourceHealthEnabled);
 
 public partial class Program
 {

@@ -56,3 +56,6 @@ The Preferences page can enable or disable push notifications for the current br
 The generated Workbox service worker imports `public/push-handler.js` to display background notifications and open the application when the user selects one.
 
 Push notifications require HTTPS, except for browser loopback development. On iOS/iPadOS, install the PWA on the Home Screen and grant notification permission. Delivery is controlled by browser and operating-system policies.
+
+
+The Preferences page also supports account-wide push filters for critical, warning and informational events, incident recoveries, and monitoring-source availability. Changes apply to every device registered to the signed-in account.

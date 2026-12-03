@@ -57,6 +57,7 @@ public sealed class PostgresPushSubscriptionStoreTests
             DELETE FROM notification_deliveries;
             DELETE FROM notification_outbox;
             DELETE FROM push_subscriptions;
+            DELETE FROM push_notification_preferences;
             """,
             connection);
         await command.ExecuteNonQueryAsync();
