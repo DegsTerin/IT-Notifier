@@ -120,7 +120,8 @@ public sealed class SqliteIncidentHistoryImporter(NpgsqlDataSource dataSource)
         {
             DataSource = fullPath,
             Mode = SqliteOpenMode.ReadOnly,
-            Cache = SqliteCacheMode.Private
+            Cache = SqliteCacheMode.Private,
+            Pooling = false
         }.ToString());
 
         return connection;
@@ -178,8 +179,8 @@ public sealed class SqliteIncidentHistoryImporter(NpgsqlDataSource dataSource)
         if (reader.IsDBNull(ordinal))
             throw new InvalidDataException($"SQLite column '{column}' cannot be NULL.");
 
-        var value = reader.GetString(ordinal).Trim();
-        if (value.Length == 0 || value.Length > maxLength)
+        var value = reader.GetString(ordinal);
+        if (string.IsNullOrWhiteSpace(value) || value.Length > maxLength)
         {
             throw new InvalidDataException(
                 $"SQLite column '{column}' must contain between 1 and {maxLength} characters.");
