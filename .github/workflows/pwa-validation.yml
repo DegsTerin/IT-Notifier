@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   build:
+    if: ${{ hashFiles('web/ITNotifier.Web/package.json') != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
