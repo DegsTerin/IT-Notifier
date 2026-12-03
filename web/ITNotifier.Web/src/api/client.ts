@@ -1,3 +1,5 @@
+import { getAccessToken, isOidcConfigured } from '../auth/oidc';
+
 export type ApiConnectionState = 'not-configured' | 'connecting' | 'connected' | 'unavailable';
 
 export interface MonitoringMetrics {
@@ -91,9 +93,19 @@ if (rawBaseUrl) {
     if (!['http:', 'https:'].includes(parsed.protocol) ||
         parsed.username.length > 0 ||
         parsed.password.length > 0) {
-      throw new Error('Invalid API URL.');
+      throw new Error('VITE_API_BASE_URL must be an absolute HTTP(S) URL without credentials.');
     }
-    configuredBaseUrl = parsed.toString().replace(/\/+$/, '');
+
+    const isLoopback = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(parsed.hostname) ||
+      parsed.hostname.endsWith('.localhost');
+
+    if (!isLoopback && parsed.protocol !== 'https:') {
+      configurationError = 'Remote monitoring APIs must use HTTPS.';
+    } else if (!isLoopback && !isOidcConfigured) {
+      configurationError = 'Remote monitoring APIs require OpenID Connect configuration.';
+    } else {
+      configuredBaseUrl = parsed.toString().replace(/\/+$/, '');
+    }
   } catch {
     configurationError = 'VITE_API_BASE_URL must be an absolute HTTP(S) URL without credentials.';
   }
@@ -185,11 +197,20 @@ export async function getMonitoringSnapshot(
   signal?.addEventListener('abort', abortFromCaller, { once: true });
 
   try {
+    const accessToken = await getAccessToken();
+    if (isOidcConfigured && !accessToken) {
+      throw new Error('Sign in to access monitoring data.');
+    }
+
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (accessToken)
+      headers.Authorization = `Bearer ${accessToken}`;
+
     const response = await fetch(
       `${configuredBaseUrl}/api/v1/monitoring/snapshot`,
       {
         method: 'GET',
-        headers: { Accept: 'application/json' },
+        headers,
         cache: 'no-store',
         credentials: 'omit',
         signal: controller.signal,
