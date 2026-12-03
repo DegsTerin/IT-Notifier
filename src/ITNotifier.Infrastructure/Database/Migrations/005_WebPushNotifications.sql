@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS push_subscriptions
 (
     subscription_id uuid PRIMARY KEY,
     owner_id text NOT NULL,
-    endpoint_hash char(64) NOT NULL UNIQUE,
+    endpoint_hash varchar(64) NOT NULL UNIQUE,
     endpoint_ciphertext text NOT NULL,
     p256dh_ciphertext text NOT NULL,
     auth_ciphertext text NOT NULL,
