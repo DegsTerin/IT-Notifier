@@ -73,8 +73,8 @@ if (webPushConfiguration is not null)
 {
     builder.Services.AddSingleton(webPushConfiguration);
     builder.Services.AddSingleton(new PushSubscriptionCipher(webPushConfiguration.SubscriptionEncryptionKey));
-    builder.Services.AddScoped<PostgresPushSubscriptionStore>();
 }
+builder.Services.AddScoped<PostgresPushSubscriptionStore>();
 
 var app = builder.Build();
 
