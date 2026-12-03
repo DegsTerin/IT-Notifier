@@ -123,6 +123,7 @@ public sealed class PostgresAlertSnapshotProcessorTests
             CancellationToken.None);
         Assert.Equal("Recovered", Assert.Single(recovery.SourceHealthChanges ?? []).Transition);
         Assert.Equal(2, await CountSourceHealthEventsAsync(dataSource));
+        Assert.Equal(2, await CountNotificationOutboxAsync(dataSource));
     }
 
     private static async Task ResetDatabaseAsync(NpgsqlDataSource dataSource)
