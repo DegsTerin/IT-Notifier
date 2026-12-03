@@ -117,3 +117,21 @@ Do not publish the API until all of the following are configured:
 6. Production secrets supplied outside the repository.
 
 This PR adds authentication support and secure configuration checks. It does not provision an identity provider, create production credentials or expose the API publicly.
+
+
+## Web Push secrets
+
+The Web Push API and Worker require the same configuration:
+
+- `WebPush:PublicKey`: public VAPID key. The API returns this value to the authenticated PWA.
+- `WebPush:PrivateKey`: private VAPID key. Keep it server-side.
+- `WebPush:Subject`: `mailto:` or HTTPS contact URI.
+- `WebPush:SubscriptionEncryptionKey`: Base64-encoded 32-byte AES-256-GCM key.
+
+The API encrypts each subscription endpoint, P-256 key and authentication secret before writing it to PostgreSQL. Do not log subscription payloads. Restrict database access to the API and Worker service identities.
+
+The API validates HTTPS subscription endpoints against known browser push-service hostnames. It does not fetch subscription URLs. The Worker sends encrypted Web Push payloads to those endpoints.
+
+The VAPID private key and subscription encryption key must be supplied through the deployment secret manager. The API and Worker must use the same encryption key. Back it up securely. If it is lost, existing stored subscriptions cannot be decrypted. Do not rotate it without a migration that decrypts and re-encrypts all active subscriptions.
+
+The VAPID public key is not a secret. Do not expose the private key or encryption key through API responses, frontend environment variables, build artefacts or GitHub Pages.
