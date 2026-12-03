@@ -88,7 +88,7 @@ try
     return 0;
 }
 catch (Exception exception) when (
-    exception is IOException or UnauthorizedAccessException or InvalidDataException or
+    exception is IOException or UnauthorizedAccessException or
     SqliteException or NpgsqlException or InvalidOperationException or ArgumentException)
 {
     Console.Error.WriteLine($"History import failed: {exception.Message}");
