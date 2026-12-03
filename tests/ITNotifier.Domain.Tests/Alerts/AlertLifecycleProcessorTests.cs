@@ -181,6 +181,46 @@ public sealed class AlertLifecycleProcessorTests
         Assert.Contains("Grafana", secondSourceAppears.State.BaselinedSources);
     }
 
+    [Fact]
+    public void Reprocessing_the_same_transition_at_the_same_instant_produces_the_same_idempotency_key()
+    {
+        var baseline = _processor.Apply(
+            AlertProcessingState.Empty,
+            [Available("Prometheus")],
+            Now);
+        var snapshot = new[]
+        {
+            Available("Prometheus", Alert("stable-event", AlertSeverity.Critical))
+        };
+        var occurredAt = Now.AddSeconds(15);
+
+        var first = _processor.Apply(baseline.State, snapshot, occurredAt);
+        var retry = _processor.Apply(baseline.State, snapshot, occurredAt);
+
+        var firstEvent = Assert.Single(first.Snapshot.Changes);
+        var retryEvent = Assert.Single(retry.Snapshot.Changes);
+        Assert.Equal(firstEvent.EventKey, retryEvent.EventKey);
+        Assert.Equal(64, firstEvent.EventKey.Length);
+    }
+
+    [Fact]
+    public void Source_identity_is_case_insensitive_when_replacing_a_successful_snapshot()
+    {
+        var baseline = _processor.Apply(
+            AlertProcessingState.Empty,
+            [Available("Prometheus", Alert("case-test", AlertSeverity.Warning))],
+            Now);
+
+        var updated = _processor.Apply(
+            baseline.State,
+            [Available("prometheus", Alert("case-test", AlertSeverity.Critical))],
+            Now.AddSeconds(15));
+
+        var sourceAlert = Assert.Single(updated.State.SourceAlerts);
+        Assert.Equal("prometheus", sourceAlert.Source);
+        Assert.Equal(AlertSeverity.Critical, Assert.Single(updated.Snapshot.ActiveAlerts).Severity);
+    }
+
     private static AlertSourceSnapshot Available(string source, params MonitorAlert[] alerts) =>
         new(source, true, alerts, null);
 
