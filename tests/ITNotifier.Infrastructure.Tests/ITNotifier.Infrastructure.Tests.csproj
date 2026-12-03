@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ITNotifier.Infrastructure\ITNotifier.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\ITNotifier.Api\ITNotifier.Api.csproj" />
   </ItemGroup>
 </Project>

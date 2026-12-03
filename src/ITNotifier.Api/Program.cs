@@ -1,8 +1,9 @@
 using System.Text.Json.Serialization;
+using ITNotifier.Api.Security;
 using ITNotifier.Application.Monitoring;
 using ITNotifier.Infrastructure.Database;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,19 +17,49 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "ConnectionStrings:ITNotifier must be configured before the API can start.");
 }
 
-// The API binds to loopback by default. Do not expose it through a reverse proxy
-// or a public interface until authentication and HTTPS are configured.
+var authenticationEnabled = builder.Configuration.GetValue<bool>("Authentication:Enabled");
+var authority = builder.Configuration["Authentication:Authority"];
+var audience = builder.Configuration["Authentication:Audience"];
 var apiUrls = builder.Configuration["Api:Urls"] ?? "http://127.0.0.1:5080";
-builder.WebHost.UseUrls(apiUrls);
-
 var allowedOrigins = (builder.Configuration["Api:AllowedOrigins"] ?? string.Empty)
     .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+ApiSecurityConfigurationValidator.Validate(
+    authenticationEnabled,
+    builder.Environment.IsDevelopment(),
+    apiUrls,
+    authority,
+    audience,
+    allowedOrigins);
+
+builder.WebHost.UseUrls(apiUrls);
+
 if (allowedOrigins.Length > 0)
 {
-    builder.Services.AddCors(options => options.AddPolicy("PwaLocalDevelopment", policy =>
+    builder.Services.AddCors(options => options.AddPolicy("BrowserClients", policy =>
         policy.WithOrigins(allowedOrigins)
             .WithMethods("GET", "OPTIONS")
-            .WithHeaders("Accept")));
+            .WithHeaders("Accept", "Authorization")));
+}
+
+if (authenticationEnabled)
+{
+    builder.Services
+        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            options.Authority = authority!;
+            options.Audience = audience!;
+            options.RequireHttpsMetadata = true;
+            options.MapInboundClaims = false;
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                NameClaimType = "preferred_username",
+                RoleClaimType = "roles"
+            };
+        });
+
+    builder.Services.AddAuthorization();
 }
 
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
@@ -36,9 +67,6 @@ builder.Services.AddSingleton<PostgresDatabaseMigrator>();
 builder.Services.AddScoped<IMonitoringReadRepository, PostgresMonitoringReadRepository>();
 
 var app = builder.Build();
-
-if (allowedOrigins.Length > 0)
-    app.UseCors("PwaLocalDevelopment");
 
 app.UseExceptionHandler(handler => handler.Run(async context =>
 {
@@ -49,6 +77,15 @@ app.UseExceptionHandler(handler => handler.Run(async context =>
         message = "Monitoring data is temporarily unavailable."
     });
 }));
+
+if (allowedOrigins.Length > 0)
+    app.UseCors("BrowserClients");
+
+if (authenticationEnabled)
+{
+    app.UseAuthentication();
+    app.UseAuthorization();
+}
 
 // Ensure the API can start independently of the Worker startup order.
 await app.Services.GetRequiredService<PostgresDatabaseMigrator>()
@@ -68,7 +105,11 @@ app.MapGet("/health/ready", async (
     return Results.Ok(new { status = "ready", database = "available" });
 });
 
-app.MapGet("/api/v1/monitoring/snapshot", async (
+var api = app.MapGroup("/api/v1");
+if (authenticationEnabled)
+    api.RequireAuthorization();
+
+api.MapGet("/monitoring/snapshot", async (
     IMonitoringReadRepository repository,
     CancellationToken cancellationToken) =>
 {
@@ -76,7 +117,7 @@ app.MapGet("/api/v1/monitoring/snapshot", async (
     return Results.Ok(snapshot);
 });
 
-app.MapGet("/api/v1/alerts", async (
+api.MapGet("/alerts", async (
     IMonitoringReadRepository repository,
     CancellationToken cancellationToken) =>
 {
@@ -84,7 +125,7 @@ app.MapGet("/api/v1/alerts", async (
     return Results.Ok(snapshot.ActiveAlerts);
 });
 
-app.MapGet("/api/v1/incidents", async (
+api.MapGet("/incidents", async (
     int? limit,
     IMonitoringReadRepository repository,
     CancellationToken cancellationToken) =>
@@ -94,7 +135,7 @@ app.MapGet("/api/v1/incidents", async (
     return Results.Ok(snapshot.RecentEvents);
 });
 
-app.MapGet("/api/v1/sources", async (
+api.MapGet("/sources", async (
     IMonitoringReadRepository repository,
     CancellationToken cancellationToken) =>
 {
