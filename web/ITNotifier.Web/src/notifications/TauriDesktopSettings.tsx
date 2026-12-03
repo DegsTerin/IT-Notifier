@@ -1,10 +1,42 @@
 import { useCallback, useEffect, useState } from 'react';
+import {
+  getPushNotificationPreferences,
+  isMonitoringApiConfigured,
+  savePushNotificationPreferences,
+  type PushNotificationPreferences,
+} from '../api/client';
 import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart';
 import {
   isPermissionGranted,
   requestPermission,
   sendNotification,
 } from '@tauri-apps/plugin-notification';
+
+const defaultNotificationPreferences: PushNotificationPreferences = {
+  criticalEnabled: true,
+  warningEnabled: true,
+  informationEnabled: true,
+  incidentRecoveryEnabled: true,
+  sourceHealthEnabled: true,
+};
+
+function readCachedNotificationPreferences(): PushNotificationPreferences {
+  try {
+    const value = window.localStorage.getItem('itnotifier.notificationPreferences');
+    if (!value)
+      return defaultNotificationPreferences;
+    const parsed = JSON.parse(value) as Partial<PushNotificationPreferences>;
+    if (typeof parsed.criticalEnabled !== 'boolean' ||
+        typeof parsed.warningEnabled !== 'boolean' ||
+        typeof parsed.informationEnabled !== 'boolean' ||
+        typeof parsed.incidentRecoveryEnabled !== 'boolean' ||
+        typeof parsed.sourceHealthEnabled !== 'boolean')
+      return defaultNotificationPreferences;
+    return parsed as PushNotificationPreferences;
+  } catch {
+    return defaultNotificationPreferences;
+  }
+}
 
 export default function TauriDesktopSettings() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
@@ -30,6 +62,17 @@ export default function TauriDesktopSettings() {
       ]);
       setNotificationsEnabled(permission);
       setAutostartEnabled(autostart);
+      if (isMonitoringApiConfigured) {
+        try {
+          const saved = await getPushNotificationPreferences();
+          setPreferences(saved);
+          window.localStorage.setItem('itnotifier.notificationPreferences', JSON.stringify(saved));
+        } catch {
+          setPreferences(readCachedNotificationPreferences());
+        }
+      } else {
+        setPreferences(readCachedNotificationPreferences());
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Desktop settings could not be loaded.');
     } finally {
@@ -40,6 +83,33 @@ export default function TauriDesktopSettings() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const updateNotificationPreference = async (
+    key: keyof PushNotificationPreferences,
+    checked: boolean,
+  ) => {
+    const previous = preferences;
+    const next = { ...previous, [key]: checked };
+    setPreferences(next);
+    setSavingPreferences(true);
+    setError('');
+
+    try {
+      window.localStorage.setItem('itnotifier.notificationPreferences', JSON.stringify(next));
+      if (isMonitoringApiConfigured)
+        await savePushNotificationPreferences(next);
+      else
+        setError('These preferences are stored on this device only. Configure the backend to sync them across devices.');
+    } catch (cause) {
+      setPreferences(previous);
+      window.localStorage.setItem('itnotifier.notificationPreferences', JSON.stringify(previous));
+      setError(cause instanceof Error
+        ? cause.message
+        : 'Notification preferences could not be saved to the backend.');
+    } finally {
+      setSavingPreferences(false);
+    }
+  };
 
   const saveConnectionSettings = () => {
     setError('');
@@ -163,6 +233,14 @@ export default function TauriDesktopSettings() {
       <label className="desktop-connection-field">Scopes<input type="text" value={oidcScope} onChange={event => setOidcScope(event.target.value)} placeholder="openid profile email" autoComplete="off" /></label>
       <p className="push-preferences-hint">The API URL must be an origin without /api/v1. Use HTTPS for remote endpoints. The desktop redirect URI is it-notifier://auth/callback.</p>
       <button type="button" className="settings-action" onClick={saveConnectionSettings} disabled={busy}>Save connection settings</button>
+    </div>
+    <div className="push-preference-list desktop-native-preferences">
+      <p>These account-wide filters apply to native Windows alerts and Web Push notifications.</p>
+      <label className="push-preference-row"><span>Critical incidents</span><input type="checkbox" checked={preferences.criticalEnabled} disabled={busy || savingPreferences} onChange={event => void updateNotificationPreference('criticalEnabled', event.target.checked)} /></label>
+      <label className="push-preference-row"><span>Warning incidents</span><input type="checkbox" checked={preferences.warningEnabled} disabled={busy || savingPreferences} onChange={event => void updateNotificationPreference('warningEnabled', event.target.checked)} /></label>
+      <label className="push-preference-row"><span>Informational events</span><input type="checkbox" checked={preferences.informationEnabled} disabled={busy || savingPreferences} onChange={event => void updateNotificationPreference('informationEnabled', event.target.checked)} /></label>
+      <label className="push-preference-row"><span>Incident recoveries</span><input type="checkbox" checked={preferences.incidentRecoveryEnabled} disabled={busy || savingPreferences} onChange={event => void updateNotificationPreference('incidentRecoveryEnabled', event.target.checked)} /></label>
+      <label className="push-preference-row"><span>Monitoring source outages and recoveries</span><input type="checkbox" checked={preferences.sourceHealthEnabled} disabled={busy || savingPreferences} onChange={event => void updateNotificationPreference('sourceHealthEnabled', event.target.checked)} /></label>
     </div>
     <div className="setting-row">
       <span>Native notification permission</span>
