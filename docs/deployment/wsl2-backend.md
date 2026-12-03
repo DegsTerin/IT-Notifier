@@ -23,6 +23,7 @@ Run these steps in the Ubuntu WSL2 distribution that hosts the monitoring enviro
 Required:
 
 - Docker Engine and the Docker Compose v2 plugin.
+- OpenSSL for local certificate generation.
 - Network access from Docker containers to the existing Prometheus and Grafana services.
 - A PostgreSQL data volume with enough disk space.
 - An HTTPS certificate in PKCS#12/PFX format for the API hostname.
@@ -74,9 +75,13 @@ Place the PFX certificate at:
 secrets/api-cert.pfx
 ```
 
-For a temporary localhost-only certificate, OpenSSL can create a self-signed certificate and PFX:
+For a temporary localhost-only certificate, load the password from `.env` and use OpenSSL to create a self-signed certificate and PFX:
 
 ```bash
+set -a
+. ./.env
+set +a
+
 openssl req -x509 -newkey rsa:3072 -sha256 -days 365 -nodes \
   -keyout secrets/api.key \
   -out secrets/api.crt \
