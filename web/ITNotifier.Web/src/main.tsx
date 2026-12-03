@@ -8,5 +8,5 @@ import './styles.css';
 registerSW({ immediate: true });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode><AuthenticationGate><App /></AuthenticationGate></React.StrictMode>
+  <AuthenticationGate><React.StrictMode><App /></React.StrictMode></AuthenticationGate>
 );
