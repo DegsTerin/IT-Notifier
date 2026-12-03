@@ -33,7 +33,8 @@ It does not migrate `source_alerts`, `app_meta`, local theme preferences or cred
 7. Run the importer with `--apply`.
 8. Compare imported totals and timestamp ranges with SQLite.
 9. Open the PWA or Tauri client and confirm the incident timeline.
-10. Keep the original SQLite file until the owner accepts the migrated history.
+10. Open the Incident history page. It loads 50 events at a time and provides a Load more action for older records.
+11. Keep the original SQLite file until the owner accepts the migrated history.
 
 ## Safety properties
 
