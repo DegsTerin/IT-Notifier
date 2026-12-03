@@ -11,6 +11,14 @@ export default function TauriDesktopSettings() {
   const [autostartEnabled, setAutostartEnabled] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
+  const [apiBaseUrl, setApiBaseUrl] = useState(() =>
+    window.localStorage.getItem('itnotifier.apiBaseUrl') || import.meta.env.VITE_API_BASE_URL || '');
+  const [oidcAuthority, setOidcAuthority] = useState(() =>
+    window.localStorage.getItem('itnotifier.oidcAuthority') || import.meta.env.VITE_OIDC_AUTHORITY || '');
+  const [oidcClientId, setOidcClientId] = useState(() =>
+    window.localStorage.getItem('itnotifier.oidcClientId') || import.meta.env.VITE_OIDC_CLIENT_ID || '');
+  const [oidcScope, setOidcScope] = useState(() =>
+    window.localStorage.getItem('itnotifier.oidcScope') || import.meta.env.VITE_OIDC_SCOPE || 'openid profile email');
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -32,6 +40,62 @@ export default function TauriDesktopSettings() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const saveConnectionSettings = () => {
+    setError('');
+    try {
+      const apiValue = apiBaseUrl.trim();
+      if (apiValue) {
+        const apiUrl = new URL(apiValue);
+        const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(apiUrl.hostname) || apiUrl.hostname.endsWith('.localhost');
+        if (!['http:', 'https:'].includes(apiUrl.protocol) ||
+            apiUrl.username ||
+            apiUrl.password ||
+            apiUrl.pathname !== '/' ||
+            apiUrl.search ||
+            apiUrl.hash) {
+          throw new Error('Enter an API origin such as https://monitoring.example.com:5443. Do not add /api/v1.');
+        }
+        if (!isLoopback && apiUrl.protocol !== 'https:')
+          throw new Error('Remote API endpoints must use HTTPS.');
+      }
+
+      const authorityValue = oidcAuthority.trim();
+      const clientValue = oidcClientId.trim();
+      if (Boolean(authorityValue) !== Boolean(clientValue))
+        throw new Error('Configure both the OIDC issuer and client ID, or leave both empty.');
+
+      if (authorityValue) {
+        const authorityUrl = new URL(authorityValue);
+        if (authorityUrl.protocol !== 'https:' || authorityUrl.username || authorityUrl.password)
+          throw new Error('The OIDC issuer must be an HTTPS URL without credentials.');
+      }
+
+      if (apiValue) {
+        const parsedApi = new URL(apiValue);
+        const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(parsedApi.hostname) || parsedApi.hostname.endsWith('.localhost');
+        if (!isLoopback && !authorityValue)
+          throw new Error('Remote API endpoints require OIDC issuer and client ID settings.');
+      }
+
+      const values: Record<string, string> = {
+        'itnotifier.apiBaseUrl': apiValue,
+        'itnotifier.oidcAuthority': authorityValue,
+        'itnotifier.oidcClientId': clientValue,
+        'itnotifier.oidcScope': oidcScope.trim(),
+      };
+      for (const [key, value] of Object.entries(values)) {
+        if (value)
+          localStorage.setItem(key, value);
+        else
+          localStorage.removeItem(key);
+      }
+
+      window.location.reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Connection settings could not be saved.');
+    }
+  };
 
   const enableNotifications = async () => {
     setBusy(true);
@@ -90,6 +154,16 @@ export default function TauriDesktopSettings() {
     <span className="field-label">WINDOWS DESKTOP INTEGRATION</span>
     <h2>Native notifications and startup</h2>
     <p>Use Windows notifications and keep IT-Notifier available in the system tray.</p>
+    <div className="desktop-connection-settings">
+      <span className="field-label">BACKEND CONNECTION</span>
+      <label className="desktop-connection-field">API base URL<input type="url" value={apiBaseUrl} onChange={event => setApiBaseUrl(event.target.value)} placeholder="https://localhost:5443" autoComplete="url" /></label>
+      <span className="field-label">OPENID CONNECT</span>
+      <label className="desktop-connection-field">Issuer URL<input type="url" value={oidcAuthority} onChange={event => setOidcAuthority(event.target.value)} placeholder="https://identity.example.com/" autoComplete="url" /></label>
+      <label className="desktop-connection-field">Public client ID<input type="text" value={oidcClientId} onChange={event => setOidcClientId(event.target.value)} placeholder="IT-Notifier desktop client" autoComplete="off" /></label>
+      <label className="desktop-connection-field">Scopes<input type="text" value={oidcScope} onChange={event => setOidcScope(event.target.value)} placeholder="openid profile email" autoComplete="off" /></label>
+      <p className="push-preferences-hint">The API URL must be an origin without /api/v1. Use HTTPS for remote endpoints. The desktop redirect URI is it-notifier://auth/callback.</p>
+      <button type="button" className="settings-action" onClick={saveConnectionSettings} disabled={busy}>Save connection settings</button>
+    </div>
     <div className="setting-row">
       <span>Native notification permission</span>
       <strong>{notificationsEnabled ? 'Granted' : 'Not granted'}</strong>

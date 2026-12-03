@@ -81,7 +81,7 @@ The GitHub Actions workflow builds the installer and uploads it as an artifact. 
 
 - The backend API must be reachable over HTTPS.
 - The OIDC issuer must accept the custom callback URI.
-- The API base URL and OIDC client configuration are embedded at build time. A runtime endpoint editor is not included yet.
+- Build-time API and OIDC variables are defaults. The desktop Preferences page also includes a runtime editor for the API origin, OIDC issuer, public client ID and scopes. Runtime values are stored in the local WebView profile and override build-time defaults. These values are public configuration, not secrets. Do not enter an OIDC client secret. The runtime settings are stored in WebView local storage and are not encrypted.
 - Windows native notifications are supported by the Tauri notification plugin for installed applications. Development mode can show the PowerShell host identity instead of the final app name/icon.
 - Native notifications are generated while the desktop process is running. Closing the window hides the app to the tray. Selecting Exit stops the process.
 - Native notification delivery after the process exits is not implemented. The WSL2 Worker continues monitoring, but it does not yet wake or notify a stopped Tauri app.
