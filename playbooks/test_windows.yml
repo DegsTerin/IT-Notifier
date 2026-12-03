@@ -14,4 +14,4 @@
 
     - name: Display hostname
       ansible.builtin.debug:
-        msg: "Windows conectado: {{ windows_hostname.stdout | trim }}"
+        msg: "Windows connected: {{ windows_hostname.stdout | trim }}"

@@ -1,5 +1,5 @@
 ---
-- name: Atualizar PostgreSQL Exporter
+- name: Upgrade PostgreSQL Exporter
   hosts: hyperv
   gather_facts: false
   become: true

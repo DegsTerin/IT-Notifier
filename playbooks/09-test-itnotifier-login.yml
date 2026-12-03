@@ -1,11 +1,11 @@
 
 ---
-- name: Testar autenticacao SQL com a senha do Vault
+- name: Test SQL authentication using the Vault password
   hosts: windows11
   gather_facts: false
 
   tasks:
-    - name: Validar login SQL usando a credencial do Vault
+    - name: Validate the SQL login using the Vault credential
       ansible.windows.win_powershell:
         script: |
           $ErrorActionPreference = "Stop"
@@ -32,10 +32,10 @@
             $database = [string]$command.ExecuteScalar()
 
             if ($database -ne "ITNotifier") {
-              throw "Banco conectado diferente do esperado."
+              throw "Connected to an unexpected database."
             }
 
-            Write-Output "Autenticacao SQL confirmada."
+            Write-Output "SQL authentication confirmed."
             Write-Output "Database=ITNotifier"
             $Ansible.Changed = $false
           }

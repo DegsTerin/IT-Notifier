@@ -21,7 +21,7 @@
         that:
           - prometheus_rules_dir.stat.exists
           - prometheus_rules_dir.stat.isdir
-        fail_msg: "Diretório de regras Prometheus não encontrado; nenhuma alteração foi feita."
+        fail_msg: "Prometheus rules directory not found; no changes were made."
 
     - name: Validate proposed rules with promtool
       ansible.builtin.command:
@@ -40,4 +40,4 @@
 
     - name: Report that Prometheus has not been reloaded
       ansible.builtin.debug:
-        msg: "Arquivo instalado, mas Prometheus NÃO foi recarregado nem reiniciado. As regras só serão ativadas após reload/restart autorizado."
+        msg: "The file has been installed, but Prometheus has NOT been reloaded or restarted. The rules will only become active after an authorised reload or restart."
