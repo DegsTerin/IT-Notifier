@@ -24,8 +24,8 @@ This log records decisions and proposals that affect product behaviour or archit
 - **Status:** Accepted
 - **Context:** The product should support browser access, Windows tray integration and mobile push while sharing as much UI and business logic as practical.
 - **Decision:** Use ASP.NET Core/.NET 10 for the API and background processing, React + TypeScript for the shared UI, PWA for browser/mobile installation, and Tauri 2 for Windows tray/startup/notification/audio integration. PostgreSQL is the central database. SignalR remains the planned real-time transport.
-- **Consequences and risks:** Browser/PWA capabilities differ across OS and browser versions. Windows tray and reliable native background behaviour require a desktop host. Mobile push requires permissions and platform-specific validation. The exact stack must not be treated as final until a technical spike proves packaging, security, sound, push and deployment requirements.
-- **Alternatives to evaluate:** Retain WPF and add a separate web/mobile client; use a fully native mobile application; use another desktop host; use a managed push provider or self-hosted push infrastructure.
+- **Consequences and risks:** Browser/PWA capabilities differ across OS and browser versions. Windows tray and reliable native background behaviour require a desktop host. Mobile push requires permissions and platform-specific validation. Production cutover remains blocked until technical spikes and acceptance tests prove Windows packaging, security, sound, push and deployment requirements.
+- **Alternatives considered:** Retain WPF and add a separate web/mobile client; use a fully native mobile application; use another desktop host; use a managed push provider or self-hosted push infrastructure.
 - **Decision criteria:** Feature parity, maintainability, platform support, accessibility, security, packaging, operating cost and ease of deployment.
 
 ## ADR-004: Preserve the monitoring platform
