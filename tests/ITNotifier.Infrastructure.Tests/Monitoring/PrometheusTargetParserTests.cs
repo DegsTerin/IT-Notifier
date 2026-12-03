@@ -87,7 +87,7 @@ public sealed class PrometheusTargetParserTests
             targets,
             postgresHealthJson: null,
             mysqlHealthJson: null,
-            new DateTimeOffset(2026, 12, 3, 16, 0, 0, TimeSpan.Zero));
+            attemptedAt: new DateTimeOffset(2026, 12, 3, 16, 0, 0, TimeSpan.Zero));
 
         var environment = Assert.Single(result.Environments);
         Assert.Equal(1, environment.TargetCount);
