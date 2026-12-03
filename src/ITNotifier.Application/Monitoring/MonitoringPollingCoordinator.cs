@@ -40,19 +40,18 @@ public sealed class MonitoringPollingCoordinator
         if (occurredAt == default)
             throw new ArgumentOutOfRangeException(nameof(occurredAt));
 
-        var snapshots = await Task.WhenAll(
-            _sources.Select(source => PollSafelyAsync(source, cancellationToken)));
-
         var inventoryTask = _inventorySource is null
             ? Task.FromResult<MonitoringInventorySnapshot?>(null)
             : PollInventorySafelyAsync(_inventorySource, occurredAt, cancellationToken);
 
-        var alerts = await _processor.ApplyAsync(snapshots, occurredAt, cancellationToken);
-        var inventory = await inventoryTask;
+        var snapshots = await Task.WhenAll(
+            _sources.Select(source => PollSafelyAsync(source, cancellationToken)));
 
+        var inventory = await inventoryTask;
         if (inventory is not null && _inventoryStore is not null)
             await _inventoryStore.SaveAsync(inventory, cancellationToken);
 
+        var alerts = await _processor.ApplyAsync(snapshots, occurredAt, cancellationToken);
         return new MonitoringPollResult(snapshots, alerts, inventory);
     }
 
