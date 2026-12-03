@@ -147,38 +147,45 @@ public static class PrometheusTargetParser
         if (string.IsNullOrWhiteSpace(json))
             return result;
 
-        using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
-        if (!TryGetString(root, "status", out var status) ||
-            !string.Equals(status, "success", StringComparison.OrdinalIgnoreCase) ||
-            !root.TryGetProperty("data", out var data) ||
-            data.ValueKind != JsonValueKind.Object ||
-            !data.TryGetProperty("result", out var results) ||
-            results.ValueKind != JsonValueKind.Array)
+        try
         {
-            return result;
-        }
-
-        foreach (var item in results.EnumerateArray())
-        {
-            if (!item.TryGetProperty("metric", out var metric) ||
-                metric.ValueKind != JsonValueKind.Object ||
-                !TryGetString(metric, "job", out var job) ||
-                !acceptedJobs.Contains(job, StringComparer.OrdinalIgnoreCase) ||
-                !TryGetString(metric, "instance", out var instance) ||
-                !item.TryGetProperty("value", out var value) ||
-                value.ValueKind != JsonValueKind.Array ||
-                value.GetArrayLength() < 2)
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (!TryGetString(root, "status", out var status) ||
+                !string.Equals(status, "success", StringComparison.OrdinalIgnoreCase) ||
+                !root.TryGetProperty("data", out var data) ||
+                data.ValueKind != JsonValueKind.Object ||
+                !data.TryGetProperty("result", out var results) ||
+                results.ValueKind != JsonValueKind.Array)
             {
-                continue;
+                return result;
             }
 
-            var sample = value[1].ValueKind == JsonValueKind.String
-                ? value[1].GetString()
-                : value[1].ToString();
+            foreach (var item in results.EnumerateArray())
+            {
+                if (!item.TryGetProperty("metric", out var metric) ||
+                    metric.ValueKind != JsonValueKind.Object ||
+                    !TryGetString(metric, "job", out var job) ||
+                    !acceptedJobs.Contains(job, StringComparer.OrdinalIgnoreCase) ||
+                    !TryGetString(metric, "instance", out var instance) ||
+                    !item.TryGetProperty("value", out var value) ||
+                    value.ValueKind != JsonValueKind.Array ||
+                    value.GetArrayLength() < 2)
+                {
+                    continue;
+                }
 
-            if (double.TryParse(sample, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
-                result[instance] = number == 1d;
+                var sample = value[1].ValueKind == JsonValueKind.String
+                    ? value[1].GetString()
+                    : value[1].ToString();
+
+                if (double.TryParse(sample, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
+                    result[instance] = number == 1d;
+            }
+        }
+        catch (JsonException)
+        {
+            // An invalid optional database query must not invalidate a successful target inventory.
         }
 
         return result;
