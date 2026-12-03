@@ -96,7 +96,7 @@ The Worker starts its monitoring loop only when a PostgreSQL connection string i
 The latest source availability, last attempt, last successful poll and last error are persisted separately from incident state. A source outage does not clear its last-known alerts or overwrite its last successful poll time. Run one Worker instance only until distributed polling ownership is implemented. SignalR and SQLite import remain separate increments.
 
 
-## Read-only monitoring API
+## Monitoring API and push endpoints
 
 The API reads a consistent dashboard snapshot from PostgreSQL.
 
@@ -108,6 +108,12 @@ The API reads a consistent dashboard snapshot from PostgreSQL.
 | `GET /api/v1/alerts` | Current aggregated alerts |
 | `GET /api/v1/incidents?limit=50` | Recent incident transitions. Limit is bounded to 1–200 |
 | `GET /api/v1/sources` | Last-known source availability and polling timestamps |
+| `GET /api/v1/push/config` | Web Push enabled state and public VAPID key |
+| `GET /api/v1/push/subscriptions` | Current account's registered device count |
+| `POST /api/v1/push/subscriptions` | Register or update the current device subscription |
+| `DELETE /api/v1/push/subscriptions` | Revoke the current device subscription |
+| `GET /api/v1/push/preferences` | Read account-wide notification filters |
+| `PUT /api/v1/push/preferences` | Update account-wide notification filters |
 
 The dashboard snapshot uses a PostgreSQL repeatable-read transaction. It aggregates alerts by fingerprint and combines duplicate source records. Overall health is derived from source availability and unsuppressed alert severity. The API does not fabricate environment or host metrics that are not yet collected by the backend.
 
