@@ -48,8 +48,8 @@ if (authenticationEnabled)
         .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         .AddJwtBearer(options =>
         {
-            options.Authority = authority;
-            options.Audience = audience;
+            options.Authority = authority!;
+            options.Audience = audience!;
             options.RequireHttpsMetadata = true;
             options.MapInboundClaims = false;
             options.TokenValidationParameters = new TokenValidationParameters
