@@ -11,6 +11,14 @@ const navigation: { id: Page; label: string; icon: string }[] = [
   { id: 'settings', label: 'Preferences', icon: 'settings' },
 ];
 
+const pages: Record<Page, { title: string; subtitle: string }> = {
+  overview: { title: 'Infrastructure overview', subtitle: 'Operational health across your monitored environment.' },
+  alerts: { title: 'Active alerts', subtitle: 'Current incidents that require monitoring or action.' },
+  history: { title: 'Incident history', subtitle: 'A local timeline of firing, escalation and recovery events.' },
+  sources: { title: 'Monitoring APIs', subtitle: 'Connectivity and status of the Prometheus and Grafana APIs.' },
+  settings: { title: 'Preferences', subtitle: 'Appearance and local incident-history information.' },
+};
+
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const };
   const paths: Record<string, ReactNode> = {
@@ -47,18 +55,37 @@ function EmptyState({ icon, title, description }: { icon: string; title: string;
   return <div className="empty-state"><span className="empty-state-icon"><Icon name={icon} size={23} /></span><strong>{title}</strong><p>{description}</p></div>;
 }
 
-const pages: Record<Page, { title: string; subtitle: string }> = {
-  overview: { title: 'Infrastructure overview', subtitle: 'Operational health across your monitored environment.' },
-  alerts: { title: 'Active alerts', subtitle: 'Current incidents reported by Prometheus and Grafana.' },
-  history: { title: 'Incident history', subtitle: 'Recorded firing, escalation and recovery events.' },
-  sources: { title: 'Monitoring APIs', subtitle: 'Connectivity and status of the Prometheus and Grafana APIs.' },
-  settings: { title: 'Preferences', subtitle: 'Application appearance and incident-history preferences.' },
-};
+function EnvironmentCard({ platform, role, platformIcon, system, systemDetail, tag, tagTone, services }: {
+  platform: string; role: string; platformIcon: string; system: string; systemDetail: string;
+  tag: string; tagTone: string; services: string;
+}) {
+  return <article className="environment-card">
+    <div className="environment-main">
+      <div className="environment-title"><span className={`platform-mark ${platformIcon}`}><Icon name={platformIcon === 'wsl' ? 'server' : 'monitor'} size={21} /></span><span><strong>{platform}</strong><small>{role}</small></span></div>
+      <div className="environment-separator" />
+      <div className="platform-detail"><span className={`platform-symbol ${platformIcon === 'windows' ? 'windows-symbol' : ''}`}>{platformIcon === 'windows' ? <Icon name="monitor" size={18} /> : 'U'}</span><span><strong>{system}</strong><small>{systemDetail}</small></span></div>
+      <span className={`platform-tag ${tagTone}`}>{tag}</span>
+      <Status />
+      <small className="environment-detail">Waiting for Prometheus target data</small>
+    </div>
+    <div className="service-list"><strong>SERVICES</strong><p>{services}</p></div>
+  </article>;
+}
+
+function DataPanel({ title, description, icon, emptyTitle, emptyDescription, action }: {
+  title: string; description: string; icon: string; emptyTitle: string; emptyDescription: string; action?: ReactNode;
+}) {
+  return <article className="detail-panel data-panel">
+    <header><div><h2>{title}</h2><p>{description}</p></div>{action}</header>
+    <EmptyState icon={icon} title={emptyTitle} description={emptyDescription} />
+  </article>;
+}
 
 export default function App() {
   const [page, setPage] = useState<Page>('overview');
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('it-notifier-theme') as Theme) || 'system');
   const [notice, setNotice] = useState('');
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('it-notifier-theme', theme);
@@ -75,7 +102,7 @@ export default function App() {
       </a>
       <section className="overall-health" aria-label="Overall infrastructure health">
         <div className="telemetry-art" aria-hidden="true"><svg viewBox="0 0 280 60"><path d="M0 46h48l30-16h44l32-20h110M32 58h50l30-16h62l32-18h74" /><circle cx="44" cy="42" r="3.5" /><circle cx="120" cy="25" r="3.5" /><circle cx="259" cy="6" r="3.5" /></svg></div>
-        <div className="health-copy"><span>OVERALL INFRASTRUCTURE HEALTH</span><strong>Monitoring is starting</strong><small>Waiting for the first successful monitoring poll.</small></div>
+        <div className="health-copy"><span>OVERALL INFRASTRUCTURE HEALTH</span><strong>Monitoring status is unavailable</strong><small>Waiting for the first successful monitoring poll.</small></div>
         <Status />
       </section>
       <div className="toolbar-controls">
@@ -89,14 +116,14 @@ export default function App() {
         <div className="workspace-label"><span>WORKSPACE</span><strong>Local monitoring lab</strong></div>
         <nav className="navigation" aria-label="Main navigation">
           {navigation.map(item => <button key={item.id} className={`navigation-button ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)} aria-current={page === item.id ? 'page' : undefined}>
-            <Icon name={item.icon} size={17} /><span>{item.label}</span>{item.id === 'alerts' && <span className="navigation-count">—</span>}
+            <Icon name={item.icon} size={17} /><span>{item.label}</span>{item.id === 'alerts' && <span className="navigation-count">0</span>}
           </button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-divider" />
           <span className="sidebar-heading">MONITORING APIS</span>
-          <div className="sidebar-source"><SourceBrand source="prometheus" /><span>Prometheus</span><small>Connecting</small></div>
-          <div className="sidebar-source"><SourceBrand source="grafana" /><span>Grafana</span><small>Connecting</small></div>
+          <div className="sidebar-source"><SourceBrand source="prometheus" /><span>Prometheus</span><small>Offline</small></div>
+          <div className="sidebar-source"><SourceBrand source="grafana" /><span>Grafana</span><small>Offline</small></div>
           <span className="sidebar-heading database-heading">LOCAL INCIDENT STORE</span>
           <p className="database-status">Waiting for backend connection.</p>
         </div>
@@ -110,42 +137,67 @@ export default function App() {
 
         {page === 'overview' && <div className="overview-page">
           <section className="metrics-grid" aria-label="Infrastructure metrics">
-            <Metric label="ENVIRONMENTS ONLINE" value="—" caption="Waiting for Prometheus targets" tone="healthy" />
-            <Metric label="ACTIVE ALERTS" value="—" caption="Waiting for monitoring data" tone="primary" />
-            <Metric label="CRITICAL" value="—" caption="Waiting for monitoring data" tone="critical" />
-            <Metric label="EVENTS TODAY" value="—" caption="Waiting for local history data" tone="information" />
+            <Metric label="ENVIRONMENTS ONLINE" value="—" caption="Prometheus target status unavailable" tone="healthy" />
+            <Metric label="ACTIVE ALERTS" value="0" caption="Currently firing" tone="primary" />
+            <Metric label="CRITICAL" value="0" caption="Requires attention" tone="critical" />
+            <Metric label="EVENTS TODAY" value="0" caption="Recorded in local history" tone="information" />
           </section>
 
           <section className="footprint-section">
             <div className="section-heading"><div><h2>Infrastructure footprint</h2><p>The three hosts that make up the current monitoring lab</p></div><span>LAB TOPOLOGY</span></div>
             <div className="environment-grid">
-              <article className="environment-card"><div className="environment-main"><div className="environment-title"><span className="platform-mark hyperv"><Icon name="monitor" size={21} /></span><span><strong>Hyper-V</strong><small>Virtual machine host</small></span></div><div className="environment-separator" /><div className="platform-detail"><span className="platform-symbol ubuntu">U</span><span><strong>Ubuntu Server 24.04.5</strong><small>Linux node · Node Exporter</small></span></div><span className="platform-tag hyperv-tag">HYPER-V / LINUX VM</span><Status /><small className="environment-detail">Waiting for Prometheus target data</small></div><div className="service-list"><strong>SERVICES</strong><p>Waiting for service target data</p></div></article>
-              <article className="environment-card"><div className="environment-main"><div className="environment-title"><span className="platform-mark wsl"><Icon name="server" size={21} /></span><span><strong>WSL 2</strong><small>Monitoring control plane</small></span></div><div className="environment-separator" /><div className="platform-detail"><span className="platform-symbol ubuntu">U</span><span><strong>Ubuntu 24.04.5</strong><small>Prometheus · Grafana · Loki</small></span></div><span className="platform-tag wsl-tag">METRICS / ALERTING</span><Status /><small className="environment-detail">Waiting for Prometheus target data</small></div><div className="service-list"><strong>SERVICES</strong><p>Waiting for service target data</p></div></article>
-              <article className="environment-card"><div className="environment-main"><div className="environment-title"><span className="platform-mark windows"><Icon name="monitor" size={21} /></span><span><strong>Windows 11 Enterprise</strong><small>Physical host</small></span></div><div className="environment-separator" /><div className="platform-detail"><span className="platform-symbol windows-symbol"><Icon name="monitor" size={19} /></span><span><strong>Windows Exporter 0.32.1</strong><small>Host metrics · TCP 9182</small></span></div><span className="platform-tag windows-tag">WINDOWS HOST</span><Status /><small className="environment-detail">Waiting for Prometheus target data</small></div><div className="service-list"><strong>SERVICES</strong><p>Waiting for service target data</p></div></article>
+              <EnvironmentCard platform="Hyper-V" role="Virtual machine host" platformIcon="hyperv" system="Ubuntu Server 24.04.5" systemDetail="Linux node · Node Exporter" tag="HYPER-V / LINUX VM" tagTone="hyperv-tag" services="Waiting for service target data" />
+              <EnvironmentCard platform="WSL 2" role="Monitoring control plane" platformIcon="wsl" system="Ubuntu 24.04.5" systemDetail="Prometheus · Grafana · Loki" tag="METRICS / ALERTING" tagTone="wsl-tag" services="Waiting for service target data" />
+              <EnvironmentCard platform="Windows 11 Enterprise" role="Physical host" platformIcon="windows" system="Windows Exporter 0.32.1" systemDetail="Host metrics · TCP 9182" tag="WINDOWS HOST" tagTone="windows-tag" services="Waiting for service target data" />
             </div>
             <p className="footprint-note">Platform cards describe the configured lab topology. Node availability is evaluated through Prometheus and exporter metrics, not by direct host polling in this client.</p>
           </section>
 
           <section className="activity-grid">
-            <article className="activity-card"><header><div><h2>Active alerts</h2><p>Currently firing alerts from Prometheus and Grafana</p></div><button className="secondary-button" onClick={() => setPage('alerts')}>View alerts <span>→</span></button></header><EmptyState icon="alerts" title="Waiting for monitoring data" description="The alert state cannot be confirmed until the monitoring backend connects." /></article>
-            <article className="activity-card"><header><div><h2>Recent incident activity</h2><p>Latest firing, escalation and recovery events</p></div><button className="secondary-button" onClick={() => setPage('history')}>View history <span>→</span></button></header><EmptyState icon="clock" title="Waiting for incident data" description="Incident activity will appear here when the backend provides the local event history." /></article>
+            <DataPanel title="Active alerts" description="Currently firing alerts from Prometheus and Grafana" icon="alerts" emptyTitle="No active alerts. Your monitored infrastructure is clear." emptyDescription="Alert state cannot be confirmed until the monitoring backend connects." action={<button className="secondary-button" onClick={() => setPage('alerts')}>View alerts <span>→</span></button>} />
+            <DataPanel title="Recent incident activity" description="Latest firing, escalation and recovery events" icon="clock" emptyTitle="No incidents have been recorded yet." emptyDescription="Incident activity will appear here when an alert changes state." action={<button className="secondary-button" onClick={() => setPage('history')}>View history <span>→</span></button>} />
           </section>
         </div>}
 
-        {page === 'alerts' && <section className="detail-panel"><header><div><h2>Current incidents</h2><p>Alerts currently reported by Prometheus and Grafana.</p></div><Status /></header><EmptyState icon="alerts" title="Monitoring data unavailable" description="The backend is not connected. The current alert state cannot be confirmed." /></section>}
-        {page === 'history' && <section className="detail-panel"><header><div><h2>Incident timeline</h2><p>Firing, escalation and recovery events stored by the backend.</p></div></header><EmptyState icon="clock" title="Waiting for incident data" description="Incident history will appear here when the backend and event store are connected." /></section>}
-        {page === 'sources' && <section className="source-grid">
-          <article className="detail-panel source-panel"><header><div className="source-title"><SourceBrand source="prometheus" /><span><h2>Prometheus</h2><p>Metrics and alert evaluation</p></span></div><Status /></header><span className="field-label">CONFIGURED API ENDPOINT</span><code>http://127.0.0.1:9090/</code><p>The hosted browser PWA cannot access localhost on the user's computer. The backend must connect to Prometheus from the monitoring network.</p></article>
-          <article className="detail-panel source-panel"><header><div className="source-title"><SourceBrand source="grafana" /><span><h2>Grafana Alertmanager</h2><p>Alert routing and incident state</p></span></div><Status /></header><span className="field-label">CONFIGURED API ENDPOINT</span><code>http://127.0.0.1:3000/</code><p>Grafana credentials must remain on the backend. They must never be exposed to browser code.</p></article>
-          <article className="detail-panel polling-panel"><span className="field-label">POLLING CONFIGURATION</span><h2>Monitoring refresh</h2><p>Target polling interval: 15 seconds. The Worker will poll each source independently when its adapters and persistence are implemented.</p></article>
+        {page === 'alerts' && <DataPanel title="Current incidents" description="Alerts currently reported by Prometheus and Grafana." icon="alerts" emptyTitle="No active alerts. Your monitored infrastructure is clear." emptyDescription="The backend has not connected. The current alert state cannot yet be confirmed." />}
+        {page === 'history' && <DataPanel title="Incident timeline" description="Firing, escalation and recovery events stored locally." icon="clock" emptyTitle="No incidents have been recorded yet." emptyDescription="Incident history will appear here when the backend and event store are connected." />}
+
+        {page === 'sources' && <section className="sources-page">
+          <article className="detail-panel source-panel">
+            <header><div className="source-title"><span className="source-logo prometheus-logo"><SourceBrand source="prometheus" /></span><span><h2>Prometheus</h2><p>Metrics and alert evaluation</p></span></div><Status /></header>
+            <code>http://127.0.0.1:9090/</code>
+            <div className="source-description-row"><p>The metrics API has not completed a successful poll.</p><Status label="UNAVAILABLE" /></div>
+          </article>
+          <article className="detail-panel source-panel">
+            <header><div className="source-title"><span className="source-logo grafana-logo"><SourceBrand source="grafana" /></span><span><h2>Grafana Alertmanager</h2><p>Alert routing and incident state</p></span></div><Status /></header>
+            <code>http://127.0.0.1:3000/</code>
+            <div className="source-description-row"><p>The Alertmanager API has not completed a successful poll.</p><Status label="UNAVAILABLE" /></div>
+          </article>
+          <article className="detail-panel polling-panel">
+            <h2>Polling configuration</h2>
+            <p>Prometheus and Grafana are polled every 15 seconds. A successful empty response is treated as healthy. Failed sources retain their last known alert state.</p>
+            <a className="secondary-button dashboard-link" href="http://127.0.0.1:3000/" target="_blank" rel="noreferrer"><Icon name="arrow" size={15} />Open Grafana dashboard</a>
+          </article>
         </section>}
-        {page === 'settings' && <section className="settings-grid">
-          <article className="detail-panel"><span className="field-label">APPEARANCE</span><h2>Application theme</h2><p>Choose how the application looks. Follow Windows tracks the operating system colour preference when supported.</p><label className="settings-label">Current theme<select value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">Follow Windows</option><option value="light">Light</option><option value="dark">Dark</option></select></label></article>
-          <article className="detail-panel"><span className="field-label">LOCAL INCIDENT HISTORY</span><h2>History storage</h2><p>Incident history will be stored by the backend service. Credentials remain on the server and are never exposed to the browser.</p><div className="setting-row"><span>Database location</span><strong>Not configured</strong></div><div className="setting-row"><span>History retention</span><strong>90 days · planned default</strong></div></article>
+
+        {page === 'settings' && <section className="settings-page">
+          <article className="detail-panel settings-panel">
+            <h2>Appearance</h2>
+            <p>Choose how the application looks. Follow Windows automatically tracks the Windows app colour preference when supported.</p>
+            <div className="preference-row"><span>Current theme</span><strong>{theme === 'system' ? 'Follow Windows' : theme === 'dark' ? 'Dark' : 'Light'}</strong></div>
+          </article>
+          <article className="detail-panel settings-panel">
+            <h2>Local incident history</h2>
+            <p>History is stored by the backend service. Credentials must remain outside browser storage and must never be exposed to the PWA.</p>
+            <span className="field-label">DATABASE LOCATION</span>
+            <code>Not available until the backend connects.</code>
+            <div className="preference-row"><span>History retention</span><strong>90 days</strong></div>
+          </article>
         </section>}
       </main>
     </div>
-    <footer className="application-footer"><span>IT-NOTIFIER <i>·</i> INFRASTRUCTURE OPERATIONS</span><span>READ-ONLY MONITORING <i>·</i> BACKEND NOT CONNECTED</span></footer>
+
+    <footer className="application-footer"><span>IT-NOTIFIER <i>·</i> BROWSER CLIENT</span><span>READ-ONLY MONITORING <i>·</i> NO INBOUND LISTENER</span></footer>
     {notice && <div className="toast" role="status"><Icon name="alert" size={17} />{notice}<button onClick={() => setNotice('')} aria-label="Dismiss notification">×</button></div>}
   </div>;
 }
