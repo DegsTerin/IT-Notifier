@@ -29,11 +29,6 @@ jobs:
         with:
           node-version: 22
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       - name: Install PWA dependencies
         working-directory: web/ITNotifier.Web
         run: npm install --no-audit --no-fund
