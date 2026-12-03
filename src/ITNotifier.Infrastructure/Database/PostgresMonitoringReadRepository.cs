@@ -35,6 +35,11 @@ public sealed class PostgresMonitoringReadRepository(NpgsqlDataSource dataSource
             transaction,
             recentEventLimit,
             cancellationToken);
+        var recentSourceEvents = await ReadRecentSourceEventsAsync(
+            connection,
+            transaction,
+            recentEventLimit,
+            cancellationToken);
         var eventsToday = await CountEventsTodayAsync(connection, transaction, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
@@ -53,7 +58,8 @@ public sealed class PostgresMonitoringReadRepository(NpgsqlDataSource dataSource
             sources,
             inventory,
             activeAlerts,
-            recentEvents);
+            recentEvents,
+            recentSourceEvents);
     }
 
     private static async Task<IReadOnlyList<MonitorAlert>> ReadActiveAlertsAsync(
@@ -177,6 +183,44 @@ public sealed class PostgresMonitoringReadRepository(NpgsqlDataSource dataSource
                 reader.GetString(7),
                 reader.GetFieldValue<DateTimeOffset>(8),
                 reader.GetFieldValue<DateTimeOffset>(9)));
+        }
+
+        return events;
+    }
+
+    private static async Task<IReadOnlyList<SourceHealthEvent>> ReadRecentSourceEventsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT event_key, source_name, transition, severity, message, occurred_at
+            FROM source_health_events
+            ORDER BY occurred_at DESC, event_key DESC
+            LIMIT @limit;
+            """,
+            connection,
+            transaction);
+        command.Parameters.AddWithValue("limit", limit);
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var events = new List<SourceHealthEvent>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            var severityText = reader.GetString(3);
+            var severity = Enum.TryParse<AlertSeverity>(severityText, true, out var parsed)
+                ? parsed
+                : AlertSeverity.Warning;
+
+            events.Add(new SourceHealthEvent(
+                reader.GetString(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                severity,
+                reader.GetString(4),
+                reader.GetFieldValue<DateTimeOffset>(5)));
         }
 
         return events;
