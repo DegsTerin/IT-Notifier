@@ -40,7 +40,8 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
 }
 
 function Status({ label = 'UNKNOWN', tone = 'unknown' }: { label?: string; tone?: string }) {
-  return <span className={`status-badge ${tone}`}><span className="status-dot" />{label}</span>;
+  const glyphs: Record<string, string> = { healthy: '✓', warning: '!', critical: '×', information: 'i', unknown: '?' };
+  return <span className={`status-badge ${tone}`}><span className="status-glyph">{glyphs[tone] ?? '?'}</span>{label}</span>;
 }
 
 function Metric({ label, value, caption, tone }: { label: string; value: string; caption: string; tone: string }) {
@@ -48,7 +49,7 @@ function Metric({ label, value, caption, tone }: { label: string; value: string;
 }
 
 function SourceBrand({ source }: { source: 'prometheus' | 'grafana' }) {
-  return <span className={`source-brand ${source}`} aria-hidden="true">{source === 'prometheus' ? 'P' : '◉'}</span>;
+  return <img className={`source-brand ${source}`} src={`${import.meta.env.BASE_URL}brands/${source}.svg`} alt="" />;
 }
 
 function EmptyState({ icon, title, description }: { icon: string; title: string; description: string }) {
@@ -61,9 +62,9 @@ function EnvironmentCard({ platform, role, platformIcon, system, systemDetail, t
 }) {
   return <article className="environment-card">
     <div className="environment-main">
-      <div className="environment-title"><span className={`platform-mark ${platformIcon}`}><Icon name={platformIcon === 'wsl' ? 'server' : 'monitor'} size={21} /></span><span><strong>{platform}</strong><small>{role}</small></span></div>
+      <div className="environment-title"><span className={`platform-mark ${platformIcon}`}><img src={`${import.meta.env.BASE_URL}brands/${platformIcon}.svg`} alt="" /></span><span><strong>{platform}</strong><small>{role}</small></span></div>
       <div className="environment-separator" />
-      <div className="platform-detail"><span className={`platform-symbol ${platformIcon === 'windows' ? 'windows-symbol' : ''}`}>{platformIcon === 'windows' ? <Icon name="monitor" size={18} /> : 'U'}</span><span><strong>{system}</strong><small>{systemDetail}</small></span></div>
+      <div className="platform-detail"><span className={`platform-symbol ${platformIcon === 'windows' ? 'windows-symbol' : ''}`}><img src={`${import.meta.env.BASE_URL}brands/${platformIcon === 'windows' ? 'windows' : 'ubuntu'}.svg`} alt="" /></span><span><strong>{system}</strong><small>{systemDetail}</small></span></div>
       <span className={`platform-tag ${tagTone}`}>{tag}</span>
       <Status />
       <small className="environment-detail">Waiting for Prometheus target data</small>
@@ -116,13 +117,13 @@ export default function App() {
         <div className="workspace-label"><span>WORKSPACE</span><strong>Local monitoring lab</strong></div>
         <nav className="navigation" aria-label="Main navigation">
           {navigation.map(item => <button key={item.id} className={`navigation-button ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)} aria-current={page === item.id ? 'page' : undefined}>
-            <Icon name={item.icon} size={17} /><span>{item.label}</span>{item.id === 'alerts' && <span className="navigation-count">0</span>}
+            <Icon name={item.icon} size={17} /><span>{item.label}</span>{item.id === 'alerts' && <span className="navigation-count">—</span>}
           </button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-divider" />
           <span className="sidebar-heading">MONITORING APIS</span>
-          <div className="sidebar-source"><SourceBrand source="prometheus" /><span>Prometheus</span><small>Offline</small></div>
+          <div className="sidebar-source"><SourceBrand source="prometheus" /><span>Prometheus</span><small>Not connected</small></div>
           <div className="sidebar-source"><SourceBrand source="grafana" /><span>Grafana</span><small>Offline</small></div>
           <span className="sidebar-heading database-heading">LOCAL INCIDENT STORE</span>
           <p className="database-status">Waiting for backend connection.</p>
@@ -138,9 +139,9 @@ export default function App() {
         {page === 'overview' && <div className="overview-page">
           <section className="metrics-grid" aria-label="Infrastructure metrics">
             <Metric label="ENVIRONMENTS ONLINE" value="—" caption="Prometheus target status unavailable" tone="healthy" />
-            <Metric label="ACTIVE ALERTS" value="0" caption="Currently firing" tone="primary" />
-            <Metric label="CRITICAL" value="0" caption="Requires attention" tone="critical" />
-            <Metric label="EVENTS TODAY" value="0" caption="Recorded in local history" tone="information" />
+            <Metric label="ACTIVE ALERTS" value="—" caption="Waiting for backend data" tone="primary" />
+            <Metric label="CRITICAL" value="—" caption="Waiting for backend data" tone="critical" />
+            <Metric label="EVENTS TODAY" value="—" caption="History unavailable until backend connects" tone="information" />
           </section>
 
           <section className="footprint-section">
@@ -154,13 +155,13 @@ export default function App() {
           </section>
 
           <section className="activity-grid">
-            <DataPanel title="Active alerts" description="Currently firing alerts from Prometheus and Grafana" icon="alerts" emptyTitle="No active alerts. Your monitored infrastructure is clear." emptyDescription="Alert state cannot be confirmed until the monitoring backend connects." action={<button className="secondary-button" onClick={() => setPage('alerts')}>View alerts <span>→</span></button>} />
+            <DataPanel title="Active alerts" description="Currently firing alerts from Prometheus and Grafana" icon="alerts" emptyTitle="Alert data is unavailable." emptyDescription="Connect the backend to retrieve the current alert state." action={<button className="secondary-button" onClick={() => setPage('alerts')}>View alerts <span>→</span></button>} />
             <DataPanel title="Recent incident activity" description="Latest firing, escalation and recovery events" icon="clock" emptyTitle="No incidents have been recorded yet." emptyDescription="Incident activity will appear here when an alert changes state." action={<button className="secondary-button" onClick={() => setPage('history')}>View history <span>→</span></button>} />
           </section>
         </div>}
 
-        {page === 'alerts' && <DataPanel title="Current incidents" description="Alerts currently reported by Prometheus and Grafana." icon="alerts" emptyTitle="No active alerts. Your monitored infrastructure is clear." emptyDescription="The backend has not connected. The current alert state cannot yet be confirmed." />}
-        {page === 'history' && <DataPanel title="Incident timeline" description="Firing, escalation and recovery events stored locally." icon="clock" emptyTitle="No incidents have been recorded yet." emptyDescription="Incident history will appear here when the backend and event store are connected." />}
+        {page === 'alerts' && <DataPanel title="Current incidents" description="Alerts currently reported by Prometheus and Grafana." icon="alerts" emptyTitle="Alert data is unavailable." emptyDescription="Connect the backend to retrieve current incidents from Prometheus and Grafana." />}
+        {page === 'history' && <DataPanel title="Incident timeline" description="Firing, escalation and recovery events stored locally." icon="clock" emptyTitle="Incident history is unavailable." emptyDescription="Connect the backend to retrieve events from the local incident store." />}
 
         {page === 'sources' && <section className="sources-page">
           <article className="detail-panel source-panel">
@@ -175,8 +176,9 @@ export default function App() {
           </article>
           <article className="detail-panel polling-panel">
             <h2>Polling configuration</h2>
-            <p>Prometheus and Grafana are polled every 15 seconds. A successful empty response is treated as healthy. Failed sources retain their last known alert state.</p>
-            <a className="secondary-button dashboard-link" href="http://127.0.0.1:3000/" target="_blank" rel="noreferrer"><Icon name="arrow" size={15} />Open Grafana dashboard</a>
+            <p>The Windows client polls Prometheus and Grafana every 15 seconds. Browser-based polling is not implemented yet. The PWA will show monitoring data after the backend integration is available and connected.</p>
+            <p className="local-dashboard-note">The dashboard address is local to the device that opens this browser. On a mobile device, 127.0.0.1 refers to that mobile device.</p>
+            <a className="secondary-button dashboard-link" href="http://127.0.0.1:3000/" target="_blank" rel="noreferrer"><Icon name="arrow" size={15} />Open local Grafana dashboard</a>
           </article>
         </section>}
 
