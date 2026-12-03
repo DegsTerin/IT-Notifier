@@ -327,14 +327,16 @@ public partial class App : System.Windows.Application
         {
             var sourcesTask = _poller.PollAsync();
             var environmentsTask = _poller.PollMonitoredEnvironmentsAsync();
-            await Task.WhenAll(sourcesTask, environmentsTask);
+            var sqlServerTask = _poller.PollSqlServerStatusAsync();
+            await Task.WhenAll(sourcesTask, environmentsTask, sqlServerTask);
 
             var sources = await sourcesTask;
             var environmentStatus = await environmentsTask;
+            var sqlServerStatus = await sqlServerTask;
             var state = _store.ApplySnapshots(sources);
             var overallStatus = DetermineOverallStatus(sources, state.ActiveAlerts);
 
-            _window?.UpdateSnapshot(overallStatus, sources, state, environmentStatus);
+            _window?.UpdateSnapshot(overallStatus, sources, state, environmentStatus, sqlServerStatus);
             UpdateTray(overallStatus, sources, state.ActiveAlerts, environmentStatus);
 
             foreach (var alertEvent in state.Changes)
