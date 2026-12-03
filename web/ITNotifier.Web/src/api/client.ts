@@ -50,9 +50,26 @@ export interface MonitoringDashboardSnapshot {
   recentEvents: IncidentEvent[];
 }
 
-const configuredBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim();
+let configuredBaseUrl = '';
+let configurationError: string | null = null;
+
+if (rawBaseUrl) {
+  try {
+    const parsed = new URL(rawBaseUrl);
+    if (!['http:', 'https:'].includes(parsed.protocol) ||
+        parsed.username.length > 0 ||
+        parsed.password.length > 0) {
+      throw new Error('Invalid API URL.');
+    }
+    configuredBaseUrl = parsed.toString().replace(/\/+$/, '');
+  } catch {
+    configurationError = 'VITE_API_BASE_URL must be an absolute HTTP(S) URL without credentials.';
+  }
+}
 
 export const isMonitoringApiConfigured = configuredBaseUrl.length > 0;
+export const monitoringApiConfigurationError = configurationError;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
