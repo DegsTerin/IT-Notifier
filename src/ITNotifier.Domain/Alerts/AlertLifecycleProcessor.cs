@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace ITNotifier.Domain.Alerts;
 
 /// <summary>
