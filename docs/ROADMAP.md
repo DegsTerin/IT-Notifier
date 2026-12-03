@@ -1,6 +1,6 @@
 # IT-Notifier roadmap
 
-**Status:** planning baseline. No migration phase below is marked complete merely because it is documented.  
+**Status:** implementation roadmap. Draft PRs provide partial implementation evidence; production acceptance remains pending.  
 **Reference date:** 30 November 2026.
 
 ## Guiding rule
@@ -23,30 +23,30 @@ The cross-platform replacement must reach functional parity with the maintained 
 
 ## Phase 1: Backend foundation
 
-**Status: [PLANNED]**
+**Status: [IN PROGRESS]**
 
-- [ ] Create ASP.NET Core API and background worker solution.
-- [ ] Define shared domain models for sources, environments, services, alerts, incidents, transitions and notification preferences.
-- [ ] Implement Prometheus and Grafana adapters.
-- [ ] Preserve source-specific health and last-success timestamps.
-- [ ] Implement source baselines, cross-source deduplication, escalation, recovery and stale-state handling.
-- [ ] Implement persistence and schema migrations.
+- [x] Create ASP.NET Core API and background worker solution (draft PR #19 and follow-up work).
+- [x] Define shared domain models for alerts, incidents, source health, transitions and notification preferences.
+- [x] Implement Prometheus and Grafana adapters.
+- [x] Preserve source-specific health and last-success timestamps.
+- [x] Implement source baselines, cross-source deduplication, escalation and recovery. Stale-state and full parity validation remain pending.
+- [x] Implement PostgreSQL persistence and schema migrations.
 - [ ] Import existing SQLite incident history with reconciliation and rollback.
-- [ ] Add authentication, authorisation, secret handling and audit logging.
-- [ ] Add automated unit and integration tests.
+- [x] Add OIDC/JWT API authentication, CORS policy and protected secret configuration. Role-based authorisation and audit logging remain pending.
+- [x] Add automated unit and PostgreSQL integration tests.
 
 **Exit criteria:** backend continues processing and persisting alerts with all UI clients disconnected; parity tests pass for the current WPF alert engine.
 
 ## Phase 2: Web dashboard
 
-**Status: [PLANNED]**
+**Status: [IN PROGRESS]**
 
-- [ ] Build responsive React + TypeScript dashboard.
-- [ ] Recreate overall status, source health, Infrastructure footprint, service lists and active alerts.
+- [x] Build responsive React + TypeScript PWA dashboard.
+- [x] Recreate overall status, source health, Infrastructure footprint, service lists and active alerts.
 - [ ] Recreate incident history, filtering and severity indicators.
 - [ ] Recreate manual refresh and Grafana navigation.
 - [ ] Add SignalR live updates and reconnect handling.
-- [ ] Recreate appearance and user preferences.
+- [x] Add appearance and account-level push notification preferences. Full WPF settings parity remains pending.
 - [ ] Add accessibility and keyboard-navigation checks.
 - [ ] Validate desktop, tablet and mobile layouts.
 
@@ -71,25 +71,25 @@ The cross-platform replacement must reach functional parity with the maintained 
 
 ## Phase 4: Mobile PWA and push
 
-**Status: [PLANNED]**
+**Status: [IN PROGRESS]**
 
-- [ ] Make the web client installable as a PWA.
-- [ ] Implement push subscription registration and revocation.
-- [ ] Implement push for new incidents, escalation and recovery.
+- [x] Make the web client installable as a PWA.
+- [x] Implement push subscription registration and revocation.
+- [x] Implement push for new incidents, escalation, recovery and source-health transitions.
 - [ ] Implement deep links to incident details.
 - [ ] Test Android installation, background push and sound behaviour.
 - [ ] Test iOS installation from the Home Screen and Web Push behaviour.
-- [ ] Document permission, Focus/Do Not Disturb, battery and network limitations.
+- [x] Document permission, Focus/Do Not Disturb, battery and network limitations. Device acceptance remains pending.
 - [ ] Verify that missed push messages can be recovered from the authoritative incident history.
 
 **Exit criteria:** tested notification delivery and documented platform limitations on supported Android and iOS versions.
 
 ## Phase 5: Hardening and deployment
 
-**Status: [PLANNED]**
+**Status: [IN PROGRESS]**
 
-- [ ] Choose and document local-lab and always-on deployment modes.
-- [ ] Add HTTPS, backup/restore, health checks and operational logging.
+- [x] Document local WSL2 and always-on Linux deployment modes.
+- [x] Add HTTPS deployment configuration, PostgreSQL backup/restore guidance and API health endpoints. Runtime acceptance remains pending.
 - [ ] Add monitoring for the IT-Notifier backend itself.
 - [ ] Test backend restart, database restart, network outage and notification-provider outage.
 - [ ] Test duplicate delivery, retry and idempotency.
@@ -120,3 +120,8 @@ The cross-platform replacement must reach functional parity with the maintained 
 - Security and failure modes are considered.
 - Documentation and changelog are updated.
 - No existing capability is silently removed.
+
+
+### Implementation evidence
+
+The backend, PWA and notification increments are currently in draft PRs #19 and #28–#33. WSL2 Docker deployment packaging is being added in PR #34. These changes are not merged or deployed merely because the roadmap marks their implementation tasks complete. Check each PR's CI and complete manual acceptance before production use.
