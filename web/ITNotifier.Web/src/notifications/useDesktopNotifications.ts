@@ -1,30 +1,46 @@
 import { useEffect, useRef } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
-import type { IncidentEvent } from '../api/client';
+import type { IncidentEvent, SourceHealthEvent } from '../api/client';
 
-export default function useDesktopNotifications(events: IncidentEvent[] | undefined) {
+export default function useDesktopNotifications(
+  events: IncidentEvent[] | undefined,
+  sourceEvents: SourceHealthEvent[] | undefined,
+) {
   const seenEventKeys = useRef<Set<string>>(new Set());
   const initialSnapshotReceived = useRef(false);
 
   useEffect(() => {
-    if (!isTauri() || !events)
+    if (!isTauri() || (!events && !sourceEvents))
       return;
 
+    const incidentEvents = events ?? [];
+    const healthEvents = sourceEvents ?? [];
+
     if (!initialSnapshotReceived.current) {
-      for (const event of events)
-        seenEventKeys.current.add(event.eventKey);
+      for (const event of incidentEvents)
+        seenEventKeys.current.add(`incident:${event.eventKey}`);
+      for (const event of healthEvents)
+        seenEventKeys.current.add(`source:${event.eventKey}`);
       initialSnapshotReceived.current = true;
       return;
     }
 
-    const newEvents = events.filter(event => !seenEventKeys.current.has(event.eventKey));
-    for (const event of events)
-      seenEventKeys.current.add(event.eventKey);
+    const newEvents = incidentEvents.filter(event => !seenEventKeys.current.has(`incident:${event.eventKey}`));
+    const newSourceEvents = healthEvents.filter(event => !seenEventKeys.current.has(`source:${event.eventKey}`));
 
-    if (seenEventKeys.current.size > 500)
-      seenEventKeys.current = new Set(events.map(event => event.eventKey));
+    for (const event of incidentEvents)
+      seenEventKeys.current.add(`incident:${event.eventKey}`);
+    for (const event of healthEvents)
+      seenEventKeys.current.add(`source:${event.eventKey}`);
 
-    if (newEvents.length === 0)
+    if (seenEventKeys.current.size > 500) {
+      seenEventKeys.current = new Set([
+        ...incidentEvents.map(event => `incident:${event.eventKey}`),
+        ...healthEvents.map(event => `source:${event.eventKey}`),
+      ]);
+    }
+
+    if (newEvents.length === 0 && newSourceEvents.length === 0)
       return;
 
     void import('@tauri-apps/plugin-notification').then(async notifications => {
@@ -44,6 +60,14 @@ export default function useDesktopNotifications(events: IncidentEvent[] | undefi
         notifications.sendNotification({
           title: `${event.severity} alert ${action}: ${event.title}`,
           body: body || 'An infrastructure monitoring event was recorded.',
+        });
+      }
+
+      for (const event of newSourceEvents) {
+        const action = event.transition === 'Recovered' ? 'recovered' : 'unavailable';
+        notifications.sendNotification({
+          title: `${event.severity} source ${action}: ${event.source}`,
+          body: event.message,
         });
       }
     }).catch(() => {
