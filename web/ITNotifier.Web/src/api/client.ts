@@ -1,3 +1,4 @@
+import { isTauri } from '@tauri-apps/api/core';
 import { getAccessToken, isOidcConfigured } from '../auth/oidc';
 
 export type ApiConnectionState = 'not-configured' | 'connecting' | 'connected' | 'unavailable';
@@ -94,7 +95,10 @@ export interface MonitoringDashboardSnapshot {
   recentSourceEvents: SourceHealthEvent[];
 }
 
-const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim();
+const desktopApiBaseUrl = isTauri()
+  ? (window.localStorage.getItem('itnotifier.apiBaseUrl') ?? '').trim()
+  : '';
+const rawBaseUrl = desktopApiBaseUrl || (import.meta.env.VITE_API_BASE_URL ?? '').trim();
 let configuredBaseUrl = '';
 let configurationError: string | null = null;
 
