@@ -9,4 +9,7 @@
     <ProjectReference Include="..\ITNotifier.Domain\ITNotifier.Domain.csproj" />
     <ProjectReference Include="..\ITNotifier.Application\ITNotifier.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Database\\Migrations\\*.sql" />
+  </ItemGroup>
 </Project>
