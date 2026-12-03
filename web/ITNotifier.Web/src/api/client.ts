@@ -108,7 +108,7 @@ if (rawBaseUrl) {
     if (!['http:', 'https:'].includes(parsed.protocol) ||
         parsed.username.length > 0 ||
         parsed.password.length > 0) {
-      throw new Error('VITE_API_BASE_URL must be an absolute HTTP(S) URL without credentials.');
+      throw new Error('The API base URL must be an absolute HTTP(S) origin without credentials or a path.');
     }
 
     const isLoopback = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(parsed.hostname) ||
@@ -122,7 +122,7 @@ if (rawBaseUrl) {
       configuredBaseUrl = parsed.toString().replace(/\/+$/, '');
     }
   } catch {
-    configurationError = 'VITE_API_BASE_URL must be an absolute HTTP(S) URL without credentials.';
+    configurationError = 'The API base URL must be an absolute HTTP(S) origin without credentials or a path.';
   }
 }
 
