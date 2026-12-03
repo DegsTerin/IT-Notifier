@@ -57,7 +57,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .health-copy strong{margin-top:3px;color:#F4F7FA;font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .health-copy small{margin-top:2px;color:#C7D3DC;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .status-badge{position:relative;z-index:1;display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;padding:6px 9px;border-radius:14px;background:var(--neutral-bg);color:var(--neutral);font-size:9px;font-weight:800;letter-spacing:.035em;white-space:nowrap}
-.status-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:currentColor}
+.status-glyph{display:inline-grid;place-items:center;width:12px;height:12px;font-size:11px;font-weight:900;line-height:1}
 .status-badge.healthy{background:var(--healthy-bg);color:var(--healthy)}
 .status-badge.warning{background:var(--warning-bg);color:var(--warning)}
 .status-badge.critical{background:var(--critical-bg);color:var(--critical)}
@@ -85,9 +85,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .sidebar-source{display:flex;align-items:center;gap:7px;min-height:27px;margin:0 9px 7px;color:var(--secondary);font-size:11px}
 .sidebar-source>span:nth-child(2){white-space:nowrap}
 .sidebar-source small{margin-left:auto;color:var(--muted);font-size:10px}
-.source-brand{display:grid;place-items:center;width:17px;height:17px;flex:0 0 17px;border-radius:4px;font-size:12px;font-weight:850}
-.source-brand.prometheus{background:#FCEBE4;color:#E6522C}
-.source-brand.grafana{background:#FFF1DD;color:#F47A20}
+.source-brand{display:block;width:17px;height:17px;flex:0 0 17px;object-fit:contain;border-radius:0}
 .database-heading{margin:16px 9px 4px}
 .database-status{margin:0 9px;color:var(--secondary);font-size:10px;line-height:1.5}
 .main-content{flex:1;min-width:0;overflow:auto;padding:28px 34px 24px}
@@ -120,12 +118,15 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .environment-title strong{color:var(--text);font-size:14px;font-weight:650}
 .environment-title small{margin-top:3px;color:var(--muted);font-size:10px}
 .platform-mark{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border-radius:10px;color:#D7EAF8}
+.platform-mark img{width:24px;height:24px;object-fit:contain}
+.platform-mark.wsl img{width:30px;height:30px}
 .platform-mark.hyperv{background:#1D3448}
 .platform-mark.wsl{background:#153B68}
 .platform-mark.windows{background:#163D65}
 .environment-separator{width:100%;height:1px;margin:14px 0 13px;background:var(--border)}
 .platform-detail{display:flex;align-items:center;gap:9px;min-width:0}
-.platform-symbol{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:5px;background:#EAF1F6;color:#315D7B;font-size:13px;font-weight:800}
+.platform-symbol{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:5px;background:#EAF1F6;color:#315D7B}
+.platform-symbol img{width:21px;height:21px;object-fit:contain}
 .platform-symbol.windows-symbol{background:#E6F2FA;color:#0879A8}
 .platform-detail strong{color:var(--text);font-size:11px;font-weight:650;overflow-wrap:anywhere}
 .platform-detail small{margin-top:3px;color:var(--secondary);font-size:9px}
@@ -171,7 +172,8 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .polling-panel{grid-column:1/-1;padding:18px}
 .polling-panel h2,.settings-panel h2{margin:0;color:var(--text);font-size:14px;font-weight:650}
 .polling-panel>p,.settings-panel>p{margin:6px 0 0;color:var(--secondary);font-size:11px;line-height:1.6}
-.dashboard-link{margin-top:14px}
+.local-dashboard-note{margin:12px 0 0;color:var(--muted);font-size:10px;line-height:1.55}
+.dashboard-link{margin-top:10px}
 .settings-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 .settings-panel{min-height:220px;padding:20px}
 .preference-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-size:11px}
