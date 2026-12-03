@@ -6,7 +6,7 @@
 
 - `ITNotifier.Domain`: platform-neutral alert contracts, severity normalisation and incident lifecycle rules.
 - `ITNotifier.Application`: monitoring-source and incident-processing ports.
-- `ITNotifier.Infrastructure`: Prometheus/Grafana adapters, PostgreSQL persistence, migrations, notification outbox, encrypted push subscriptions and delivery pipeline.
+- `ITNotifier.Infrastructure`: Prometheus/Grafana adapters, PostgreSQL persistence, migrations, notification outbox, encrypted push subscriptions, account notification preferences and delivery pipeline.
 - `ITNotifier.Api`: ASP.NET Core API with health checks, dashboard read models, OIDC/JWT validation, CORS and push-subscription/preferences endpoints.
 - `ITNotifier.Worker`: independent monitoring and notification-delivery host. It polls Prometheus/Grafana, persists transitions and dispatches Web Push when configured.
 
