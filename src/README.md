@@ -91,4 +91,6 @@ Set the connection string in the WSL2 environment or secret store. Do not commit
 
 The processing port requires the caller to supply `occurredAt` once. Reuse that timestamp when retrying the same processing operation so the deterministic transition keys remain stable.
 
-The Worker still does not start polling automatically. The database and transaction boundary are ready, but polling orchestration, API read models, authentication, SignalR and notification outbox delivery remain separate increments.
+The Worker starts its monitoring loop only when a PostgreSQL connection string is configured and all migrations complete successfully. It polls Prometheus and Grafana independently, then applies their snapshots in one transactional lifecycle operation. The default polling interval is 15 seconds and the accepted range is 5 to 300 seconds. Configure it with `Monitoring__PollIntervalSeconds`.
+
+The latest source availability, last attempt, last successful poll and last error are persisted separately from incident state. A source outage does not clear its last-known alerts or overwrite its last successful poll time. Run one Worker instance only until distributed polling ownership is implemented. API read models, authentication, SignalR, notification outbox delivery and SQLite import remain separate increments.
