@@ -66,7 +66,51 @@ public sealed class PrometheusTargetParserTests
 
         var windows = Assert.Single(result.Environments, item => item.Name == "Windows 11 - Notebook");
         Assert.False(windows.IsOnline);
-        Assert.Equal("DOWN", Assert.Single(windows.Services).Status);
+        Assert.Equal("DOWN", Assert.Single(windows.Services, service => service.Name == "Windows Exporter").Status);
+        Assert.Equal("UNKNOWN", Assert.Single(windows.Services, service => service.Name == "Microsoft SQL Server").Status);
+    }
+
+    [Theory]
+    [InlineData("1", "UP", 2)]
+    [InlineData("0", "DOWN", 1)]
+    public void Includes_SQL_Server_service_state_in_the_Windows_environment(
+        string sample,
+        string expectedStatus,
+        int expectedHealthyTargets)
+    {
+        const string targets = """
+        {
+          "status": "success",
+          "data": {
+            "activeTargets": [
+              { "labels": { "job": "windows", "monitor_host": "Windows 11 - Notebook" }, "health": "up" }
+            ]
+          }
+        }
+        """;
+        var sqlServer = $"""
+        {
+          "status": "success",
+          "data": {
+            "result": [
+              { "metric": { "service": "MSSQLSERVER", "state": "running" }, "value": [ 1, "{{sample}}" ] }
+            ]
+          }
+        }
+        """;
+
+        var result = PrometheusTargetParser.Parse(
+            targets,
+            postgresHealthJson: null,
+            mysqlHealthJson: null,
+            attemptedAt: DateTimeOffset.UtcNow,
+            sqlServerHealthJson: sqlServer);
+
+        var environment = Assert.Single(result.Environments);
+        Assert.Equal(2, environment.TargetCount);
+        Assert.Equal(expectedHealthyTargets, environment.HealthyTargetCount);
+        var service = Assert.Single(environment.Services, item => item.Name == "Microsoft SQL Server");
+        Assert.Equal(expectedStatus, service.Status);
     }
 
     [Fact]
