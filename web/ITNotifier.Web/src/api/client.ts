@@ -1,3 +1,4 @@
+import { isTauri } from '@tauri-apps/api/core';
 import { getAccessToken, isOidcConfigured } from '../auth/oidc';
 
 export type ApiConnectionState = 'not-configured' | 'connecting' | 'connected' | 'unavailable';
@@ -94,7 +95,15 @@ export interface MonitoringDashboardSnapshot {
   recentSourceEvents: SourceHealthEvent[];
 }
 
-const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim();
+let desktopApiBaseUrl = '';
+if (isTauri()) {
+  try {
+    desktopApiBaseUrl = (window.localStorage.getItem('itnotifier.apiBaseUrl') ?? '').trim();
+  } catch {
+    desktopApiBaseUrl = '';
+  }
+}
+const rawBaseUrl = desktopApiBaseUrl || (import.meta.env.VITE_API_BASE_URL ?? '').trim();
 let configuredBaseUrl = '';
 let configurationError: string | null = null;
 
@@ -104,7 +113,7 @@ if (rawBaseUrl) {
     if (!['http:', 'https:'].includes(parsed.protocol) ||
         parsed.username.length > 0 ||
         parsed.password.length > 0) {
-      throw new Error('VITE_API_BASE_URL must be an absolute HTTP(S) URL without credentials.');
+      throw new Error('The API base URL must be an absolute HTTP(S) origin without credentials or a path.');
     }
 
     const isLoopback = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(parsed.hostname) ||
@@ -118,7 +127,7 @@ if (rawBaseUrl) {
       configuredBaseUrl = parsed.toString().replace(/\/+$/, '');
     }
   } catch {
-    configurationError = 'VITE_API_BASE_URL must be an absolute HTTP(S) URL without credentials.';
+    configurationError = 'The API base URL must be an absolute HTTP(S) origin without credentials or a path.';
   }
 }
 

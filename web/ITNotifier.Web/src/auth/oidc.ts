@@ -3,16 +3,43 @@ import {
   WebStorageStateStore,
   type User,
 } from 'oidc-client-ts';
+import { isTauri } from '@tauri-apps/api/core';
 
-const authority = (import.meta.env.VITE_OIDC_AUTHORITY ?? '').trim();
-const clientId = (import.meta.env.VITE_OIDC_CLIENT_ID ?? '').trim();
-const configuredScope = (import.meta.env.VITE_OIDC_SCOPE ?? '').trim();
+function getDesktopSetting(key: string, fallback: string | undefined): string {
+  if (isTauri()) {
+    try {
+      const value = window.localStorage.getItem(`itnotifier.${key}`)?.trim();
+      if (value)
+        return value;
+    } catch {
+      // Fall back to build-time configuration if local storage is unavailable.
+    }
+  }
+
+  return (fallback ?? '').trim();
+}
+
+const authority = getDesktopSetting('oidcAuthority', import.meta.env.VITE_OIDC_AUTHORITY);
+const clientId = getDesktopSetting('oidcClientId', import.meta.env.VITE_OIDC_CLIENT_ID);
+const configuredScope = getDesktopSetting('oidcScope', import.meta.env.VITE_OIDC_SCOPE);
 const scope = configuredScope || 'openid profile email';
 
-export const oidcConfigurationError =
+let oidcConfigurationError: string | null =
   Boolean(authority) !== Boolean(clientId)
-    ? 'VITE_OIDC_AUTHORITY and VITE_OIDC_CLIENT_ID must be configured together.'
+    ? 'Configure both the OIDC issuer and public client ID, or leave both empty.'
     : null;
+
+if (authority && !oidcConfigurationError) {
+  try {
+    const issuer = new URL(authority);
+    if (issuer.protocol !== 'https:' || issuer.username || issuer.password)
+      oidcConfigurationError = 'The OIDC issuer must use HTTPS and must not contain credentials.';
+  } catch {
+    oidcConfigurationError = 'The OIDC issuer must be an absolute HTTPS URL.';
+  }
+}
+
+export { oidcConfigurationError };
 
 export const isOidcConfigured = Boolean(authority && clientId) && !oidcConfigurationError;
 

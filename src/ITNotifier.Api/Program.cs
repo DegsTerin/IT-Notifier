@@ -67,6 +67,7 @@ if (authenticationEnabled)
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<PostgresDatabaseMigrator>();
 builder.Services.AddScoped<IMonitoringReadRepository, PostgresMonitoringReadRepository>();
+builder.Services.AddScoped<PostgresPushNotificationPreferencesStore>();
 
 var webPushConfiguration = WebPushConfiguration.FromConfiguration(builder.Configuration);
 if (webPushConfiguration is not null)
@@ -74,7 +75,6 @@ if (webPushConfiguration is not null)
     builder.Services.AddSingleton(webPushConfiguration);
     builder.Services.AddSingleton(new PushSubscriptionCipher(webPushConfiguration.SubscriptionEncryptionKey));
     builder.Services.AddScoped<PostgresPushSubscriptionStore>();
-    builder.Services.AddScoped<PostgresPushNotificationPreferencesStore>();
 }
 
 var app = builder.Build();

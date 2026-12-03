@@ -137,4 +137,4 @@ The VAPID private key and subscription encryption key must be supplied through t
 The VAPID public key is not a secret. Do not expose the private key or encryption key through API responses, frontend environment variables, build artefacts or GitHub Pages.
 
 
-Push notification preferences are stored by OIDC subject. The API derives the owner from the authenticated token. The request body cannot select or override an account ID. The Worker applies these filters during notification fan-out. Preferences do not affect monitoring, incident processing or stored history.
+Push notification preferences are stored by OIDC subject. The API derives the owner from the authenticated token. The request body cannot select or override an account ID. The Worker applies these filters during Web Push fan-out. The Tauri client applies them to native desktop notifications. Preferences do not affect monitoring, incident processing or stored history.

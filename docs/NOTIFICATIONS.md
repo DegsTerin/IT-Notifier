@@ -149,7 +149,7 @@ The API and Worker must use the same subscription encryption key. Losing or rota
 
 ## 8. Per-account notification preferences
 
-The Preferences page exposes account-wide notification filters. The settings apply to every registered device for the authenticated OIDC subject.
+The Preferences pages expose account-wide notification filters. The settings apply to native desktop alerts and every Web Push device for the authenticated OIDC subject.
 
 - Critical incidents
 - Warning incidents
@@ -159,4 +159,4 @@ The Preferences page exposes account-wide notification filters. The settings app
 
 All filters are enabled by default. A missing preference row uses these defaults. The API stores explicit choices in `push_notification_preferences`.
 
-The Worker applies the filters when it expands an outbox event into per-device delivery rows. A filtered event is marked as processed without sending a push notification. The incident and source-health history remains unchanged. Preferences only control push delivery; they do not suppress incident creation, database history or dashboard data.
+The Worker applies the filters when it expands an outbox event into per-device delivery rows. A filtered event is marked as processed without sending a push notification. The Tauri desktop client applies the same filters before displaying native notifications. The incident and source-health history remains unchanged. Preferences do not suppress incident creation, database history or dashboard data.

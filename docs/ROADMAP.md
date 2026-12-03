@@ -46,7 +46,7 @@ The cross-platform replacement must reach functional parity with the maintained 
 - [ ] Recreate incident history, filtering and severity indicators.
 - [ ] Recreate manual refresh and Grafana navigation.
 - [ ] Add SignalR live updates and reconnect handling.
-- [x] Add appearance and account-level push notification preferences. Full WPF settings parity remains pending.
+- [x] Add appearance and account-level notification preferences shared by Web Push and Tauri desktop alerts. Full WPF settings parity remains pending.
 - [ ] Add accessibility and keyboard-navigation checks.
 - [ ] Validate desktop, tablet and mobile layouts.
 
