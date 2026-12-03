@@ -26,7 +26,7 @@ const scope = configuredScope || 'openid profile email';
 
 export const oidcConfigurationError =
   Boolean(authority) !== Boolean(clientId)
-    ? 'VITE_OIDC_AUTHORITY and VITE_OIDC_CLIENT_ID must be configured together.'
+    ? 'Configure both the OIDC issuer and public client ID, or leave both empty.'
     : null;
 
 export const isOidcConfigured = Boolean(authority && clientId) && !oidcConfigurationError;
