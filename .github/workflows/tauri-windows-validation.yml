@@ -43,19 +43,23 @@ jobs:
           workspaces: desktop/ITNotifier.Tauri/src-tauri -> target
 
       - name: Install shared PWA dependencies
-        run: npm install --prefix web/ITNotifier.Web --no-audit --no-fund
+        working-directory: web/ITNotifier.Web
+        run: npm install --no-audit --no-fund
 
       - name: Install Tauri dependencies
-        run: npm install --prefix desktop/ITNotifier.Tauri --no-audit --no-fund
+        working-directory: desktop/ITNotifier.Tauri
+        run: npm install --no-audit --no-fund
 
       - name: Install NSIS
         run: choco install nsis --yes --no-progress
 
       - name: Generate application icons
-        run: npm --prefix desktop/ITNotifier.Tauri run icons
+        working-directory: desktop/ITNotifier.Tauri
+        run: npm run icons
 
       - name: Build the Windows NSIS installer
-        run: npm --prefix desktop/ITNotifier.Tauri run build:windows
+        working-directory: desktop/ITNotifier.Tauri
+        run: npm run build:windows
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
