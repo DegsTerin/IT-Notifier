@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-04T17:00:00Z",
+  "environments": [
+    {
+      "id": "ubuntu-hyperv",
+      "monitorHost": "Ubuntu Server - Hyper-V",
+      "status": "UNKNOWN",
+      "targetCount": 0,
+      "healthyTargetCount": 0,
+      "detail": "Waiting for backend configuration.",
+      "services": [
+        {
+          "id": "node-exporter",
+          "name": "Node Exporter",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        },
+        {
+          "id": "postgresql-exporter",
+          "name": "PostgreSQL Exporter",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        },
+        {
+          "id": "postgresql",
+          "name": "PostgreSQL",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        }
+      ]
+    },
+    {
+      "id": "ubuntu-wsl2",
+      "monitorHost": "Ubuntu 24.04 - WSL2",
+      "status": "UNKNOWN",
+      "targetCount": 0,
+      "healthyTargetCount": 0,
+      "detail": "Waiting for backend configuration.",
+      "services": [
+        {
+          "id": "node-exporter",
+          "name": "Node Exporter",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        },
+        {
+          "id": "mysql-exporter",
+          "name": "MySQL Exporter",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        },
+        {
+          "id": "mysql",
+          "name": "MySQL",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        },
+        {
+          "id": "prometheus-api",
+          "name": "Prometheus API",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        },
+        {
+          "id": "grafana-api",
+          "name": "Grafana API",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        }
+      ]
+    },
+    {
+      "id": "windows-notebook",
+      "monitorHost": "Windows 11 - Notebook",
+      "status": "UNKNOWN",
+      "targetCount": 0,
+      "healthyTargetCount": 0,
+      "detail": "Waiting for backend configuration.",
+      "services": [
+        {
+          "id": "windows-exporter",
+          "name": "Windows Exporter",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        },
+        {
+          "id": "mssql-server",
+          "name": "Microsoft SQL Server",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        }
+      ]
+    }
+  ]
+}
