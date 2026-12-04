@@ -779,7 +779,7 @@ The WPF archive is not evidence that the PWA/backend replacement has achieved fe
 - The private SSH key `~/.ssh/id_ed25519` is local and must never be committed.
 - Never store become passwords, Grafana passwords, database credentials, API tokens or SNMPv3 community strings in plain text.
 - Use Ansible Vault for automation secrets.
-- For the Notifier, use Windows Credential Manager, DPAPI or an equivalent secure mechanism. Never include tokens in the repository.
+- For the active Node.js backend, use protected server-side environment files or a suitable secrets manager. Never expose backend credentials to the PWA or include them in the repository. Windows Credential Manager and DPAPI references apply only to the archived WPF implementation.
 - Provide .example files without real values.
 
 ## 11.3. Data to exclude from Git
