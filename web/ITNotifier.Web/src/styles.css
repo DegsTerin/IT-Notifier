@@ -1383,3 +1383,23 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+
+/* Render the complete Ubuntu mark without squeezing it into the 24px status slot. */
+.platform-symbol.ubuntu-symbol {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  overflow: visible;
+  border-radius: 0;
+  background: transparent;
+}
+
+.platform-symbol.ubuntu-symbol img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  max-width: none;
+  object-fit: contain;
+  overflow: visible;
+}
