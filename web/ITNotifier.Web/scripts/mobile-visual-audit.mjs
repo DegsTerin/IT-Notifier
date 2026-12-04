@@ -265,6 +265,7 @@ function assertCase(profile, metrics) {
 }
 
 for (const profile of profiles) {
+  const width = profile.viewport.width;
   let browser;
   let context;
   const pageErrors = [];
