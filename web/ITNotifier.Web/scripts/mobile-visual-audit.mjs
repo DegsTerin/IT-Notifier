@@ -254,11 +254,29 @@ async function inspectPage(page) {
         return;
       }
       const image = new Image();
-      image.onload = () => resolve({
-        loaded: true,
-        width: image.naturalWidth,
-        height: image.naturalHeight,
-      });
+      image.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        context?.drawImage(image, 0, 0);
+        const pixels = context?.getImageData(0, 0, canvas.width, canvas.height).data;
+        let opaque = Boolean(pixels);
+        if (pixels) {
+          for (let index = 3; index < pixels.length; index += 4) {
+            if (pixels[index] !== 255) {
+              opaque = false;
+              break;
+            }
+          }
+        }
+        resolve({
+          loaded: true,
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+          opaque,
+        });
+      };
       image.onerror = () => resolve({ loaded: false, width: 0, height: 0 });
       image.src = url;
     });
@@ -390,12 +408,14 @@ function assertCase(profile, metrics) {
     if (!condition) failures.push(`${profile.id}: ${description}`);
   };
 
-  add(metrics.pwaIcons?.appleTouchIconHref?.endsWith('/apple-touch-icon.png') ?? false,
-    'iOS must have an explicit apple-touch-icon PNG reference');
+  add(metrics.pwaIcons?.appleTouchIconHref === 'https://degsterin.github.io/IT-Notifier/apple-touch-icon.png?v=20261204-2',
+    'iOS must use the absolute, versioned Apple touch icon URL');
   add(metrics.pwaIcons?.appleTouchIcon?.loaded &&
     metrics.pwaIcons.appleTouchIcon.width === 180 &&
     metrics.pwaIcons.appleTouchIcon.height === 180,
     'iOS apple-touch-icon must load as a 180x180 PNG');
+  add(metrics.pwaIcons?.appleTouchIcon?.opaque === true,
+    'iOS apple-touch-icon must use a fully opaque background');
   add(metrics.pwaIcons?.manifestStatus === 200,
     'PWA web manifest must load successfully');
   const pngIcons = metrics.pwaIcons?.manifestIcons ?? [];
