@@ -83,6 +83,21 @@ async function inspectPage(page) {
     const main = document.querySelector('.main-content');
     const nav = document.querySelector('.navigation');
     const metrics = document.querySelector('.metrics-grid');
+    const environmentCards = [...document.querySelectorAll('.environment-card')].map(card => {
+      const ubuntuImage = card.querySelector('.platform-symbol.ubuntu-symbol img');
+      const ubuntuSurface = ubuntuImage?.closest('.platform-symbol');
+      return {
+        id: card.getAttribute('data-environment-id'),
+        services: [...card.querySelectorAll('.service-status-row')].map(row => ({
+          id: row.getAttribute('data-service-id'),
+          name: row.querySelector('span:first-child')?.textContent?.trim() ?? '',
+          status: row.querySelector('.status-badge')?.textContent?.trim() ?? '',
+        })),
+        ubuntuIcon: ubuntuImage?.getAttribute('src') ?? null,
+        ubuntuIconLoaded: ubuntuImage ? ubuntuImage.complete && ubuntuImage.naturalWidth > 0 : false,
+        ubuntuSurfaceBackground: ubuntuSurface ? getComputedStyle(ubuntuSurface).backgroundColor : null,
+      };
+    });
     const viewportMeta = document.querySelector('meta[name="viewport"]')?.content ?? null;
     const viewportWidth = document.documentElement.clientWidth;
     const stylesheetUrls = [...document.styleSheets].map((sheet) => sheet.href).filter(Boolean);
@@ -190,6 +205,7 @@ async function inspectPage(page) {
         storeText: document.querySelector('.footer-store')?.innerText ?? null,
         copyright: document.querySelector('.footer-copyright')?.innerText ?? null,
       },
+      environmentCards,
       metricsGrid: metrics ? {
         display: getComputedStyle(metrics).display,
         columns: getComputedStyle(metrics).gridTemplateColumns,
@@ -241,6 +257,32 @@ function assertCase(profile, metrics) {
   add(metrics.footerInfo?.sourceCount === 2, 'footer must show both monitoring API sources');
   add(metrics.footerInfo?.storeText?.includes('Waiting for backend connection.'), 'footer must show local incident store status');
   add(metrics.footerInfo?.copyright === 'Copyright (c) 2026 DegsTerin. All rights reserved.', 'footer must show the requested copyright');
+  add(metrics.environmentCards?.length === 3, 'infrastructure footprint must show all three configured environments');
+
+  const expectedServices = {
+    'ubuntu-hyperv': ['node-exporter', 'postgresql-exporter', 'postgresql'],
+    'ubuntu-wsl2': ['node-exporter', 'mysql-exporter', 'mysql', 'prometheus-api', 'grafana-api'],
+    'windows-notebook': ['windows-exporter', 'mssql-server'],
+  };
+
+  for (const [environmentId, serviceIds] of Object.entries(expectedServices)) {
+    const environment = metrics.environmentCards?.find(card => card.id === environmentId);
+    add(Boolean(environment), `${environmentId} environment card must be present`);
+    add(serviceIds.every(id => environment?.services.some(service => service.id === id)),
+      `${environmentId} must expose every WPF service slot`);
+    add(serviceIds.every(id => environment?.services.find(service => service.id === id)?.status === 'UNKNOWN'),
+      `${environmentId} service slots must start as UNKNOWN until backend data arrives`);
+  }
+
+  for (const environmentId of ['ubuntu-hyperv', 'ubuntu-wsl2']) {
+    const environment = metrics.environmentCards?.find(card => card.id === environmentId);
+    add(environment?.ubuntuIcon?.endsWith('/brands/ubuntu.svg') ?? false,
+      `${environmentId} must use the Ubuntu brand asset`);
+    add(environment?.ubuntuIconLoaded ?? false,
+      `${environmentId} Ubuntu logo must load successfully`);
+    add(environment?.ubuntuSurfaceBackground === 'rgba(0, 0, 0, 0)',
+      `${environmentId} Ubuntu logo must use a clear background like the WPF icon`);
+  }
 
   if (width <= 820) {
     add(metrics.toolbar?.display === 'grid', 'mobile toolbar must use the two-row grid layout');
