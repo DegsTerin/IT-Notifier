@@ -335,7 +335,7 @@ for (const profile of profiles) {
     menuCheck(sidebarChecks.present, 'navigation panel must appear after opening the menu');
     menuCheck(sidebarChecks.menuPosition === 'static', 'navigation panel must stay in document flow, not overlay the page');
     menuCheck(sidebarChecks.allItemsVisible, 'all five navigation options must be visible in the viewport');
-    menuCheck(sidebarChecks.navigationFontSizes.every(size => size >= 12), 'navigation labels must remain at least 12px');
+    menuCheck(Array.isArray(sidebarChecks.navigationFontSizes) && sidebarChecks.navigationFontSizes.every(size => size >= 12), 'navigation labels must remain at least 12px');
     if (width <= 820) {
       menuCheck(sidebarChecks.belowToolbar && sidebarChecks.menuBeforeMain, 'mobile menu must push page content down between toolbar and title');
     } else {
