@@ -8,7 +8,12 @@ export default defineConfig(({ mode }) => ({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      includeAssets: [
+        'favicon.svg',
+        'apple-touch-icon.png',
+        'pwa-192x192.png',
+        'pwa-512x512.png',
+      ],
       manifest: {
         name: 'IT-Notifier',
         short_name: 'IT-Notifier',
@@ -19,9 +24,31 @@ export default defineConfig(({ mode }) => ({
         display: 'standalone',
         background_color: '#10283b',
         theme_color: '#10283b',
-        icons: [{src:'/IT-Notifier/favicon.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}]
+        icons: [
+          {
+            src: '/IT-Notifier/pwa-192x192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/IT-Notifier/pwa-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/IT-Notifier/favicon.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
+            purpose: 'any',
+          },
+        ],
       },
-      workbox: {navigateFallback:'index.html',globPatterns:['**/*.{js,css,html,svg,ico,png,woff2}']}
-    })
-  ]
+      workbox: {
+        navigateFallback: 'index.html',
+        globPatterns: ['**/*.{js,css,html,svg,ico,png,woff2}'],
+      },
+    }),
+  ],
 }));
