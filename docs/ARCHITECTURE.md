@@ -103,7 +103,7 @@ Node.js + TypeScript]
 |---|---|
 | GitHub Pages | Host the static PWA build. |
 | PWA | Display dashboard, sources, environments, services, active alerts and history. Manage user preferences and request supported notifications. |
-| Cloudflare Tunnel | Route the stable public API hostname to the local Linux API using an outbound connector. |
+| Cloudflare Tunnel | Initially use a temporary Quick Tunnel URL; a named tunnel is a future option if a domain becomes available. |
 | Fastify API | Validate requests, authenticate users/devices, expose REST endpoints and manage real-time connections. |
 | Monitoring Worker | Poll Prometheus and Grafana independently, establish baselines, normalise alerts, deduplicate events and persist transitions. |
 | PostgreSQL | Store authoritative incidents, events, source health, preferences, push subscriptions and outbox records. |
@@ -134,19 +134,21 @@ PostgreSQL is kept inside the private Compose network and does not publish a pub
 
 ### 5.3. Cloudflare Tunnel
 
-The planned public hostname is:
+The initial project route is a Quick Tunnel. It generates a temporary hostname such as:
 
-`https://api.example.com`
+`https://random-words.trycloudflare.com`
 
-The Cloudflare Tunnel route forwards that hostname to:
+The Quick Tunnel forwards requests to:
 
 `http://127.0.0.1:3000`
 
-The Linux host initiates the tunnel connection to Cloudflare. Router port forwarding and a public IP address are not required. The stable named-tunnel route requires a domain zone configured in Cloudflare. Cloudflare Tunnel itself is available on the Free plan; domain registration or renewal may have an external cost.
+Quick Tunnel requires no Cloudflare account and no domain. The Linux host initiates the tunnel connection to Cloudflare. Router port forwarding and a public IP address are not required. The URL exists only while the `cloudflared` process runs and changes when a new Quick Tunnel is created.
 
-Quick Tunnels use a temporary `trycloudflare.com` hostname. They are for development only and must not be used as the stable production endpoint.
+Quick Tunnel is for development and testing. It has no uptime guarantee, supports up to 200 in-flight requests, returns HTTP 429 for excess concurrency and does not support Server-Sent Events. Cloudflare supports WebSockets; the project's WebSocket integration must be tested through the Quick Tunnel before it is relied on.
 
-Cloudflare Tunnel supports WebSockets. The backend will use WebSockets for live client updates rather than relying on Server-Sent Events for the development tunnel path. See the [Cloudflare Tunnel FAQ](https://developers.cloudflare.com/cloudflare-one/faq/cloudflare-tunnels-faq/).
+A named Tunnel is the future alternative if a domain becomes available. It provides a stable hostname such as `https://api.example.com`. Cloudflare Tunnel is available on the Free plan, but a named public hostname requires a domain configured in Cloudflare. The domain registration or renewal can have an external cost. The project currently has no domain and will not purchase one.
+
+See [Cloudflare Tunnel setup](CLOUDFLARE-TUNNEL.md) for both setup procedures.
 
 ## 6. Request and data flows
 
@@ -168,7 +170,7 @@ Cloudflare Tunnel supports WebSockets. The backend will use WebSockets for live 
 1. The user opens the PWA from GitHub Pages.
 2. The PWA reads its public API base URL from `VITE_API_BASE_URL`.
 3. The browser calls the API hostname over HTTPS.
-4. Cloudflare routes the request through the named tunnel to the local API.
+4. Cloudflare routes the request through the active Quick Tunnel to the local API.
 5. The API authenticates and authorises the request, validates inputs and queries PostgreSQL.
 6. The PWA renders the response and connects to the WebSocket endpoint for live updates where supported.
 
@@ -208,7 +210,7 @@ The initial backend uses TypeScript and Node.js. The proposed HTTP framework is 
 
 ### Public surface
 
-Only the IT-Notifier API hostname may be published through Cloudflare Tunnel.
+Only the IT-Notifier API may be published through Cloudflare Tunnel. With Quick Tunnel, the random public URL is accessible to anyone who knows it.
 
 Do not publish:
 - PostgreSQL port 5432.
@@ -233,7 +235,7 @@ Required controls:
 - No internal credentials in client responses.
 - Read-only source credentials where possible.
 
-Cloudflare Access can be evaluated as an additional access layer. It is optional for publishing a tunnel and does not replace backend authentication. Verify plan terms and browser behaviour before making it a dependency.
+An optional Quick Tunnel email restriction can be evaluated for interactive browser access, but it may not fit background API fetches from the PWA. It does not replace backend authentication. Cloudflare Access can also be evaluated later, subject to plan terms and browser testing.
 
 ### Secrets
 

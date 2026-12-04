@@ -250,7 +250,7 @@ Docker Compose is the recommended arrangement:
 - PostgreSQL container has no published host port and is reachable only on the private Compose network.
 - Persistent PostgreSQL volume stores the database.
 - Health checks control startup order but application retry logic is still required.
-- `cloudflared` runs as a Linux system service on the host and forwards the public API hostname to the loopback API port.
+- For initial Quick Tunnel testing, run `cloudflared tunnel --url http://127.0.0.1:3000` in a foreground terminal on the Linux host. It forwards the temporary public URL to the loopback API port. It does not require an account or domain. The process must remain running and the generated hostname changes after a new tunnel is created. A named Tunnel may later run as a Linux system service if a domain becomes available.
 
 Do not deploy this backend inside a laptop or WSL2 environment that routinely suspends if continuous monitoring is required.
 

@@ -8,7 +8,7 @@
 **Document version:** 1.0.0  
 **Reference date:** 30 November 2026  
 **Language:** English (United Kingdom)  
-**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. Its live backend integration is not implemented. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. Cloudflare Tunnel is the preferred API route; a stable named tunnel requires a domain in Cloudflare and domain registration may cost money. The maintained WPF application, shared C# core, tests, Windows CI workflow and validation evidence are being preserved under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
+**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. Its live backend integration is not implemented. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. Quick Tunnel is the approved initial API route and requires no account or domain. A stable named tunnel is a future option; it requires a domain in Cloudflare and domain registration may cost money. The maintained WPF application, shared C# core, tests, Windows CI workflow and validation evidence are being preserved under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards or the Windows application.
 
@@ -147,11 +147,11 @@ Responsibilities:
 
 ## 3.4. Network path
 
-The PWA remains at `https://degsterin.github.io/IT-Notifier/`. It calls a stable HTTPS API hostname such as `https://api.example.com`.
+The PWA remains at `https://degsterin.github.io/IT-Notifier/`. Initially, it will call the current Quick Tunnel URL, which has a random `trycloudflare.com` hostname and forwards to the API listening on the Linux host at `http://127.0.0.1:3000`.
 
-Cloudflare routes that hostname through a named tunnel to the API listening on the Linux host, for example `http://127.0.0.1:3000`. The `cloudflared` connector establishes an outbound connection. No inbound router port forwarding is required.
+Quick Tunnel requires no Cloudflare account and no domain. The `cloudflared` process establishes an outbound connection. No inbound router port forwarding is required. The URL changes when a new Quick Tunnel is created. Until runtime API URL configuration exists, update `VITE_API_BASE_URL` and redeploy GitHub Pages after a URL change.
 
-Cloudflare Tunnel is available on the Free plan. A stable named-tunnel hostname requires a domain configured in Cloudflare; domain registration or renewal may cost money. A temporary Quick Tunnel is for development only.
+A named Tunnel can provide a stable hostname later, but it requires a domain configured in Cloudflare. Domain registration or renewal may cost money. The project currently has no domain and will not buy one.
 
 Only the API may be exposed. PostgreSQL, Prometheus, Grafana, Loki and exporters remain private. Tunnel connectivity does not replace application authentication.
 
@@ -1015,11 +1015,9 @@ The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring plat
 ## 13.4. Cloudflare
 
 - [x] Cloudflare Tunnel selected.
-- [ ] Account created and secured.
-- [ ] Domain selected and configured, if stable hostname is required.
-- [ ] Named tunnel created.
-- [ ] Linux `cloudflared` service installed.
-- [ ] API route configured and validated.
+- [ ] Quick Tunnel started against the loopback API.
+- [ ] `VITE_API_BASE_URL` updated and Pages redeployed after the Quick Tunnel URL changes.
+- [ ] Named tunnel/domain option reconsidered only if a domain becomes available.
 
 ## 13.5. WPF
 
@@ -1085,7 +1083,7 @@ Perform these in order:
 
 1. [ ] Complete the archive move of WPF code, tests, workflow and validation evidence.
 2. [ ] Check all active documentation links and references after the move.
-3. [ ] Finish Cloudflare account/domain decision and configure a named tunnel.
+3. [ ] Install `cloudflared` and validate the Quick Tunnel route. Do not buy a domain. Keep the named-tunnel setup as a future option.
 4. [ ] Confirm the Linux server is always-on and has a recovery/backup plan.
 5. [ ] Create the Node.js/TypeScript backend workspace.
 6. [ ] Implement PostgreSQL migrations and domain tests.

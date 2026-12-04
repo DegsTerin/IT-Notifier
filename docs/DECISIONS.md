@@ -45,9 +45,9 @@ This log records the approved product and architecture decisions. A planned comp
 
 - **Date:** 4 December 2026
 - **Status:** Accepted
-- **Decision:** Use Cloudflare Tunnel to expose a stable HTTPS API hostname routed to the local API. Do not open inbound router ports.
-- **Cost:** Cloudflare Tunnel is available on the Free plan. A stable named-tunnel hostname requires a domain configured in Cloudflare; domain purchase/renewal may cost money. Quick Tunnels are free but temporary and for testing only.
-- **Consequences:** The Linux connector initiates an outbound connection. Only the IT-Notifier API hostname is published. Cloudflare Tunnel does not replace application authentication.
+- **Decision:** Use a Quick Tunnel initially. It requires no Cloudflare account or domain and provides a temporary HTTPS `trycloudflare.com` URL to the local API. Do not open inbound router ports.
+- **Cost:** Quick Tunnel is free. Cloudflare Tunnel is also available on the Free plan for named tunnels, but a stable named hostname requires a domain configured in Cloudflare. Domain purchase or renewal may cost money. The project currently owns no domain and will not buy one.
+- **Consequences:** The Linux connector initiates an outbound connection. Quick Tunnel hostnames change whenever a new tunnel is created and have no uptime guarantee. Until runtime API URL configuration exists, the GitHub Pages Actions variable `VITE_API_BASE_URL` must be updated and the PWA redeployed after a URL change. Only the IT-Notifier API is published. Tunnel connectivity does not replace application authentication.
 
 ## ADR-007: PostgreSQL is the central source of truth
 
@@ -68,7 +68,7 @@ This log records the approved product and architecture decisions. A planned comp
 - **Date:** 4 December 2026
 - **Status:** Accepted as the target transport
 - **Decision:** Use WebSocket for live PWA updates, with REST snapshots/history as the authoritative recovery path.
-- **Consequences:** The PWA must fetch a fresh snapshot after reconnecting. WebSocket delivery must not be the only place an incident is stored. Named Cloudflare Tunnel supports WebSockets; Quick Tunnel limitations apply to development use.
+- **Consequences:** The PWA must fetch a fresh snapshot after reconnecting. WebSocket delivery must not be the only place an incident is stored. Cloudflare supports WebSockets, but the route must be tested through Quick Tunnel. Quick Tunnel does not support SSE.
 
 ## Superseded proposals
 

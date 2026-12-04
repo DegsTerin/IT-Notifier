@@ -136,15 +136,11 @@ The backend runs on an always-on Linux server in the local environment. The API 
 
 ### Public API access
 
-The planned API hostname is similar to:
+**Initial route: Quick Tunnel.** It does not require a Cloudflare account or a domain. It generates a temporary URL such as `https://random-words.trycloudflare.com` and forwards requests to the local API at `http://127.0.0.1:3000`.
 
-`https://api.example.com`
+The Linux host initiates the connection to Cloudflare. No inbound router port forwarding is required. The Quick Tunnel exists only while its `cloudflared` process runs. Its hostname changes when a new tunnel is started. The GitHub Pages API URL must therefore be updated and the PWA rebuilt after a hostname change.
 
-Cloudflare Tunnel connects this hostname to the API listening on the Linux host, for example `http://127.0.0.1:3000`.
-
-The tunnel connection is initiated from the Linux server towards Cloudflare. No inbound port forwarding is required on the home router. Prometheus, Grafana, Loki and PostgreSQL must not be published through the tunnel.
-
-**Cost note:** Cloudflare Tunnel is available on the Free plan. A named tunnel with a stable custom hostname requires a domain configured in Cloudflare. Domain registration or renewal can cost money through the registrar. If no domain is available, a Quick Tunnel can be used for temporary development only. See [Cloudflare Tunnel setup](docs/CLOUDFLARE-TUNNEL.md).
+A named Tunnel can provide a stable hostname later. Cloudflare Tunnel is available on the Free plan, but a named tunnel requires a domain configured in Cloudflare. Domain registration and renewal may cost money. The project does not currently own a domain and will not purchase one. See [Cloudflare Tunnel setup](docs/CLOUDFLARE-TUNNEL.md) for both paths.
 
 ## 6. Security requirements
 
@@ -241,7 +237,7 @@ Older draft PRs and branches that propose ASP.NET Core/.NET, SignalR, Tauri or a
 | PWA monitoring data contract | Documented; live API consumption is not complete. |
 | Node.js backend | Approved architecture; not yet implemented. |
 | PostgreSQL integration | Planned; not implemented for IT-Notifier. |
-| Cloudflare account and named tunnel | Not configured yet. |
+| Quick Tunnel | Selected for initial development; not configured yet. It needs no account or domain. |
 | API authentication | Not implemented. Must exist before public exposure. |
 | WebSocket updates | Planned. |
 | Push notifications | Planned; requires platform-specific testing. |
@@ -279,13 +275,13 @@ Backend commands will be documented when the Node.js workspace, API, Worker and 
 
 ### Configure the public API URL
 
-The PWA accepts the public API base URL through `VITE_API_BASE_URL` at build time. For GitHub Pages, set it as a repository Actions variable after the named tunnel hostname exists.
+The PWA accepts the public API base URL through `VITE_API_BASE_URL` at build time. For the initial Quick Tunnel, set this repository Actions variable to the current `trycloudflare.com` URL. After the tunnel hostname changes, update the variable and run the GitHub Pages deployment workflow again.
 
-Example value:
+Example Quick Tunnel value:
 
-`https://api.example.com`
+`https://random-words.trycloudflare.com`
 
-This URL is public configuration, not a secret. Do not place credentials or tokens in any `VITE_*` variable.
+A future named Tunnel can use a stable value such as `https://api.example.com`. The URL is public configuration, not a secret. Do not place credentials or tokens in any `VITE_*` variable. The current PWA does not yet consume the backend API.
 
 ## 11. Monitoring scope and compatibility rules
 

@@ -1,241 +1,329 @@
-# Cloudflare account and Tunnel setup
+# Cloudflare Tunnel setup: Quick Tunnel and named Tunnel
 
-**Purpose:** publish only the IT-Notifier API running on the local Linux server.  
-**Reference date:** 4 December 2026. Recheck the Cloudflare dashboard because menu names can change.
+**Purpose:** route HTTPS requests from the public PWA to the IT-Notifier API on the local Linux server.  
+**Reference date:** 4 December 2026. Recheck the official Cloudflare instructions before installing or changing a tunnel.
 
-## 1. Cost and prerequisites
+## 1. Decision for this project
 
-### What can be free
+The maintainer does not currently own a domain and does not have a budget for domain registration. Therefore, the initial choice is **Quick Tunnel**.
 
-- A Cloudflare account can be created for free.
-- Cloudflare Tunnel is available on all Cloudflare plans, including Free.
-- The basic DNS service has a Free plan.
-- A named tunnel does not have a separate Cloudflare Tunnel subscription fee.
+A Quick Tunnel:
+- Is free.
+- Does not require a Cloudflare account.
+- Does not require a domain.
+- Generates a temporary trycloudflare.com URL.
+- Does not require router port forwarding or a public IP address.
+- Exists only while its cloudflared process is running.
 
-### Possible external cost
+**No Cloudflare account needs to be created for the initial Quick Tunnel setup.** The account and named-tunnel instructions are documented later for a possible future migration. Do not buy a domain for this project now.
 
-A named tunnel with a stable hostname such as `api.example.com` requires a domain that is added to Cloudflare. The domain itself may have an annual registration or renewal fee from the registrar. Cloudflare DNS hosting does not mean that domain registration is free.
+Quick Tunnel is intended for development and testing, not a permanent production endpoint. It has no uptime guarantee, the hostname changes every time a new tunnel is created, it supports up to 200 in-flight requests, and it does not support Server-Sent Events (SSE). Requests above the concurrency limit can receive HTTP 429. Cloudflare supports WebSockets; the application's WebSocket flow must still be tested through the Quick Tunnel. [Official Quick Tunnel limits](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
 
-If a domain is already owned, it can normally be added to Cloudflare without transferring its registration. The domain's authoritative nameservers must be changed to the nameservers Cloudflare assigns.
+## 2. Quick Tunnel versus named Tunnel
 
-### Quick Tunnel
+| Feature | Quick Tunnel | Named Tunnel |
+|---|---|---|
+| Cloudflare account | Not required | Required |
+| Custom domain | Not required | Required for a stable public hostname |
+| Hostname | Random *.trycloudflare.com | Stable hostname under your domain |
+| Cloudflare Tunnel fee | Free | Available on Free plan |
+| Domain registration | No | May have an annual cost |
+| URL after restart | Changes | Remains stable |
+| Dashboard management | Not listed as a persistent tunnel | Managed in Cloudflare dashboard |
+| Best use | Learning, development and temporary tests | Stable access and longer-term operation |
+| Current project choice | **Use now** | Future option only |
 
-Quick Tunnels use a temporary `trycloudflare.com` hostname and do not require a Cloudflare account or a domain. They are intended for development, not permanent deployment:
-- The hostname changes when the tunnel is recreated.
-- There is no uptime guarantee.
-- A Quick Tunnel supports up to 200 in-flight requests.
-- Quick Tunnels do not support Server-Sent Events.
-- Anyone who knows the temporary URL may be able to reach the exposed service unless an allowed-email restriction is configured.
+A named Tunnel is not a separate paid Cloudflare product. The potential cost is registering or renewing the domain. Cloudflare's documentation states that the named-tunnel setup requires a domain in Cloudflare DNS. See [Tunnel availability](https://developers.cloudflare.com/tunnel/) and [named Tunnel setup prerequisites](https://developers.cloudflare.com/tunnel/get-started/).
 
-Use a Quick Tunnel only for a controlled test. Use a named tunnel for the stable API hostname.
+## 3. Security warning
 
-Official references:
-- [Cloudflare Tunnel overview](https://developers.cloudflare.com/tunnel/)
-- [Set up a Tunnel](https://developers.cloudflare.com/tunnel/get-started/)
-- [Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+A Quick Tunnel creates a public URL. **Anyone who knows that URL can reach the local service**, unless the service itself enforces authentication or an additional access restriction is configured.
 
-## 2. Create a Cloudflare account
+The random hostname is not authentication. Do not treat it as a password.
+
+Before the PWA can access real monitoring information:
+- Implement application-level authentication and authorisation in the Node.js API.
+- Protect every endpoint that returns incidents, source health or configuration.
+- Validate every request and apply rate limiting.
+- Restrict CORS to https://degsterin.github.io.
+- Never expose database credentials or Prometheus/Grafana tokens.
+- Keep PostgreSQL, Prometheus, Grafana, Loki and exporters private.
+- Publish only the IT-Notifier API.
+- Use temporary or mock data while API authentication is not ready.
+
+Cloudflare documents an optional --allowed-mail restriction for Quick Tunnels. It requires cloudflared 2026.9.2 or later and an interactive browser session. It may not fit background API requests made by the PWA. Treat it only as an additional browser access gate, not as a replacement for API authentication. [Cloudflare Quick Tunnel email restriction](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
+
+## 4. Install cloudflared on Ubuntu/Linux
+
+Run these commands on the Linux server. They use Cloudflare's official APT package repository.
+
+### 4.1. Add the package signing key
+
+~~~bash
+sudo mkdir -p --mode=0755 /usr/share/keyrings
+curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
+~~~
+
+### 4.2. Add the Cloudflare APT repository
+
+~~~bash
+echo "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main" | sudo tee /etc/apt/sources.list.d/cloudflared.list
+~~~
+
+### 4.3. Install and verify
+
+~~~bash
+sudo apt-get update
+sudo apt-get install cloudflared
+cloudflared --version
+~~~
+
+Use the package repository instructions for the exact Linux distribution. For a different distribution or CPU architecture, use [Cloudflare downloads](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/).
+
+## 5. Start a Quick Tunnel
+
+The Node.js API must be running locally before the tunnel starts.
+
+The planned local API address is:
+
+**http://127.0.0.1:3000**
+
+First, verify the local API health endpoint:
+
+~~~bash
+curl -i http://127.0.0.1:3000/health/live
+~~~
+
+The endpoint will exist after the API is implemented. Until then, use a temporary local HTTP test service for the tunnel exercise.
+
+Start the Quick Tunnel:
+
+~~~bash
+cloudflared tunnel --url http://127.0.0.1:3000
+~~~
+
+The terminal prints a public URL similar to:
+
+~~~text
+https://random-words-here.trycloudflare.com
+~~~
+
+Copy the exact URL. Do not use the example hostname above.
+
+Keep this terminal process running. The tunnel stops when the process exits or the Linux host shuts down. Press Ctrl+C to stop it.
+
+The API should remain bound to the Linux host loopback address. If Docker Compose is used, publish the API port as:
+
+~~~yaml
+ports:
+  - "127.0.0.1:3000:3000"
+~~~
+
+Do not publish PostgreSQL or monitoring service ports.
+
+## 6. Connect the GitHub Pages PWA to a Quick Tunnel
+
+The frontend is built as a static site. The repository's current configuration passes the public API address through the Vite variable VITE_API_BASE_URL at build time.
+
+After the Quick Tunnel is running:
+
+1. Copy the full https://....trycloudflare.com URL from the Linux terminal.
+2. Open the [IT-Notifier repository](https://github.com/DegsTerin/IT-Notifier).
+3. Go to **Settings → Secrets and variables → Actions → Variables**.
+4. Create or update the repository variable VITE_API_BASE_URL.
+5. Set its value to the current Quick Tunnel URL, without an endpoint path.
+6. Open **Actions → Deploy IT-Notifier PWA to GitHub Pages**.
+7. Select **Run workflow** and choose the main branch.
+8. Wait for the build and Pages deployment to complete.
+9. Open the PWA and test its API connection.
+
+This integration is a future step. The current PWA does not yet consume the Node.js API.
+
+### Important: the Quick Tunnel URL changes
+
+When the Quick Tunnel process stops and a new one is started, Cloudflare assigns a different hostname.
+
+Until the PWA has a runtime API URL setting, repeat the GitHub variable update and Pages deployment whenever the Quick Tunnel URL changes. The current VITE_API_BASE_URL value is embedded in the public JavaScript build. It is not read dynamically from GitHub Actions at runtime.
+
+A later improvement may allow an administrator to change the API URL from the PWA's settings without rebuilding the frontend. That feature is not implemented or approved as a requirement yet.
+
+## 7. Run the Quick Tunnel for a temporary test
+
+Keep the command in a foreground terminal while testing:
+
+~~~bash
+cloudflared tunnel --url http://127.0.0.1:3000
+~~~
+
+For a learning exercise, a terminal multiplexer such as tmux can keep the command alive after disconnecting from an SSH session. This does not make Quick Tunnel a persistent or production service.
+
+Do not install a Quick Tunnel as though it were a permanent named tunnel. Its public hostname is temporary and may change after a restart.
+
+## 8. Quick Tunnel limitations and operational impact
+
+| Limitation | Impact on IT-Notifier |
+|---|---|
+| No uptime guarantee | The API may become unreachable without notice. |
+| Random hostname on each start | The PWA API URL must be updated after the hostname changes. |
+| Tunnel exists only while the process runs | Keep the terminal/session and Linux server available during tests. |
+| Maximum 200 in-flight requests | Additional concurrent requests can receive HTTP 429. |
+| No Server-Sent Events | Use the planned WebSocket transport and test it. |
+| Public URL | API authentication is mandatory before exposing real monitoring information. |
+| Temporary development service | Do not rely on this route for critical or guaranteed monitoring notifications. |
+
+If the tunnel stops, the backend Worker can continue monitoring locally while the Linux server remains operational. The PWA will lose remote access until the tunnel is started again. Push notifications depend on their own delivery path and must not be assumed to remain available merely because the Worker is running.
+
+## 9. Named Tunnel for a future stable hostname
+
+Use this option only when a domain is already available or the domain registration cost is acceptable. Do not purchase a domain now solely to follow this section.
+
+A named tunnel provides a stable hostname such as api.example.com. Cloudflare Tunnel is available on the Free plan, but the domain itself may have a registration and renewal fee.
+
+### 9.1. Create a Cloudflare account
 
 1. Open [Cloudflare sign-up](https://dash.cloudflare.com/sign-up).
-2. Enter an email address and a strong, unique password.
-3. Select **Create Account**.
-4. Open the verification email sent by Cloudflare.
-5. Verify the email address.
-6. Sign in at [Cloudflare Dashboard](https://dash.cloudflare.com/).
-7. Enable multi-factor authentication in the account security settings.
-8. Store recovery codes in a secure password manager. Do not commit recovery codes to Git.
+2. Create an account and verify the email address.
+3. Sign in to the [Cloudflare dashboard](https://dash.cloudflare.com/).
+4. Enable multi-factor authentication.
+5. Store recovery codes securely.
 
-Creating the account does not require buying a domain or creating a tunnel immediately.
+### 9.2. Add a domain
 
-## 3. Add a domain to Cloudflare
+1. Register a domain with a registrar, if one is not already owned.
+2. Add the domain to Cloudflare and select the Free plan.
+3. Review all imported DNS records.
+4. Compare them with the current DNS provider.
+5. Add missing records before changing nameservers.
+6. Change the domain's authoritative nameservers at the registrar to the pair assigned by Cloudflare.
+7. Wait until Cloudflare reports the zone as **Active**.
 
-This step is required for a stable public hostname on a named tunnel.
+Do not change nameservers before checking MX, SPF, DKIM, DMARC, verification and website records. Missing DNS records can interrupt email and other services.
 
-1. Register a domain with a registrar if you do not already own one. Domain registration is separate from the Cloudflare Tunnel service.
-2. In the Cloudflare dashboard, choose the option to add/onboard a website or domain.
-3. Enter the existing domain name, without a hostname such as `api.`.
-4. Select the **Free** plan.
-5. Review the DNS records imported by Cloudflare.
-6. Compare them with the current DNS provider. Add any missing records before changing nameservers.
-7. Open the domain registrar's control panel.
-8. Replace the current authoritative nameservers with the two nameservers assigned by Cloudflare.
-9. Return to Cloudflare and wait until the domain status is **Active**.
-
-### Important DNS warning
-
-Do not change nameservers until you have reviewed every existing DNS record. Missing MX, SPF, DKIM, DMARC, verification or website records can interrupt email and other services.
-
-Changing nameservers does not transfer the domain registration. It changes which provider is authoritative for DNS.
-
-If you do not own a domain and do not want to buy one now, stop after account creation. You can use a Quick Tunnel for temporary development, but the production hostname will remain pending.
+A domain can remain registered at another registrar. Adding it to Cloudflare does not transfer the registration, but it does require the nameserver/DNS setup to be completed.
 
 Official guide: [Add a site to Cloudflare](https://developers.cloudflare.com/fundamentals/setup/manage-domains/add-site/).
 
-## 4. Create a named tunnel
+### 9.3. Create the named tunnel
 
-Once the domain is Active:
+1. Open **Networking → Tunnels** in the Cloudflare dashboard.
+2. Select **Create Tunnel**.
+3. Name the tunnel it-notifier-api.
+4. Select the cloudflared connector.
+5. Select the Linux distribution and architecture.
+6. Copy the installation command shown by Cloudflare.
+7. Run the command on the Linux server.
 
-1. Sign in to the Cloudflare dashboard.
-2. Open **Networking → Tunnels**.
-3. Select **Create Tunnel**.
-4. Name the tunnel `it-notifier-api`.
-5. Select the `cloudflared` connector.
-6. Choose the Linux distribution and architecture that match the server.
-7. Cloudflare displays the installation command for that environment.
-8. Keep the dashboard open while completing the Linux installation.
+The command includes a tunnel token. Treat it as a password. Never add the token to Git, screenshots, issue comments, documentation or a public chat.
 
-The dashboard command contains a tunnel token. Treat it as a password. Do not paste the token into GitHub, screenshots, issue comments, chat messages, shell scripts or tracked `.env.example` files.
+### 9.4. Publish the API hostname
 
-Official guide: [Set up Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/get-started/).
-
-## 5. Install the connector on Linux
-
-Use the exact installation command displayed by Cloudflare for the server's operating system and CPU architecture. This avoids installing an incorrect package.
-
-For a Linux server, the dashboard provides the package installation command and a service-install command similar to:
-
-```bash
-sudo cloudflared service install <TUNNEL_TOKEN>
-```
-
-Replace the placeholder only in the local terminal with the token copied from the Cloudflare dashboard. Do not save the real command in a tracked shell script or paste it into public documentation.
-
-Verify the service:
-
-```bash
-sudo systemctl status cloudflared --no-pager
-sudo journalctl -u cloudflared -n 50 --no-pager
-```
-
-The tunnel should appear as **Healthy** in **Networking → Tunnels**.
-
-The Linux host needs outbound connectivity to Cloudflare. It does not need an inbound port-forwarding rule on the router. If the host firewall blocks outbound traffic, follow Cloudflare's current connection requirements. The documented tunnel transport uses outbound port 7844.
-
-## 6. Publish the API hostname
-
-Do this after the Node.js API is implemented and listening locally.
-
-Recommended example values:
+Use these example values:
 
 | Setting | Example |
 |---|---|
-| Tunnel name | `it-notifier-api` |
-| Public hostname | `api.example.com` |
+| Tunnel name | it-notifier-api |
+| Public hostname | api.example.com |
 | Service type | HTTP |
-| Local service URL | `http://127.0.0.1:3000` |
+| Local service | http://127.0.0.1:3000 |
 
-Dashboard procedure:
+In the tunnel dashboard:
+1. Open the named tunnel.
+2. Add a **Published application** route.
+3. Select the domain in Cloudflare.
+4. Enter api as the subdomain.
+5. Set the service to http://127.0.0.1:3000.
+6. Save the route.
 
-1. Open **Networking → Tunnels**.
-2. Select `it-notifier-api`.
-3. Open the tunnel's routes or published-application section.
-4. Select **Add route** and choose **Published application**.
-5. Select the domain already added to Cloudflare.
-6. Enter the subdomain `api`.
-7. Set the service URL to `http://localhost:3000` or the loopback address used by the API.
-8. Save the route.
+Cloudflare creates or associates the required DNS record. Publish only the IT-Notifier API.
 
-Cloudflare creates or associates the required proxied DNS record with the tunnel. The resulting hostname is the public API base URL.
+### 9.5. Install the named tunnel as a service
 
-Do not point the tunnel at PostgreSQL, Prometheus, Grafana, Loki, an exporter or the Docker daemon.
+Use the installation command supplied by Cloudflare for the named tunnel. The command is similar to:
 
-## 7. Bind the API safely
+~~~bash
+sudo cloudflared service install <TUNNEL_TOKEN>
+sudo systemctl status cloudflared --no-pager
+sudo journalctl -u cloudflared -n 50 --no-pager
+~~~
 
-The API host port must be bound only to loopback. With Docker Compose, the intended mapping is:
+The token must be entered only in the local server terminal. Do not save the real value in a tracked file.
 
-```yaml
-ports:
-  - "127.0.0.1:3000:3000"
-```
+### 9.6. Update the PWA configuration
 
-The API container can listen on its container interface, but the host mapping must remain loopback-only. The PostgreSQL service must not publish a host port. The Worker does not need a public port.
+Set the GitHub repository Actions variable:
 
-The Cloudflare connector runs on the Linux host and forwards to the loopback API port.
+- Name: VITE_API_BASE_URL
+- Value: https://api.example.com
 
-## 8. Configure the PWA
+Run the **Deploy IT-Notifier PWA to GitHub Pages** workflow from main. The URL remains stable across tunnel process restarts, so the PWA does not need a rebuild merely because cloudflared restarts.
 
-After the named hostname works, set the GitHub repository Actions variable:
+## 10. Security requirements for both tunnel types
 
-- Variable name: `VITE_API_BASE_URL`
-- Example value: `https://api.example.com`
+Cloudflare Tunnel is a transport and routing mechanism. It does not automatically authenticate IT-Notifier users.
 
-Path in GitHub:
-**Repository → Settings → Secrets and variables → Actions → Variables → New repository variable**.
-
-This is a public URL, not a secret. Do not put an API key or password in a `VITE_*` variable. Vite embeds these values in the PWA JavaScript bundle.
-
-The backend must allow the exact frontend origin:
-
-`https://degsterin.github.io`
-
-Do not use a wildcard CORS origin for an authenticated API.
-
-## 9. Security requirements
-
-Cloudflare Tunnel provides a connection between Cloudflare and the local service. It does not automatically authenticate IT-Notifier users.
-
-Before publishing the API to general Internet access:
+Before publishing real monitoring data:
 - Implement application-level authentication and authorisation.
-- Restrict CORS to the GitHub Pages origin.
+- Restrict CORS to https://degsterin.github.io.
 - Add request validation, rate limiting and safe error responses.
-- Use secure session/token storage and revocation.
-- Keep source credentials and database passwords server-side.
-- Publish only the API hostname.
-- Keep monitoring services and PostgreSQL private.
-- Review Cloudflare Access as an optional extra access layer if appropriate. Do not treat it as a replacement for application authentication.
-- Do not expose a public API that returns monitoring data without an access policy.
+- Keep database and monitoring credentials on the Linux server.
+- Publish only the IT-Notifier API.
+- Bind the API host port to loopback.
+- Do not publish PostgreSQL, Prometheus, Grafana, Loki, exporters, SSH or the Docker daemon.
+- Ensure API responses never expose internal credentials or unrestricted monitoring endpoints.
 
-For personal development before authentication is complete, use a Quick Tunnel with temporary test data or protect the route with a suitable access policy. Do not publish real monitoring data through an unauthenticated public API.
-
-## 10. Quick Tunnel for temporary testing
-
-For a temporary local HTTP service on port 3000:
-
-```bash
-cloudflared tunnel --url http://localhost:3000
-```
-
-The command prints a temporary `https://<random-name>.trycloudflare.com` hostname.
-
-Stop the command to stop the tunnel. A later run generates a different hostname. Do not configure this random hostname as the permanent `VITE_API_BASE_URL`.
+Cloudflare Access may be evaluated as an extra access layer. It does not replace API authentication and must be tested with PWA fetch and WebSocket requests before adoption.
 
 ## 11. Validation checklist
 
-- [ ] Cloudflare account created and email verified.
-- [ ] MFA enabled.
-- [ ] Domain added to Cloudflare, if a stable hostname is required.
-- [ ] Existing DNS records reviewed before nameserver changes.
-- [ ] Domain status is Active.
-- [ ] Named tunnel `it-notifier-api` created.
-- [ ] `cloudflared` installed and running as a Linux service.
+### Quick Tunnel: initial project path
+
+- [ ] cloudflared installed from the official Cloudflare package source.
+- [ ] Local API or temporary test server responds on loopback.
+- [ ] Quick Tunnel starts and prints a trycloudflare.com URL.
+- [ ] API port is bound to loopback only.
+- [ ] No router inbound port is opened.
+- [ ] No database or monitoring endpoint is exposed.
+- [ ] API authentication is enabled before real monitoring data is used.
+- [ ] GitHub Actions variable VITE_API_BASE_URL contains the current public URL.
+- [ ] Pages deployment completes after the API URL is updated.
+- [ ] WebSocket behaviour is tested through the Quick Tunnel.
+- [ ] Tunnel stop/start and hostname-change behaviour is understood.
+
+### Named Tunnel: future option
+
+- [ ] Cloudflare account created and secured with MFA.
+- [ ] Domain registered and added to Cloudflare.
+- [ ] DNS records reviewed before nameserver changes.
+- [ ] Cloudflare zone status is Active.
+- [ ] Named tunnel it-notifier-api created.
+- [ ] cloudflared installed as a Linux service.
 - [ ] Tunnel status is Healthy.
-- [ ] Public route points only to the local IT-Notifier API.
-- [ ] API host port is bound to loopback.
-- [ ] PostgreSQL, Prometheus, Grafana and Loki are not published.
-- [ ] API authentication and CORS are enabled before public use.
-- [ ] GitHub Actions variable `VITE_API_BASE_URL` contains only the public API URL.
-- [ ] PWA can call the API from GitHub Pages.
-- [ ] WebSocket connection works through the named tunnel.
-- [ ] Tunnel token and other secrets are not tracked by Git.
+- [ ] Public hostname points only to the local IT-Notifier API.
+- [ ] API authentication, CORS and authorisation are enabled.
+- [ ] GitHub Actions variable uses the stable HTTPS hostname.
 
 ## 12. Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| Tunnel shows Down | Check `systemctl status cloudflared`, outbound connectivity and service logs. |
-| Hostname does not resolve | Confirm the domain is Active and the tunnel route/DNS record exists. |
-| HTTP 502 from Cloudflare | Confirm the API is running and the local service URL/port is correct. |
-| API works with curl but not from the PWA | Check exact CORS origin, HTTPS, authentication headers and browser console/network output. |
-| WebSocket fails | Check the WebSocket route, authentication, proxy configuration and backend logs. |
-| API is exposed on the LAN | Correct the Docker port binding to `127.0.0.1` and check firewall rules. |
-| Email or existing website stopped working after DNS change | Review the DNS zone and restore missing MX, TXT, CNAME or other records at Cloudflare. |
+| Quick Tunnel does not start | Check the local service, cloudflared --version, outbound network access and terminal output. |
+| Quick Tunnel URL changed | Copy the new URL, update VITE_API_BASE_URL and redeploy the PWA. |
+| Quick Tunnel stopped | Restart the command. The newly generated hostname may be different. |
+| HTTP 502 from Cloudflare | Confirm the API is running and that the local URL/port is correct. |
+| HTTP 429 | Reduce concurrent requests; the Quick Tunnel concurrency limit may have been reached. |
+| API works with curl but not from the PWA | Check CORS, HTTPS, authentication headers and browser network logs. |
+| WebSocket fails | Check the API WebSocket endpoint, authentication, proxy behaviour and backend logs. |
+| API is exposed on the LAN | Correct Docker port binding to 127.0.0.1 and check firewall rules. |
+| Named hostname does not resolve | Confirm the domain zone is Active and the tunnel's DNS route exists. |
+| Email or website stopped after nameserver changes | Review and restore missing DNS records at Cloudflare. |
 
 ## 13. Official references
 
-- [Create a Cloudflare account](https://developers.cloudflare.com/fundamentals/account/create-account/)
-- [Cloudflare Tunnel overview and plan availability](https://developers.cloudflare.com/tunnel/)
-- [Set up Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/get-started/)
 - [Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
-- [Cloudflare Tunnel fundamentals](https://developers.cloudflare.com/tunnel/concepts/)
-- [Published applications](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/)
+- [Cloudflare Tunnel overview and plan availability](https://developers.cloudflare.com/tunnel/)
+- [Tunnel fundamentals](https://developers.cloudflare.com/tunnel/concepts/)
+- [Set up a named Tunnel](https://developers.cloudflare.com/tunnel/get-started/)
+- [Cloudflare downloads](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
+- [Cloudflare WebSockets](https://developers.cloudflare.com/network/websockets/)
+- [Add a site to Cloudflare](https://developers.cloudflare.com/fundamentals/setup/manage-domains/add-site/)
 - [Cloudflare Tunnel FAQ](https://developers.cloudflare.com/cloudflare-one/faq/cloudflare-tunnels-faq/)

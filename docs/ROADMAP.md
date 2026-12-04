@@ -11,7 +11,7 @@
 4. Monitoring must continue when every PWA client is closed.
 5. PostgreSQL is the central source of truth.
 6. The WPF application is archived as a historical reference and is not an active development target.
-7. Cloudflare Tunnel is the preferred API route. A stable named tunnel requires a domain configured in Cloudflare; domain registration may cost money.
+7. Use Quick Tunnel first. It requires no Cloudflare account or domain. A named tunnel is a future option and requires a domain, which may cost money.
 
 ## Phase 0: Architecture and repository transition
 
@@ -34,17 +34,16 @@
 
 **Status: [PLANNED]**
 
-- [ ] Create and secure a Cloudflare account.
-- [ ] Decide whether an existing domain can be used or whether a domain must be registered.
-- [ ] If using a domain, inventory existing DNS records before changing nameservers.
-- [ ] Add the domain to Cloudflare Free and confirm the zone is Active.
-- [ ] Create the named tunnel `it-notifier-api`.
-- [ ] Install `cloudflared` as a Linux service.
-- [ ] Publish only the future API hostname.
+- [ ] Install `cloudflared` on the Linux host from the official package repository.
+- [ ] Start a Quick Tunnel to a local test service.
+- [ ] Record the generated `trycloudflare.com` URL without committing it.
+- [ ] Confirm that the local API port is bound to loopback only.
 - [ ] Confirm that no inbound router port is required.
+- [ ] Document and test how to update `VITE_API_BASE_URL` and redeploy GitHub Pages when the tunnel URL changes.
 - [ ] Define the Linux host backup and availability approach.
+- [ ] Keep the named-tunnel/domain procedure documented as a future option; do not purchase a domain.
 
-**Exit criteria:** Cloudflare tunnel is Healthy and routes only to a protected local test service. No monitoring API or database is exposed.
+**Exit criteria:** a Quick Tunnel reaches only a protected local test service. No monitoring API or database is exposed. The temporary hostname and restart limitations are understood.
 
 ## Phase 2: Backend foundation
 
@@ -120,7 +119,7 @@
 - [ ] Finalise Docker Compose for API, Worker and PostgreSQL.
 - [ ] Restrict API host port to loopback.
 - [ ] Keep PostgreSQL private to the Compose network.
-- [ ] Configure Cloudflare named tunnel to the API only.
+- [ ] Configure the Quick Tunnel to the API only; retain named-tunnel migration as a future option.
 - [ ] Add backup and restore procedures.
 - [ ] Test clean installation and upgrade migrations.
 - [ ] Test backend/database restart and host reboot.
