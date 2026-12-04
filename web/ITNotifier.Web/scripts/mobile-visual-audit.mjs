@@ -88,11 +88,57 @@ async function inspectPage(page) {
       const ubuntuSurface = ubuntuImage?.closest('.platform-symbol');
       const imageRect = ubuntuImage?.getBoundingClientRect();
       const surfaceRect = ubuntuSurface?.getBoundingClientRect();
+      const detail = ubuntuImage?.closest('.platform-detail');
+      const label = ubuntuSurface?.nextElementSibling;
+      const labelRect = label?.getBoundingClientRect();
+      const detailRect = detail?.getBoundingClientRect();
       const ubuntuImageContained = Boolean(imageRect && surfaceRect &&
         imageRect.left >= surfaceRect.left - 1 &&
         imageRect.top >= surfaceRect.top - 1 &&
         imageRect.right <= surfaceRect.right + 1 &&
         imageRect.bottom <= surfaceRect.bottom + 1);
+      const imageStyle = ubuntuImage ? getComputedStyle(ubuntuImage) : null;
+      const surfaceStyle = ubuntuSurface ? getComputedStyle(ubuntuSurface) : null;
+      const probePoints = imageRect ? [
+        [imageRect.left + imageRect.width * 0.15, imageRect.top + imageRect.height * 0.2],
+        [imageRect.left + imageRect.width * 0.85, imageRect.top + imageRect.height * 0.2],
+        [imageRect.left + imageRect.width * 0.15, imageRect.top + imageRect.height * 0.8],
+        [imageRect.left + imageRect.width * 0.85, imageRect.top + imageRect.height * 0.8],
+      ].map(([x, y]) => {
+        const element = document.elementFromPoint(x, y);
+        return element ? {
+          tag: element.tagName.toLowerCase(),
+          className: typeof element.className === 'string' ? element.className : '',
+        } : null;
+      }) : [];
+      let sourceArtworkBounds = null;
+      let sourceArtworkError = null;
+      if (ubuntuImage?.complete && ubuntuImage.naturalWidth > 0) {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 64;
+          canvas.height = 64;
+          const context = canvas.getContext('2d', { willReadFrequently: true });
+          context?.drawImage(ubuntuImage, 0, 0, 64, 64);
+          const pixels = context?.getImageData(0, 0, 64, 64).data;
+          if (pixels) {
+            let minX = 64, minY = 64, maxX = -1, maxY = -1;
+            for (let y = 0; y < 64; y += 1) {
+              for (let x = 0; x < 64; x += 1) {
+                if (pixels[(y * 64 + x) * 4 + 3] > 16) {
+                  minX = Math.min(minX, x);
+                  minY = Math.min(minY, y);
+                  maxX = Math.max(maxX, x);
+                  maxY = Math.max(maxY, y);
+                }
+              }
+            }
+            sourceArtworkBounds = maxX >= 0 ? { minX, minY, maxX, maxY, width: maxX - minX + 1, height: maxY - minY + 1 } : null;
+          }
+        } catch (error) {
+          sourceArtworkError = error instanceof Error ? error.message : String(error);
+        }
+      }
       return {
         id: card.getAttribute('data-environment-id'),
         services: [...card.querySelectorAll('.service-status-row')].map(row => ({
@@ -107,6 +153,48 @@ async function inspectPage(page) {
         ubuntuSurfaceWidth: surfaceRect ? Math.round(surfaceRect.width) : 0,
         ubuntuSurfaceHeight: surfaceRect ? Math.round(surfaceRect.height) : 0,
         ubuntuImageContained,
+        ubuntuImageRect: imageRect ? {
+          x: Math.round(imageRect.x * 100) / 100,
+          y: Math.round(imageRect.y * 100) / 100,
+          width: Math.round(imageRect.width * 100) / 100,
+          height: Math.round(imageRect.height * 100) / 100,
+        } : null,
+        ubuntuSurfaceRect: surfaceRect ? {
+          x: Math.round(surfaceRect.x * 100) / 100,
+          y: Math.round(surfaceRect.y * 100) / 100,
+          width: Math.round(surfaceRect.width * 100) / 100,
+          height: Math.round(surfaceRect.height * 100) / 100,
+          overflow: surfaceStyle?.overflow ?? null,
+          clipPath: surfaceStyle?.clipPath ?? null,
+          transform: surfaceStyle?.transform ?? null,
+        } : null,
+        ubuntuLabelRect: labelRect ? {
+          x: Math.round(labelRect.x * 100) / 100,
+          y: Math.round(labelRect.y * 100) / 100,
+          width: Math.round(labelRect.width * 100) / 100,
+          height: Math.round(labelRect.height * 100) / 100,
+        } : null,
+        ubuntuDetailRect: detailRect ? {
+          x: Math.round(detailRect.x * 100) / 100,
+          y: Math.round(detailRect.y * 100) / 100,
+          width: Math.round(detailRect.width * 100) / 100,
+          height: Math.round(detailRect.height * 100) / 100,
+        } : null,
+        ubuntuImageStyle: imageStyle ? {
+          display: imageStyle.display,
+          width: imageStyle.width,
+          height: imageStyle.height,
+          objectFit: imageStyle.objectFit,
+          objectPosition: imageStyle.objectPosition,
+          clipPath: imageStyle.clipPath,
+          transform: imageStyle.transform,
+          opacity: imageStyle.opacity,
+          position: imageStyle.position,
+          zIndex: imageStyle.zIndex,
+        } : null,
+        ubuntuImageProbePoints: probePoints,
+        ubuntuSourceArtworkBounds: sourceArtworkBounds,
+        ubuntuSourceArtworkError: sourceArtworkError,
         ubuntuSurfaceBackground: ubuntuSurface ? getComputedStyle(ubuntuSurface).backgroundColor : null,
       };
     });
