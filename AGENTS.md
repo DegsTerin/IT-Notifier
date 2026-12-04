@@ -638,7 +638,7 @@ It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/
 
 The Ansible role creates that directory with owner/group `grafana` and mode `0750`, then installs the provider at `/etc/grafana/provisioning/dashboards/infrastructure.yml`, with owner `root`, group `grafana` and mode `0640`. The task notifies the `Restart Grafana` handler.
 
-**State:** [APPLIED]. Dashboard version 0.3.4 is restored and applied. The user confirmed that the dashboard displays metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. Four alert rules and Loki state history were [VALIDATED] with an exporter outage/recovery test. Loki's systemd unit now receives Group=loki through an Ansible-managed drop-in. The IT-Notifier WPF MVP is maintained on feature/infra-notifier-local-mvp; it is not yet merged into main.
+**State:** [APPLIED]. Dashboard version 0.3.4 is restored and applied. The user confirmed that the dashboard displays metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. Four alert rules and Loki state history were [VALIDATED] with an exporter outage/recovery test. Loki's systemd unit now receives Group=loki through an Ansible-managed drop-in. The former WPF MVP has been archived under `archive/wpf/`; it is not an active product component.
 
 The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspected and was commented out, with no active provider.
 
@@ -976,7 +976,7 @@ The expected result in this lab is three environments with a value of `1`.
 3. Test exporter failure and recovery, verifying both transitions in history.
 4. Review CPU, memory and disk thresholds against the live lab workload.
 5. Choose contact points and notification policies for any required outbound notifications.
-6. Define the contract/API consumed by the Windows application.
+6. Define the versioned contract/API consumed by the PWA.
 7. Implement and test the Notifier, including the case where WSL2/Prometheus is unavailable.
 
 ---
