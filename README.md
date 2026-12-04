@@ -300,7 +300,7 @@ A future named Tunnel can use a stable value such as `https://api.example.com`. 
 |---|---|
 | [Architecture](docs/ARCHITECTURE.md) | System boundaries, network flow, security and deployment model |
 | [Backend design](docs/BACKEND.md) | Node.js/TypeScript structure, API, Worker, database and processing rules |
-| [Cloudflare Tunnel setup](docs/CLOUDFLARE-TUNNEL.md) | Account, domain, named tunnel and Linux installation instructions |
+| [Cloudflare Tunnel setup](docs/CLOUDFLARE-TUNNEL.md) | Quick Tunnel setup, Linux installation and optional future named-tunnel/domain instructions |
 | [Architecture decisions](docs/DECISIONS.md) | Approved decisions and superseded proposals |
 | [Feature inventory](docs/FEATURES.md) | Existing functional baseline and PWA migration requirements |
 | [Notifications](docs/NOTIFICATIONS.md) | Notification event types, platform limits and reliability |
