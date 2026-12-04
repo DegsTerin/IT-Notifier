@@ -5,11 +5,13 @@ on:
     paths:
       - "web/ITNotifier.Web/**"
       - ".github/workflows/deploy-pwa.yml"
+      - ".github/workflows/pwa-mobile-visual-audit.yml"
   push:
     branches: [main]
     paths:
       - "web/ITNotifier.Web/**"
       - ".github/workflows/deploy-pwa.yml"
+      - ".github/workflows/pwa-mobile-visual-audit.yml"
   workflow_dispatch:
 
 permissions:
