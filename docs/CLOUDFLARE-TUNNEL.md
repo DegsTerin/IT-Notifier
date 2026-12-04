@@ -35,6 +35,27 @@ Quick Tunnel is intended for development and testing, not a permanent production
 
 A named Tunnel is not a separate paid Cloudflare product. The potential cost is registering or renewing the domain. Cloudflare's documentation states that the named-tunnel setup requires a domain in Cloudflare DNS. See [Tunnel availability](https://developers.cloudflare.com/tunnel/) and [named Tunnel setup prerequisites](https://developers.cloudflare.com/tunnel/get-started/).
 
+### Current first-year domain discounts: reduced price, not free
+
+Cloudflare announced first-year registration discounts for selected extensions in its 30 September 2026 Birthday Week update. Its live pricing table currently shows promotional first-year prices for selected extensions. These are **paid registrations**, not free domains.
+
+| Extension | Promotional first-year price | Standard annual renewal |
+|---|---:|---:|
+| `.fun` | US$4.99 | US$30.20 |
+| `.app` | US$8.20 | US$14.20 |
+| `.dev` | US$8.20 | US$12.20 |
+| `.tech` | US$9.99 | US$49.20 |
+| `.io` | US$32.00 | US$50.00 |
+
+Prices are the values currently displayed by Cloudflare Registrar and may change. The promotion's end date is not stated in the announcement. The amount charged in Brazil can vary with currency conversion, card fees and applicable taxes.
+
+Cloudflare Registrar enables auto-renewal by default. Review the renewal price and auto-renew setting before completing a purchase. Do not buy a domain for this project while there is no budget.
+
+Sources:
+- [Cloudflare announcement, 30 September 2026](https://blog.cloudflare.com/simplifying-domains/)
+- [Live Cloudflare Registrar price table](https://pricing.registrar.cloudflare.com/)
+
+
 ## 3. Security warning
 
 A Quick Tunnel creates a public URL. **Anyone who knows that URL can reach the local service**, unless the service itself enforces authentication or an additional access restriction is configured.
