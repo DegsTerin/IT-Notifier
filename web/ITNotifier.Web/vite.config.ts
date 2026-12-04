@@ -17,8 +17,8 @@ export default defineConfig(({ mode }) => ({
         start_url: '/IT-Notifier/',
         scope: '/IT-Notifier/',
         display: 'standalone',
-        background_color: '#111827',
-        theme_color: '#111827',
+        background_color: '#10283b',
+        theme_color: '#10283b',
         icons: [{src:'/IT-Notifier/favicon.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}]
       },
       workbox: {navigateFallback:'index.html',globPatterns:['**/*.{js,css,html,svg,ico,png,woff2}']}
