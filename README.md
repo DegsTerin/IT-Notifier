@@ -140,7 +140,7 @@ The backend runs on an always-on Linux server in the local environment. The API 
 
 The Linux host initiates the connection to Cloudflare. No inbound router port forwarding is required. The Quick Tunnel exists only while its `cloudflared` process runs. Its hostname changes when a new tunnel is started. The GitHub Pages API URL must therefore be updated and the PWA rebuilt after a hostname change.
 
-A named Tunnel can provide a stable hostname later. Cloudflare Tunnel is available on the Free plan, but a named tunnel requires a domain configured in Cloudflare. Domain registration and renewal may cost money. The project does not currently own a domain and will not purchase one. See [Cloudflare Tunnel setup](docs/CLOUDFLARE-TUNNEL.md) for both paths.
+A named Tunnel can provide a stable hostname later. Cloudflare Tunnel is available on the Free plan, but a named tunnel requires a domain configured in Cloudflare. Cloudflare currently advertises first-year discounts on selected domain extensions, but none of the cited prices is free and renewal is charged at the regular rate. The project does not own a domain and will not purchase one. See [Cloudflare Tunnel setup](docs/CLOUDFLARE-TUNNEL.md) for both paths and the current price examples.
 
 ## 6. Security requirements
 
