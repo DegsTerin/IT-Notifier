@@ -5,12 +5,12 @@
 **Project:** IT-Notifier  
 **Product:** IT-Notifier  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 1.0.0  
-**Reference date:** 30 November 2026  
+**Document version:** 1.1.0  
+**Reference date:** 4 December 2026  
 **Language:** English (United Kingdom)  
-**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. Its live backend integration is not implemented. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. Quick Tunnel is the approved initial API route and requires no account or domain. A stable named tunnel is a future option; it requires a domain in Cloudflare and domain registration may cost money. The maintained WPF application, shared C# core, tests, Windows CI workflow and validation evidence are being preserved under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
+**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. Its live backend integration is not implemented. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. Quick Tunnel is the approved initial API route and requires no account or domain. A stable named tunnel is a future option; it requires a domain in Cloudflare and domain registration may cost money. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
 
-> This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards or the Windows application.
+> This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards, the PWA or backend.
 
 ---
 
@@ -1022,7 +1022,7 @@ The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring plat
 ## 13.5. WPF
 
 - [x] WPF is no longer the active product direction.
-- [ ] Preserve source, tests, workflow and validation evidence under `archive/wpf/` and validate moved links.
+- [x] Preserve source, tests, workflow and validation evidence under `archive/wpf/` and validate moved links.
 
 ## 13.6. Scope
 
@@ -1081,8 +1081,8 @@ The project has no selected open-source licence. Do not add one without the main
 
 Perform these in order:
 
-1. [ ] Complete the archive move of WPF code, tests, workflow and validation evidence.
-2. [ ] Check all active documentation links and references after the move.
+1. [x] Complete the archive move of WPF code, tests, workflow and validation evidence.
+2. [x] Check all active documentation links and references after the move.
 3. [ ] Install `cloudflared` and validate the Quick Tunnel route. Do not buy a domain. Keep the named-tunnel setup as a future option.
 4. [ ] Confirm the Linux server is always-on and has a recovery/backup plan.
 5. [ ] Create the Node.js/TypeScript backend workspace.
