@@ -164,7 +164,7 @@ async function inspectPage(page) {
         ...elementSummary(sidebar),
         workspaceText: sidebar.querySelector('.workspace-label')?.innerText ?? null,
         navigationCount: sidebar.querySelectorAll('.navigation-button').length,
-        navigationLabels: [...sidebar.querySelectorAll('.navigation-button')].map(button => button.innerText.replace(/\\s+/g, ' ').trim()),
+        navigationLabels: [...sidebar.querySelectorAll('.navigation-button')].map(button => button.innerText.replace(/\s+/g, ' ').trim()),
       } : null,
       mainPosition: main ? {
         left: Math.round(main.getBoundingClientRect().left),
@@ -180,10 +180,16 @@ async function inspectPage(page) {
       navigation: nav ? {
         display: getComputedStyle(nav).display,
         overflowX: getComputedStyle(nav).overflowX,
+        gridTemplateColumns: getComputedStyle(nav).gridTemplateColumns,
         clientWidth: nav.clientWidth,
         scrollWidth: nav.scrollWidth,
         buttonMinHeight: read('.navigation-button')?.height ?? null,
       } : null,
+      footerInfo: {
+        sourceCount: document.querySelectorAll('.footer-source').length,
+        storeText: document.querySelector('.footer-store')?.innerText ?? null,
+        copyright: document.querySelector('.footer-copyright')?.innerText ?? null,
+      },
       metricsGrid: metrics ? {
         display: getComputedStyle(metrics).display,
         columns: getComputedStyle(metrics).gridTemplateColumns,
@@ -232,6 +238,9 @@ function assertCase(profile, metrics) {
   add(metrics.menuToggle?.expanded === 'false', 'navigation must start closed');
   add(metrics.sidebar === null, 'navigation panel must not be rendered while closed');
   add(metrics.fontSizes.footer?.height > 0, 'application footer must be present');
+  add(metrics.footerInfo?.sourceCount === 2, 'footer must show both monitoring API sources');
+  add(metrics.footerInfo?.storeText?.includes('Waiting for backend connection.'), 'footer must show local incident store status');
+  add(metrics.footerInfo?.copyright === 'Copyright (c) 2026 DegsTerin. All rights reserved.', 'footer must show the requested copyright');
 
   if (width <= 820) {
     add(metrics.toolbar?.display === 'grid', 'mobile toolbar must use the two-row grid layout');
@@ -245,7 +254,6 @@ function assertCase(profile, metrics) {
   if (width <= 520) {
     add(metrics.fontSizes.pageTitle?.fontSize >= 24, 'page title must be at least 24px');
     add(metrics.fontSizes.pageDescription?.fontSize >= 14, 'page description must be at least 14px');
-    add(metrics.fontSizes.navigationButton?.fontSize >= 12, 'navigation text must be at least 12px');
     if (metrics.metricsGrid) {
       add(metrics.fontSizes.metricLabel?.fontSize >= 12, 'metric labels must be at least 12px');
       add(metrics.fontSizes.metricCaption?.fontSize >= 12, 'metric descriptions must be at least 12px');
@@ -296,7 +304,6 @@ for (const profile of profiles) {
     // Verify that opening the navigation keeps it in normal document flow.
     await page.locator('.menu-toggle').click();
     await page.locator('.sidebar').waitFor({ state: 'visible' });
-    const expanded = await inspectPage(page);
     const sidebarChecks = await page.evaluate(() => {
       const sidebar = document.querySelector('.sidebar');
       const toolbar = document.querySelector('.application-toolbar');
@@ -315,6 +322,7 @@ for (const profile of profiles) {
           const rect = button.getBoundingClientRect();
           return rect.top >= 0 && rect.bottom <= window.innerHeight;
         }),
+        navigationFontSizes: buttons.map(button => Number.parseFloat(getComputedStyle(button).fontSize)),
         sidebarWidth: Math.round(menuRect.width),
         mainLeft: Math.round(mainRect.left),
         sidebarRight: Math.round(menuRect.right),
@@ -327,6 +335,7 @@ for (const profile of profiles) {
     menuCheck(sidebarChecks.present, 'navigation panel must appear after opening the menu');
     menuCheck(sidebarChecks.menuPosition === 'static', 'navigation panel must stay in document flow, not overlay the page');
     menuCheck(sidebarChecks.allItemsVisible, 'all five navigation options must be visible in the viewport');
+    menuCheck(sidebarChecks.navigationFontSizes.every(size => size >= 12), 'navigation labels must remain at least 12px');
     if (width <= 820) {
       menuCheck(sidebarChecks.belowToolbar && sidebarChecks.menuBeforeMain, 'mobile menu must push page content down between toolbar and title');
     } else {
