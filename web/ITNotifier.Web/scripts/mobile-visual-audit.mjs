@@ -91,7 +91,7 @@ async function inspectPage(page) {
         services: [...card.querySelectorAll('.service-status-row')].map(row => ({
           id: row.getAttribute('data-service-id'),
           name: row.querySelector('span:first-child')?.textContent?.trim() ?? '',
-          status: row.querySelector('.status-badge')?.textContent?.trim() ?? '',
+          status: row.querySelector('.status-badge')?.lastChild?.textContent?.trim() ?? '',
         })),
         ubuntuIcon: ubuntuImage?.getAttribute('src') ?? null,
         ubuntuIconLoaded: ubuntuImage ? ubuntuImage.complete && ubuntuImage.naturalWidth > 0 : false,
