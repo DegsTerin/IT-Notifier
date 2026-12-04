@@ -1348,3 +1348,38 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
     font-size: 12px;
   }
 }
+
+
+/* Match the Ubuntu mark sizing and clear background used by the WPF cards. */
+.platform-symbol.ubuntu-symbol {
+  background: transparent;
+  color: inherit;
+}
+
+.platform-symbol.ubuntu-symbol img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.platform-symbol.windows-symbol img {
+  width: 21px;
+  height: 21px;
+}
+
+.service-status-list {
+  gap: 8px;
+}
+
+.service-status-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 22px;
+}
+
+.service-status-row > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
