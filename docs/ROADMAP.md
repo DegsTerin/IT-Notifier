@@ -23,10 +23,10 @@
 - [x] Approve PostgreSQL as central persistence.
 - [x] Approve Cloudflare Tunnel for API routing.
 - [x] Freeze the monitoring scope to existing WPF behaviour.
-- [ ] Archive WPF source, tests, Windows CI workflow and validation records.
-- [ ] Update README and project documentation.
+- [x] Archive WPF source, tests, Windows CI workflow and validation records.
+- [x] Update README and project documentation.
 - [ ] Reconcile and mark older .NET/Tauri draft PRs as superseded.
-- [ ] Validate repository links after the archive move.
+- [x] Validate repository links after the archive move.
 
 **Exit criteria:** active documentation and repository tree describe the new architecture without presenting WPF or .NET as active.
 
