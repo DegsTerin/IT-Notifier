@@ -46,7 +46,7 @@ This log records the approved product and architecture decisions. A planned comp
 - **Date:** 4 December 2026
 - **Status:** Accepted
 - **Decision:** Use a Quick Tunnel initially. It requires no Cloudflare account or domain and provides a temporary HTTPS `trycloudflare.com` URL to the local API. Do not open inbound router ports.
-- **Cost:** Quick Tunnel is free. Cloudflare Tunnel is also available on the Free plan for named tunnels, but a stable named hostname requires a domain configured in Cloudflare. Domain purchase or renewal may cost money. The project currently owns no domain and will not buy one.
+- **Cost:** Quick Tunnel is free. Cloudflare Tunnel is also available on the Free plan for named tunnels, but a stable named hostname requires a domain configured in Cloudflare. Cloudflare currently advertises first-year discounts for selected extensions, but these are not free registrations and renewals are charged at standard prices. The project currently owns no domain and will not buy one while there is no budget.
 - **Consequences:** The Linux connector initiates an outbound connection. Quick Tunnel hostnames change whenever a new tunnel is created and have no uptime guarantee. Until runtime API URL configuration exists, the GitHub Pages Actions variable `VITE_API_BASE_URL` must be updated and the PWA redeployed after a URL change. Only the IT-Notifier API is published. Tunnel connectivity does not replace application authentication.
 
 ## ADR-007: PostgreSQL is the central source of truth
