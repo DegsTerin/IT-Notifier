@@ -394,6 +394,9 @@ function assertCase(profile, metrics) {
         `${environmentId} Ubuntu logo must have a 34x34px layout slot`);
       add(environment?.ubuntuImageContained ?? false,
         `${environmentId} Ubuntu logo must fit completely inside its layout slot`);
+      const artworkBounds = environment?.ubuntuSourceArtworkBounds;
+      add((artworkBounds?.width ?? 0) >= 35 && (artworkBounds?.height ?? 0) >= 35,
+        `${environmentId} Ubuntu SVG must render the complete Circle of Friends artwork, got ${artworkBounds?.width ?? 0}x${artworkBounds?.height ?? 0}px on the 64px diagnostic canvas`);
       add(environment?.ubuntuSurfaceBackground === 'rgba(0, 0, 0, 0)',
         `${environmentId} Ubuntu logo must use a clear background like the WPF icon`);
     }
