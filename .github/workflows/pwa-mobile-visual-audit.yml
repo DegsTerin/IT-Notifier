@@ -1,0 +1,54 @@
+name: IT-Notifier PWA mobile visual audit
+
+on:
+  workflow_run:
+    workflows:
+      - Deploy IT-Notifier PWA to GitHub Pages
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  mobile-visual-audit:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out the deployed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        working-directory: web/ITNotifier.Web
+        run: npm install --no-save --no-package-lock playwright@1.65.2
+
+      - name: Install Chromium and WebKit
+        working-directory: web/ITNotifier.Web
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Run mobile visual audit against GitHub Pages
+        working-directory: web/ITNotifier.Web
+        env:
+          PWA_URL: https://degsterin.github.io/IT-Notifier/
+          AUDIT_OUTPUT_DIR: ${{ github.workspace }}/artifacts/pwa-mobile-audit
+        run: node scripts/mobile-visual-audit.mjs
+
+      - name: Upload mobile screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pwa-mobile-visual-audit-${{ github.event.workflow_run.head_sha }}
+          path: artifacts/pwa-mobile-audit
+          if-no-files-found: warn
+          retention-days: 7
