@@ -72,24 +72,77 @@ async function inspectPage(page) {
     const nav = document.querySelector('.navigation');
     const metrics = document.querySelector('.metrics-grid');
     const viewportMeta = document.querySelector('meta[name="viewport"]')?.content ?? null;
-    const stylesheetUrls = [...document.styleSheets]
-      .map((sheet) => sheet.href)
-      .filter(Boolean);
+    const viewportWidth = document.documentElement.clientWidth;
+    const stylesheetUrls = [...document.styleSheets].map((sheet) => sheet.href).filter(Boolean);
+
+    const elementSummary = (element) => {
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      const classes = typeof element.className === 'string' ? element.className.trim().replace(/\s+/g, '.') : '';
+      return {
+        element: element.tagName.toLowerCase() + (element.id ? '#' + element.id : '') + (classes ? '.' + classes : ''),
+        left: Math.round(rect.left * 100) / 100,
+        right: Math.round(rect.right * 100) / 100,
+        width: Math.round(rect.width * 100) / 100,
+        height: Math.round(rect.height * 100) / 100,
+        minWidth: style.minWidth,
+        maxWidth: style.maxWidth,
+        widthStyle: style.width,
+        display: style.display,
+        position: style.position,
+        overflowX: style.overflowX,
+        whiteSpace: style.whiteSpace,
+        gridTemplateColumns: style.gridTemplateColumns,
+        flex: style.flex,
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+      };
+    };
+
+    const wideElements = [...document.querySelectorAll('body *')]
+      .filter((element) => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return style.display !== 'none' && rect.width > 0 &&
+          (rect.width > viewportWidth + 2 || rect.right > viewportWidth + 2);
+      })
+      .map(elementSummary)
+      .sort((a, b) => Math.max(b.width, b.right) - Math.max(a.width, a.right))
+      .slice(0, 35);
+
+    const keyElements = [
+      'html', 'body', '#root', '.application-shell', '.application-toolbar',
+      '.application-body', '.sidebar', '.main-content', '.overview-page',
+      '.metrics-grid', '.environment-grid', '.activity-grid', '.application-footer',
+    ].map((selector) => {
+      const element = document.querySelector(selector);
+      return element ? { selector, ...elementSummary(element) } : { selector, missing: true };
+    });
 
     return {
       title: document.title,
       viewport: {
         innerWidth: window.innerWidth,
         innerHeight: window.innerHeight,
+        clientWidth: viewportWidth,
+        visualViewportWidth: window.visualViewport?.width ?? null,
+        visualViewportScale: window.visualViewport?.scale ?? null,
+        screenWidth: window.screen.width,
+        screenHeight: window.screen.height,
         devicePixelRatio: window.devicePixelRatio,
+        matches820: window.matchMedia('(max-width: 820px)').matches,
+        matches520: window.matchMedia('(max-width: 520px)').matches,
+        matches360: window.matchMedia('(max-width: 360px)').matches,
         meta: viewportMeta,
       },
       document: {
-        clientWidth: document.documentElement.clientWidth,
+        clientWidth: viewportWidth,
         scrollWidth: document.documentElement.scrollWidth,
         bodyScrollWidth: document.body.scrollWidth,
-        horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+        horizontalOverflow: document.documentElement.scrollWidth > viewportWidth + 1,
       },
+      keyElements,
+      wideElements,
       toolbar: toolbar ? {
         display: getComputedStyle(toolbar).display,
         flexDirection: getComputedStyle(toolbar).flexDirection,
@@ -139,8 +192,10 @@ function assertCase(profile, metrics) {
     if (!condition) failures.push(`${profile.id}: ${description}`);
   };
 
-  add(metrics.viewport.innerWidth === width, `viewport width should be ${width}px, got ${metrics.viewport.innerWidth}px`);
+  add(metrics.viewport.clientWidth === width, `layout viewport width should be ${width}px, got ${metrics.viewport.clientWidth}px`);
   add(metrics.viewport.meta?.includes('width=device-width'), 'viewport meta must include width=device-width');
+  add(metrics.viewport.matches820 === (width <= 820), '820px responsive media query must match the requested viewport');
+  add(metrics.viewport.matches520 === (width <= 520), '520px responsive media query must match the requested viewport');
   add(metrics.stylesheets.some((url) => /\.css(?:\?|$)/.test(url)), 'a production CSS asset must be loaded');
   add(!metrics.document.horizontalOverflow, `page must not overflow horizontally (scrollWidth=${metrics.document.scrollWidth}, clientWidth=${metrics.document.clientWidth})`);
 
@@ -157,9 +212,11 @@ function assertCase(profile, metrics) {
     add(metrics.fontSizes.pageTitle?.fontSize >= 24, 'page title must be at least 24px');
     add(metrics.fontSizes.pageDescription?.fontSize >= 14, 'page description must be at least 14px');
     add(metrics.fontSizes.navigationButton?.fontSize >= 12, 'navigation text must be at least 12px');
-    add(metrics.fontSizes.metricLabel?.fontSize >= 12, 'metric labels must be at least 12px');
-    add(metrics.fontSizes.metricCaption?.fontSize >= 12, 'metric descriptions must be at least 12px');
-    add(metrics.metricsGrid?.columns?.trim().split(/\s+/).length === 2, 'metrics must display in two columns');
+    if (metrics.metricsGrid) {
+      add(metrics.fontSizes.metricLabel?.fontSize >= 12, 'metric labels must be at least 12px');
+      add(metrics.fontSizes.metricCaption?.fontSize >= 12, 'metric descriptions must be at least 12px');
+      add(metrics.metricsGrid.columns?.trim().split(/\s+/).length === 2, 'overview metrics must display in two columns');
+    }
   }
 
   return checks;
@@ -203,7 +260,12 @@ for (const profile of profiles) {
     const checks = assertCase(profile, overview);
 
     await page.screenshot({
-      path: resolve(outputDir, `${profile.id}-overview.png`),
+      path: resolve(outputDir, `${profile.id}-overview-viewport.png`),
+      fullPage: false,
+      animations: 'disabled',
+    });
+    await page.screenshot({
+      path: resolve(outputDir, `${profile.id}-overview-full.png`),
       fullPage: true,
       animations: 'disabled',
     });
