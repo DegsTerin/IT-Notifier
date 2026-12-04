@@ -1,6 +1,6 @@
 {
   "name": "IT-Notifier Development",
-  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-26-bookworm",
   "remoteUser": "node",
   "postCreateCommand": "npm install --prefix web/ITNotifier.Web",
   "forwardPorts": [
