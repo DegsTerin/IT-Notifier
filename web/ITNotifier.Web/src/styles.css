@@ -10,7 +10,7 @@
   --information:#155B78;--information-bg:#EDF8FC;--neutral:#4E5C69;--neutral-bg:#F0F3F5;
   --activity-header:#F5F8FB;--activity-row:#FFFFFF;--activity-border:#E1E7ED;
   --shadow:0 1px 2px rgb(16 40 59 / 4%);
-  background:var(--canvas);color:var(--text)
+  background:var(--chrome);color:var(--text)
 }
 :root[data-theme=dark]{
   color-scheme:dark;--canvas:#0B1218;--surface:#111C24;--surface-subtle:#17242E;--surface-raised:#1C2B36;
@@ -36,7 +36,7 @@
 }
 *{box-sizing:border-box}
 html,body,#root{min-width:320px;min-height:100%;margin:0}
-body{min-height:100vh;background:var(--canvas);color:var(--text)}
+body{min-height:100vh;background:var(--chrome);color:var(--text)}
 button,select{font:inherit}
 button,a,select{-webkit-tap-highlight-color:transparent}
 button{cursor:pointer}
