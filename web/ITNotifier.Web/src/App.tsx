@@ -35,6 +35,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
     arrow: <><path d="M7 17 17 7M7 7h10v10" /></>,
     database: <><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
+    moon: <><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" /></>,
   };
   return <svg {...common}>{paths[name] ?? paths.overview}</svg>;
 }
@@ -93,6 +94,9 @@ export default function App() {
   }, [theme]);
 
   const refresh = () => setNotice('Backend not connected. No monitoring refresh was performed.');
+  const cycleTheme = () => setTheme(current => current === 'system' ? 'light' : current === 'light' ? 'dark' : 'system');
+  const themeLabel = theme === 'system' ? 'Follow Windows' : theme === 'light' ? 'Light' : 'Dark';
+  const themeIcon = theme === 'system' ? 'monitor' : theme === 'light' ? 'sun' : 'moon';
   const mark = import.meta.env.BASE_URL + 'it-notifier-mark.svg';
 
   return <div className="application-shell">
@@ -106,9 +110,13 @@ export default function App() {
         <div className="health-copy"><span>OVERALL INFRASTRUCTURE HEALTH</span><strong>Monitoring status is unavailable</strong><small>Waiting for the first successful monitoring poll.</small></div>
         <Status />
       </section>
-      <div className="toolbar-controls">
-        <label className="appearance-control"><span>APPEARANCE</span><select value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">Follow Windows</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-        <button className="primary-button" onClick={refresh}><Icon name="refresh" size={17} /><span>Refresh</span></button>
+      <div className="toolbar-controls" aria-label="Application controls">
+        <button className="toolbar-icon-button" type="button" onClick={cycleTheme} aria-label={`Appearance: ${themeLabel}. Change theme`} title={`Appearance: ${themeLabel}`}>
+          <Icon name={themeIcon} size={19} />
+        </button>
+        <button className="toolbar-icon-button refresh-button" type="button" onClick={refresh} aria-label="Refresh monitoring status" title="Refresh">
+          <Icon name="refresh" size={19} />
+        </button>
       </div>
     </header>
 
