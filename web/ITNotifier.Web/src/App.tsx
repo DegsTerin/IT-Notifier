@@ -82,8 +82,8 @@ function EnvironmentCard({ environment }: { environment: EnvironmentCardModel })
           <img
             src={`${import.meta.env.BASE_URL}brands/${ubuntuOrWindowsIcon}.svg`}
             alt={environment.platformIcon === 'windows' ? 'Windows' : 'Ubuntu'}
-            width="24"
-            height="24"
+            width="32"
+            height="32"
           />
         </span>
         <span>
