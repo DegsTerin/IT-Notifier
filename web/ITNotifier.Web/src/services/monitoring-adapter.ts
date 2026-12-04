@@ -88,7 +88,9 @@ export function buildEnvironmentCards(
       ...definition,
       status,
       statusDetail,
-      services: [...configuredServices, ...additionalServices],
+      services: [...configuredServices, ...additionalServices].sort((left, right) =>
+        left.name.localeCompare(right.name, 'en-GB', { sensitivity: 'base', numeric: true }),
+      ),
     };
   });
 }

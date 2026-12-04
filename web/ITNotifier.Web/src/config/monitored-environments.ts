@@ -20,8 +20,8 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     tagTone: 'hyperv-tag',
     services: [
       { id: 'node-exporter', name: 'Node Exporter', kind: 'exporter' },
-      { id: 'postgresql-exporter', name: 'PostgreSQL Exporter', kind: 'exporter' },
       { id: 'postgresql', name: 'PostgreSQL', kind: 'database' },
+      { id: 'postgresql-exporter', name: 'PostgreSQL Exporter', kind: 'exporter' },
     ],
   },
   {
@@ -35,11 +35,11 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     tag: 'METRICS / ALERTING',
     tagTone: 'wsl-tag',
     services: [
-      { id: 'node-exporter', name: 'Node Exporter', kind: 'exporter' },
-      { id: 'mysql-exporter', name: 'MySQL Exporter', kind: 'exporter' },
-      { id: 'mysql', name: 'MySQL', kind: 'database' },
-      { id: 'prometheus-api', name: 'Prometheus API', kind: 'api' },
       { id: 'grafana-api', name: 'Grafana API', kind: 'api' },
+      { id: 'mysql', name: 'MySQL', kind: 'database' },
+      { id: 'mysql-exporter', name: 'MySQL Exporter', kind: 'exporter' },
+      { id: 'node-exporter', name: 'Node Exporter', kind: 'exporter' },
+      { id: 'prometheus-api', name: 'Prometheus API', kind: 'api' },
     ],
   },
   {
@@ -53,8 +53,8 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     tag: 'WINDOWS HOST',
     tagTone: 'windows-tag',
     services: [
-      { id: 'windows-exporter', name: 'Windows Exporter', kind: 'exporter' },
       { id: 'mssql-server', name: 'Microsoft SQL Server', kind: 'database' },
+      { id: 'windows-exporter', name: 'Windows Exporter', kind: 'exporter' },
     ],
   },
 ];
