@@ -1146,9 +1146,9 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
   }
 
   .menu-toggle {
-    width: 40px;
-    height: 40px;
-    flex-basis: 40px;
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
   }
 
   .application-body {
