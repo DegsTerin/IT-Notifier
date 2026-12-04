@@ -46,6 +46,15 @@ const profiles = [
     isMobile: true,
     hasTouch: true,
   },
+  {
+    id: 'desktop-1440-chromium',
+    engine: chromium,
+    viewport: { width: 1440, height: 1000 },
+    screen: { width: 1440, height: 1000 },
+    deviceScaleFactor: 1,
+    isMobile: false,
+    hasTouch: false,
+  },
 ];
 
 const failures = [];
@@ -69,6 +78,9 @@ async function inspectPage(page) {
     };
 
     const toolbar = document.querySelector('.application-toolbar');
+    const menuToggle = document.querySelector('.menu-toggle');
+    const sidebar = document.querySelector('.sidebar');
+    const main = document.querySelector('.main-content');
     const nav = document.querySelector('.navigation');
     const metrics = document.querySelector('.metrics-grid');
     const viewportMeta = document.querySelector('meta[name="viewport"]')?.content ?? null;
@@ -143,9 +155,26 @@ async function inspectPage(page) {
       },
       keyElements,
       wideElements,
+      menuToggle: menuToggle ? {
+        ...elementSummary(menuToggle),
+        expanded: menuToggle.getAttribute('aria-expanded'),
+        label: menuToggle.getAttribute('aria-label'),
+      } : null,
+      sidebar: sidebar ? {
+        ...elementSummary(sidebar),
+        workspaceText: sidebar.querySelector('.workspace-label')?.innerText ?? null,
+        navigationCount: sidebar.querySelectorAll('.navigation-button').length,
+        navigationLabels: [...sidebar.querySelectorAll('.navigation-button')].map(button => button.innerText.replace(/\\s+/g, ' ').trim()),
+      } : null,
+      mainPosition: main ? {
+        left: Math.round(main.getBoundingClientRect().left),
+        top: Math.round(main.getBoundingClientRect().top),
+        width: Math.round(main.getBoundingClientRect().width),
+      } : null,
       toolbar: toolbar ? {
         display: getComputedStyle(toolbar).display,
         flexDirection: getComputedStyle(toolbar).flexDirection,
+        gridTemplateColumns: getComputedStyle(toolbar).gridTemplateColumns,
         width: Math.round(toolbar.getBoundingClientRect().width),
       } : null,
       navigation: nav ? {
@@ -165,9 +194,9 @@ async function inspectPage(page) {
         healthLabel: read('.health-copy > span'),
         healthSummary: read('.health-copy strong'),
         healthDescription: read('.health-copy small'),
-        appearanceLabel: read('.appearance-control > span'),
-        appearanceSelect: read('.appearance-control select'),
-        refreshButton: read('.primary-button'),
+        menuToggle: read('.menu-toggle'),
+        themeButton: read('.toolbar-icon-button'),
+        refreshButton: read('.refresh-button'),
         navigationButton: read('.navigation-button'),
         pageTitle: read('.page-heading h1'),
         pageDescription: read('.page-heading p'),
@@ -199,13 +228,18 @@ function assertCase(profile, metrics) {
   add(metrics.stylesheets.some((url) => /\.css(?:\?|$)/.test(url)), 'a production CSS asset must be loaded');
   add(!metrics.document.horizontalOverflow, `page must not overflow horizontally (scrollWidth=${metrics.document.scrollWidth}, clientWidth=${metrics.document.clientWidth})`);
 
+  add(metrics.menuToggle !== null, 'hamburger navigation button must be present');
+  add(metrics.menuToggle?.expanded === 'false', 'navigation must start closed');
+  add(metrics.sidebar === null, 'navigation panel must not be rendered while closed');
+  add(metrics.fontSizes.footer?.height > 0, 'application footer must be present');
+
   if (width <= 820) {
-    add(metrics.toolbar?.display === 'flex', 'mobile toolbar must use flex layout');
-    add(metrics.toolbar?.flexDirection === 'column', 'mobile toolbar must stack its sections vertically');
-    add(metrics.navigation?.display === 'flex', 'mobile navigation must use a horizontal flex row');
-    add(metrics.navigation?.buttonMinHeight >= 44, 'navigation targets must be at least 44px high');
-    add(metrics.fontSizes.refreshButton?.height >= 44, 'refresh button must be at least 44px high');
-    add(metrics.fontSizes.appearanceSelect?.height >= 44, 'appearance control must be at least 44px high');
+    add(metrics.toolbar?.display === 'grid', 'mobile toolbar must use the two-row grid layout');
+    add(metrics.fontSizes.menuToggle?.height >= 44, 'mobile menu button must be at least 44px high');
+    add(metrics.mainPosition?.left === 0, 'mobile content must use the full available width while the menu is closed');
+  } else {
+    add(metrics.toolbar?.display === 'grid', 'desktop toolbar must use the header grid layout');
+    add(metrics.mainPosition?.left === 0, 'desktop content must start at the left edge while the menu is closed');
   }
 
   if (width <= 520) {
@@ -259,6 +293,57 @@ for (const profile of profiles) {
     const overview = await inspectPage(page);
     const checks = assertCase(profile, overview);
 
+    // Verify that opening the navigation keeps it in normal document flow.
+    await page.locator('.menu-toggle').click();
+    await page.locator('.sidebar').waitFor({ state: 'visible' });
+    const expanded = await inspectPage(page);
+    const sidebarChecks = await page.evaluate(() => {
+      const sidebar = document.querySelector('.sidebar');
+      const toolbar = document.querySelector('.application-toolbar');
+      const main = document.querySelector('.main-content');
+      if (!sidebar || !toolbar || !main) return { present: false };
+      const menuRect = sidebar.getBoundingClientRect();
+      const toolbarRect = toolbar.getBoundingClientRect();
+      const mainRect = main.getBoundingClientRect();
+      const buttons = [...sidebar.querySelectorAll('.navigation-button')];
+      return {
+        present: true,
+        menuPosition: getComputedStyle(sidebar).position,
+        menuBeforeMain: menuRect.bottom <= mainRect.top + 1,
+        belowToolbar: menuRect.top >= toolbarRect.bottom - 1,
+        allItemsVisible: buttons.length === 5 && buttons.every(button => {
+          const rect = button.getBoundingClientRect();
+          return rect.top >= 0 && rect.bottom <= window.innerHeight;
+        }),
+        sidebarWidth: Math.round(menuRect.width),
+        mainLeft: Math.round(mainRect.left),
+        sidebarRight: Math.round(menuRect.right),
+      };
+    });
+    const menuCheck = (condition, description) => {
+      checks.push({ description, passed: Boolean(condition) });
+      if (!condition) failures.push(`${profile.id}: ${description}`);
+    };
+    menuCheck(sidebarChecks.present, 'navigation panel must appear after opening the menu');
+    menuCheck(sidebarChecks.menuPosition === 'static', 'navigation panel must stay in document flow, not overlay the page');
+    menuCheck(sidebarChecks.allItemsVisible, 'all five navigation options must be visible in the viewport');
+    if (width <= 820) {
+      menuCheck(sidebarChecks.belowToolbar && sidebarChecks.menuBeforeMain, 'mobile menu must push page content down between toolbar and title');
+    } else {
+      menuCheck(sidebarChecks.mainLeft >= sidebarChecks.sidebarRight, 'desktop content must shift right when the sidebar opens');
+      menuCheck(Math.abs(sidebarChecks.sidebarWidth - 264) <= 2, 'desktop sidebar must retain its 264px width');
+    }
+
+    await page.screenshot({
+      path: resolve(outputDir, `${profile.id}-menu-open.png`),
+      fullPage: false,
+      animations: 'disabled',
+    });
+
+    await page.locator('.menu-toggle').click();
+    await page.locator('.sidebar').waitFor({ state: 'hidden' });
+    checks.push({ description: 'menu toggle must close the navigation panel', passed: true });
+
     await page.screenshot({
       path: resolve(outputDir, `${profile.id}-overview-viewport.png`),
       fullPage: false,
@@ -273,6 +358,7 @@ for (const profile of profiles) {
     const pageScreenshots = [];
     if (profile.id === 'iphone-13-webkit') {
       const routes = [
+        ['overview', 'Overview'],
         ['alerts', 'Active alerts'],
         ['history', 'Incident history'],
         ['sources', 'Monitoring APIs'],
@@ -280,7 +366,10 @@ for (const profile of profiles) {
       ];
 
       for (const [id, label] of routes) {
+        await page.locator('.menu-toggle').click();
+        await page.locator('.sidebar').waitFor({ state: 'visible' });
         await page.locator('.navigation-button').filter({ hasText: label }).click();
+        await page.locator('.sidebar').waitFor({ state: 'hidden' });
         await page.waitForTimeout(150);
         const routeMetrics = await inspectPage(page);
         const routeChecks = assertCase(profile, routeMetrics);
@@ -292,6 +381,21 @@ for (const profile of profiles) {
         });
         pageScreenshots.push({ id, label, metrics: routeMetrics, checks: routeChecks });
       }
+    }
+
+    // A fresh load must always start with navigation closed.
+    if (profile.id === 'iphone-13-webkit' || profile.id === 'desktop-1440-chromium') {
+      await page.locator('.menu-toggle').click();
+      await page.locator('.sidebar').waitFor({ state: 'visible' });
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.locator('.menu-toggle').waitFor({ state: 'visible' });
+      const reloadedMenu = await page.evaluate(() => ({
+        expanded: document.querySelector('.menu-toggle')?.getAttribute('aria-expanded') ?? null,
+        sidebarExists: Boolean(document.querySelector('.sidebar')),
+      }));
+      const passed = reloadedMenu.expanded === 'false' && !reloadedMenu.sidebarExists;
+      checks.push({ description: 'navigation must return to closed state after reload', passed });
+      if (!passed) failures.push(`${profile.id}: navigation must return to closed state after reload`);
     }
 
     if (pageErrors.length > 0) {
