@@ -36,6 +36,8 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
     database: <><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
     moon: <><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" /></>,
+    menu: <><path d="M3 6h18M3 12h18M3 18h18" /></>,
+    close: <><path d="m18 6-12 12M6 6l12 12" /></>,
   };
   return <svg {...common}>{paths[name] ?? paths.overview}</svg>;
 }
@@ -85,6 +87,7 @@ function DataPanel({ title, description, icon, emptyTitle, emptyDescription, act
 
 export default function App() {
   const [page, setPage] = useState<Page>('overview');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('it-notifier-theme') as Theme) || 'system');
   const [notice, setNotice] = useState('');
 
@@ -92,6 +95,11 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('it-notifier-theme', theme);
   }, [theme]);
+
+  const navigateToPage = (nextPage: Page) => {
+    setPage(nextPage);
+    setMenuOpen(false);
+  };
 
   const refresh = () => setNotice('Backend not connected. No monitoring refresh was performed.');
   const cycleTheme = () => setTheme(current => current === 'system' ? 'light' : current === 'light' ? 'dark' : 'system');
@@ -101,10 +109,23 @@ export default function App() {
 
   return <div className="application-shell">
     <header className="application-toolbar">
-      <a className="toolbar-brand" href="#overview" onClick={() => setPage('overview')}>
-        <img src={mark} alt="" />
-        <span><strong>IT-Notifier</strong><small>INFRASTRUCTURE OPERATIONS</small></span>
-      </a>
+      <div className="toolbar-brand-group">
+        <button
+          className="menu-toggle"
+          type="button"
+          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={menuOpen}
+          aria-controls="primary-navigation"
+          onClick={() => setMenuOpen(open => !open)}
+          title={menuOpen ? 'Close menu' : 'Open menu'}
+        >
+          <Icon name={menuOpen ? 'close' : 'menu'} size={21} />
+        </button>
+        <a className="toolbar-brand" href="#overview" onClick={() => navigateToPage('overview')}>
+          <img src={mark} alt="" />
+          <span><strong>IT-Notifier</strong><small>INFRASTRUCTURE OPERATIONS</small></span>
+        </a>
+      </div>
       <section className="overall-health" aria-label="Overall infrastructure health">
         <div className="telemetry-art" aria-hidden="true"><svg viewBox="0 0 280 60"><path d="M0 46h48l30-16h44l32-20h110M32 58h50l30-16h62l32-18h74" /><circle cx="44" cy="42" r="3.5" /><circle cx="120" cy="25" r="3.5" /><circle cx="259" cy="6" r="3.5" /></svg></div>
         <div className="health-copy"><span>OVERALL INFRASTRUCTURE HEALTH</span><strong>Monitoring status is unavailable</strong><small>Waiting for the first successful monitoring poll.</small></div>
@@ -121,22 +142,16 @@ export default function App() {
     </header>
 
     <div className="application-body">
-      <aside className="sidebar">
-        <div className="workspace-label"><span>WORKSPACE</span><strong>Local monitoring lab</strong></div>
-        <nav className="navigation" aria-label="Main navigation">
-          {navigation.map(item => <button key={item.id} className={`navigation-button ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)} aria-current={page === item.id ? 'page' : undefined}>
-            <Icon name={item.icon} size={17} /><span>{item.label}</span>{item.id === 'alerts' && <span className="navigation-count">—</span>}
-          </button>)}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="sidebar-divider" />
-          <span className="sidebar-heading">MONITORING APIS</span>
-          <div className="sidebar-source"><SourceBrand source="prometheus" /><span className="source-indicator unknown" aria-hidden="true" /><span>Prometheus</span><small>Not connected</small></div>
-          <div className="sidebar-source"><SourceBrand source="grafana" /><span className="source-indicator unknown" aria-hidden="true" /><span>Grafana</span><small>Not connected</small></div>
-          <span className="sidebar-heading database-heading">LOCAL INCIDENT STORE</span>
-          <p className="database-status">Waiting for backend connection.</p>
-        </div>
-      </aside>
+      {menuOpen && (
+        <aside className="sidebar" id="primary-navigation">
+          <div className="workspace-label"><span>WORKSPACE</span><strong>Local monitoring lab</strong></div>
+          <nav className="navigation" aria-label="Main navigation">
+            {navigation.map(item => <button key={item.id} className={`navigation-button ${page === item.id ? 'active' : ''}`} onClick={() => navigateToPage(item.id)} aria-current={page === item.id ? 'page' : undefined}>
+              <Icon name={item.icon} size={17} /><span>{item.label}</span>{item.id === 'alerts' && <span className="navigation-count">—</span>}
+            </button>)}
+          </nav>
+        </aside>
+      )}
 
       <main className="main-content">
         <header className="page-heading">
@@ -163,8 +178,8 @@ export default function App() {
           </section>
 
           <section className="activity-grid">
-            <DataPanel title="Active alerts" description="Currently firing alerts from Prometheus and Grafana" icon="alerts" emptyTitle="Alert data is unavailable." emptyDescription="Connect the backend to retrieve the current alert state." action={<button className="secondary-button" onClick={() => setPage('alerts')}>View alerts <span>→</span></button>} />
-            <DataPanel title="Recent incident activity" description="Latest firing, escalation and recovery events" icon="clock" emptyTitle="Incident history is unavailable." emptyDescription="Connect the backend to retrieve recent firing, escalation and recovery events." action={<button className="secondary-button" onClick={() => setPage('history')}>View history <span>→</span></button>} />
+            <DataPanel title="Active alerts" description="Currently firing alerts from Prometheus and Grafana" icon="alerts" emptyTitle="Alert data is unavailable." emptyDescription="Connect the backend to retrieve the current alert state." action={<button className="secondary-button" onClick={() => navigateToPage('alerts')}>View alerts <span>→</span></button>} />
+            <DataPanel title="Recent incident activity" description="Latest firing, escalation and recovery events" icon="clock" emptyTitle="Incident history is unavailable." emptyDescription="Connect the backend to retrieve recent firing, escalation and recovery events." action={<button className="secondary-button" onClick={() => navigateToPage('history')}>View history <span>→</span></button>} />
           </section>
         </div>}
 
@@ -207,7 +222,28 @@ export default function App() {
       </main>
     </div>
 
-    <footer className="application-footer"><span>IT-NOTIFIER <i>·</i> BROWSER CLIENT</span><span>READ-ONLY MONITORING <i>·</i> NO INBOUND LISTENER</span></footer>
+    <footer className="application-footer">
+      <div className="footer-information">
+        <section className="footer-section footer-apis" aria-label="Monitoring APIs">
+          <h2 className="footer-section-title">MONITORING APIS</h2>
+          <div className="footer-api-list">
+            <div className="footer-source"><SourceBrand source="prometheus" /><span className="source-indicator unknown" aria-hidden="true" /><span>Prometheus</span><small>Not connected</small></div>
+            <div className="footer-source"><SourceBrand source="grafana" /><span className="source-indicator unknown" aria-hidden="true" /><span>Grafana</span><small>Not connected</small></div>
+          </div>
+        </section>
+        <section className="footer-section footer-store" aria-label="Local incident store">
+          <h2 className="footer-section-title">LOCAL INCIDENT STORE</h2>
+          <p>Waiting for backend connection.</p>
+        </section>
+      </div>
+      <div className="footer-bottom">
+        <div className="footer-product-meta">
+          <span>IT-NOTIFIER <i>·</i> BROWSER CLIENT</span>
+          <span>READ-ONLY MONITORING <i>·</i> NO INBOUND LISTENER</span>
+        </div>
+        <span className="footer-copyright">Copyright (c) 2026 DegsTerin. All rights reserved.</span>
+      </div>
+    </footer>
     {notice && <div className="toast" role="status"><Icon name="alert" size={17} />{notice}<button onClick={() => setNotice('')} aria-label="Dismiss notification">×</button></div>}
   </div>;
 }
