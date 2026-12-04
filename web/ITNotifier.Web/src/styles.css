@@ -118,17 +118,14 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .environment-title>span:last-child,.platform-detail>span:last-child{display:flex;min-width:0;flex-direction:column}
 .environment-title strong{color:var(--text);font-size:14px;font-weight:650}
 .environment-title small{margin-top:3px;color:var(--muted);font-size:10px}
-.platform-mark{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border-radius:10px;color:#D7EAF8}
+.platform-mark{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border-radius:10px;background:transparent;color:inherit}
 .platform-mark img{width:24px;height:24px;object-fit:contain}
 .platform-mark.wsl img{width:30px;height:30px}
-.platform-mark.hyperv{background:#1D3448}
-.platform-mark.wsl{background:#153B68}
-.platform-mark.windows{background:#163D65}
 .environment-separator{width:100%;height:1px;margin:14px 0 13px;background:var(--border)}
 .platform-detail{display:flex;align-items:center;gap:9px;min-width:0}
-.platform-symbol{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:5px;background:#EAF1F6;color:#315D7B}
+.platform-symbol{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:5px;background:transparent;color:inherit}
 .platform-symbol img{width:21px;height:21px;object-fit:contain}
-.platform-symbol.windows-symbol{background:#E6F2FA;color:#0879A8}
+.platform-symbol.windows-symbol{background:transparent;color:inherit}
 .platform-detail strong{color:var(--text);font-size:11px;font-weight:650;overflow-wrap:anywhere}
 .platform-detail small{margin-top:3px;color:var(--secondary);font-size:9px}
 .platform-tag{margin:13px 0 0;padding:5px 8px;border-radius:6px;font-size:8px;font-weight:800;letter-spacing:.025em}
