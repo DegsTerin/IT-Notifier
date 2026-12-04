@@ -408,7 +408,7 @@ function assertCase(profile, metrics) {
     if (!condition) failures.push(`${profile.id}: ${description}`);
   };
 
-  add(metrics.pwaIcons?.appleTouchIconHref === 'https://degsterin.github.io/IT-Notifier/apple-touch-icon.png?v=20261204-2',
+  add(metrics.pwaIcons?.appleTouchIconHref === 'https://degsterin.github.io/IT-Notifier/apple-touch-icon.png?v=20261204-3',
     'iOS must use the absolute, versioned Apple touch icon URL');
   add(metrics.pwaIcons?.appleTouchIcon?.loaded &&
     metrics.pwaIcons.appleTouchIcon.width === 180 &&
