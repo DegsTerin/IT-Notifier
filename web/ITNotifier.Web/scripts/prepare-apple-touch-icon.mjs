@@ -6,7 +6,7 @@ const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const encodedIcon = (await readFile(
   resolve(scriptDirectory, 'assets/apple-touch-icon.png.base64'),
   'utf8',
-)).replace(/\\s+/g, '');
+)).replace(/\s+/g, '');
 
 if (!encodedIcon || !/^[A-Za-z0-9+/]+={0,2}$/.test(encodedIcon)) {
   throw new Error('The Apple touch icon source is not valid Base64.');
@@ -42,8 +42,8 @@ while (offset + 12 <= icon.length) {
   }
 }
 
-if (!foundEnd || hasTransparency) {
-  throw new Error('The Apple touch icon must be a complete PNG without transparency.');
+if (!foundEnd || hasTransparency || icon[25] !== 2) {
+  throw new Error('The Apple touch icon must be a complete RGB PNG without transparency.');
 }
 
 const outputPath = resolve(scriptDirectory, '../public/apple-touch-icon.png');
