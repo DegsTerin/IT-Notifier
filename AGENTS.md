@@ -5,12 +5,12 @@
 **Project:** IT-Notifier  
 **Product:** IT-Notifier  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 1.0.0  
-**Reference date:** 30 November 2026  
+**Document version:** 1.1.0  
+**Reference date:** 4 December 2026  
 **Language:** English (United Kingdom)  
-**Status:** The monitoring lab is [APPLIED] and operational: Ansible, Prometheus, Grafana and Loki. Infrastructure Overview dashboard version 0.3.4 is restored and applied. Four Grafana-managed alert rules and Loki-backed alert state history are [VALIDATED] with a controlled exporter outage/recovery. The Loki systemd group correction is [APPLIED]. The IT-Notifier WPF MVP is [BUILD-VALIDATED] on Windows 11 with .NET SDK 10.0.404. Application startup and basic Prometheus/Grafana API connectivity are [RUNTIME-VALIDATED]: both sources reported Connected with zero active alerts and the overall status was Healthy. One controlled Windows Exporter alert lifecycle has been manually validated on Windows 11: Critical firing appeared in Active alerts, Firing/Resolved transitions were recorded, notification and sound were reported working, the exporter was restored to Running and the application returned to Healthy with zero active alerts. Cross-source deduplication, severity escalation, Prometheus-only alert behaviour and monitoring-source outages remain to be validated. The GitHub repository has been renamed to IT-Notifier; its canonical clone URL is `https://github.com/DegsTerin/IT-Notifier.git`. The maintained WPF application is in `windows/IT-Notifier`, with shared logic in `windows/IT-Notifier.Core` and xUnit tests in `windows/IT-Notifier.Tests`. It has System/Light/Dark themes, status-aware cards, a custom tray icon, Prometheus target grouping and a local incident history. A controlled Windows Exporter firing/recovery lifecycle was manually observed on Windows 11; notification and sound delivery were reported working. Cross-source deduplication, severity escalation, Prometheus-only alert behaviour and monitoring-source outage/recovery remain to be validated. The single Windows CI workflow is `.github/workflows/infra-notifier.yml`; its result must be checked for each commit. The earlier webhook-based WPF prototype is preserved under `archive/IT-Notifier-Legacy` and is not maintained.
+**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. Its live backend integration is not implemented. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. Quick Tunnel is the approved initial API route and requires no account or domain. A stable named tunnel is a future option; it requires a domain in Cloudflare and domain registration may cost money. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
 
-> This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards or the Windows application.
+> This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards, the PWA or backend.
 
 ---
 
@@ -51,116 +51,125 @@ Never change a [CREATED] or [PROPOSED] item to [VALIDATED] without evidence.
 
 # 2. Product overview
 
-The goal is to build an infrastructure monitoring platform that can initially run locally, without a dependency on paid services, be rebuilt from scratch and be maintained publicly on GitHub.
+The goal is to provide one PWA-based IT-Notifier experience across Windows, iOS, Android and desktop browsers. The PWA is hosted on GitHub Pages. A TypeScript/Node.js backend runs on an always-on local Linux server and owns monitoring, alert processing, persistence and notification orchestration.
 
-The solution is expected to contain two integrated products:
+The project is also a full-stack learning project. TypeScript is the primary language across the frontend and backend. Python is optional and must only be added when a specific task demonstrates a need.
 
-1. **Central Grafana dashboard:** a consolidated view of availability, CPU, memory, disks, networking, alerts and the history of monitored environments.
-2. **Windows system-tray application `IT-Notifier`:** a local Windows companion that aggregates Prometheus and Grafana alerts, shows overall and per-source status, stores event history locally and raises native Windows notifications.
+The monitoring scope is fixed to the functionality already present in the maintained WPF MVP. Do not add new monitoring sources, exporters, databases, network devices or alert classes as part of this migration.
 
-The Notifier does not replace Prometheus or Grafana. It provides quick status checks and notifications; Grafana remains the interface for detailed analysis.
+The WPF application, shared C# core, tests, Windows CI workflow and validation evidence are archived under `archive/wpf/`. The archived source is for historical reference only. No new WPF or Tauri client is planned.
 
-## 2.1. Intended Notifier experience
+## 2.1. Intended PWA experience
 
-Proposed behaviour:
+The PWA must preserve the existing user workflows where supported by web platform capabilities:
 
-- **Green icon:** monitored resources are available and there are no relevant alerts.
-- **Amber icon:** warning conditions exist, for example CPU, memory or disk usage above configured thresholds.
-- **Red icon:** a critical fault exists, such as an unavailable host/exporter or a disk in a critical state.
-- **Grey/unknown icon:** the central monitoring service is not responding or the data is stale. A Prometheus outage must not be misreported as every monitored device being down.
-- Context menu listing environments and their individual states.
-- Native Windows notifications for new incidents, severity changes and recovery.
-- Option to open the central dashboard in a browser.
-- Optional, user-configurable start-up with Windows.
-- Notification throttling and deduplication to avoid repeated messages.
+- Overall states: Healthy, Warning, Critical and Unknown.
+- Separate Prometheus and Grafana source health.
+- Existing environments and service availability.
+- Active alerts, source context, severity and incident history.
+- Initial source baseline, cross-source deduplication, severity escalation and recovery.
+- Last-known state preservation when a source is unavailable.
+- Existing Grafana dashboard links.
+- Equivalent theme and notification preferences where supported by the PWA.
 
-The application should distinguish at least these states: `Healthy`, `Warning`, `Critical`, `Unknown` and `Recovering`. The last state may be introduced in a later phase.
+Do not claim native Windows tray, hide-to-tray or arbitrary background audio parity. These were WPF capabilities and are not requirements for the PWA-only product.
 
-## 2.2. Future scope
+## 2.2. Scope boundary
 
-The architecture should allow the following sources to be added without rebuilding the platform:
-
-- Physical and virtual Linux and Windows servers.
-- Desktops and laptops.
-- Databases: MySQL, MariaDB, PostgreSQL, Microsoft SQL Server, Oracle, MongoDB, Redis and others where suitable exporters or integrations exist.
-- Applications and services: ERP systems, IIS, Apache, Nginx, APIs, Java/.NET applications, containers and Windows/Linux services.
-- Networking: switches, routers, firewalls, access points and Wi-Fi equipment.
-- IP devices: printers, cameras, NAS devices, UPS units, sensors and other devices exposing SNMP, HTTP, TCP, ICMP or an API.
-
-**Important limitation:** a reachable IP address can be monitored for availability, latency or TCP port status. This does not guarantee access to internal metrics. CPU, memory, interfaces, temperature, toner, battery status and other device data require an agent, SNMP, an API or another protocol supported by the device.
-
----
+The migration changes the client and backend architecture. It does not expand monitoring coverage. Prometheus, Grafana, Loki, exporters, Ansible roles and current scrape jobs remain the existing monitoring platform unless a separate approved task requires a change.
 
 # 3. Current and target architecture
 
-## 3.1. Validated current architecture
+## 3.1. Existing monitoring platform
+
+The existing Ansible, Prometheus, Grafana and Loki environment remains active. Prometheus collects the current targets. Grafana provides dashboards, alert rules and its existing alert API. Loki retains Grafana alert-state history.
+
+The active IT-Notifier backend will read only the existing Prometheus and Grafana APIs. It must not add monitoring integrations as part of this migration.
+
+## 3.2. Approved target architecture
 
 ```mermaid
 flowchart TB
-    subgraph Sources[Monitored environments]
-      VM[Ubuntu Server on Hyper-V VM\nNode Exporter :9100]
-      WSL[Ubuntu 24.04 WSL2\nNode Exporter :9100]
-      WIN[Windows 11\nwindows_exporter :9182]
-    end
-    VM -->|Windows port proxy / internal network| PROM
-    WSL -->|127.0.0.1:9100| PROM
-    WIN -->|WSL gateway / TCP 9182| PROM
-    subgraph WSLHost[Ubuntu 24.04 on WSL2]
-      PROM[Prometheus 3.16.0\n127.0.0.1:9090]
-      GRAF[Grafana OSS 13.3.2\n127.0.0.1:3000]
-      LOKI[Grafana Loki\n127.0.0.1:3100]
-      PROM --> GRAF
-      GRAF -->|Alert state changes| LOKI
-      LOKI -->|Alert history queries| GRAF
-    end
+  subgraph Clients[User devices]
+    WIN[Windows browser / PWA]
+    IOS[iOS Home Screen PWA]
+    AND[Android PWA]
+  end
+  PAGES[GitHub Pages - React + TypeScript PWA]
+  EDGE[Cloudflare HTTPS]
+  TUNNEL[Cloudflare Tunnel]
+  subgraph Linux[Always-on Linux server]
+    API[Fastify API - Node.js + TypeScript]
+    WORKER[Monitoring Worker - Node.js + TypeScript]
+    DB[(PostgreSQL)]
+    API --> DB
+    WORKER --> DB
+  end
+  PROM[Existing Prometheus]
+  GRAF[Existing Grafana]
+  LOKI[Existing Loki]
+  WIN --> PAGES
+  IOS --> PAGES
+  AND --> PAGES
+  PAGES -->|REST / WebSocket over HTTPS| EDGE
+  EDGE --> TUNNEL
+  TUNNEL --> API
+  WORKER --> PROM
+  WORKER --> GRAF
+  GRAF --> LOKI
 ```
 
-Prometheus scrapes targets every 30 seconds. Grafana queries Prometheus as its data source. The three host exporters are:
+Responsibilities:
+- GitHub Pages hosts the PWA only.
+- The PWA consumes an authenticated API and never calls Prometheus, Grafana or PostgreSQL directly.
+- Fastify exposes REST and WebSocket endpoints.
+- A separate Worker polls the existing sources even when all clients are closed.
+- PostgreSQL stores central incident state, transitions and preferences.
+- Cloudflare Tunnel publishes only the API hostname.
+- The WPF implementation is archived and is not a product dependency.
 
-- Node Exporter on the Ubuntu Hyper-V VM.
-- Node Exporter on Ubuntu WSL2.
-- Windows Exporter on Windows 11.
+## 3.3. Approved technology direction
 
-## 3.2. Target architecture
+| Layer | Technology | Status |
+|---|---|---|
+| Frontend | React + TypeScript + Vite PWA | Active and published |
+| Frontend hosting | GitHub Pages | Active |
+| Backend runtime | Node.js 26 Active LTS | Approved target; revalidate before implementation |
+| Backend language | TypeScript | Approved |
+| HTTP API | Fastify | Approved baseline |
+| Worker | Separate Node.js process | Approved |
+| Database | PostgreSQL | Approved |
+| Real-time | WebSocket | Approved target |
+| Deployment | Docker Compose on Linux | Recommended baseline |
+| Public routing | Cloudflare Tunnel | Approved |
+| Python | Optional only | Not required initially |
+| WPF/Tauri/.NET backend | None | Superseded/archived |
 
-```mermaid
-flowchart TB
-    subgraph Targets[Telemetry sources]
-      HOSTS[Servers, desktops and laptops]
-      DBS[Databases]
-      NET[Switches, routers and IP devices]
-      APPS[Applications, APIs and services]
-    end
-    COL[Exporters, agents and probes\nNode / Windows / Database / SNMP / Blackbox / OpenTelemetry]
-    PROM[Prometheus]
-    ALERT[Grafana Alerting / Alertmanager]
-    GRAF[Grafana\nCentral and detailed dashboards]
-    NOTIFIER[IT-Notifier\nWindows system-tray application]
-    LOGS[Optional future component:\nGrafana Alloy + Loki for logs]
-    HOSTS --> COL
-    DBS --> COL
-    NET --> COL
-    APPS --> COL
-    COL --> PROM
-    PROM --> GRAF
-    PROM --> ALERT
-    ALERT --> NOTIFIER
-    GRAF --> NOTIFIER
-    COL -. future log collection .-> LOGS
-```
+## 3.4. Network path
 
-The target architecture is a proposal and has not been deployed in full. Notifier integration with alerting, authentication and central-service availability still needs to be designed and tested.
+The PWA remains at `https://degsterin.github.io/IT-Notifier/`. Initially, it will call the current Quick Tunnel URL, which has a random `trycloudflare.com` hostname and forwards to the API listening on the Linux host at `http://127.0.0.1:3000`.
 
-## 3.3. Design principles
+Quick Tunnel requires no Cloudflare account and no domain. The `cloudflared` process establishes an outbound connection. No inbound router port forwarding is required. The URL changes when a new Quick Tunnel is created. Until runtime API URL configuration exists, update `VITE_API_BASE_URL` and redeploy GitHub Pages after a URL change.
 
-- Maintain one central Prometheus metrics source.
-- Use stable labels to identify each resource, especially `monitor_host`, `job`, `instance`, `environment`, `site` and `role`, where appropriate.
-- Use exporters suited to each source type. Do not assume that Node Exporter monitors Windows, databases or network equipment.
-- Keep metrics, logs and traces separate. Prometheus handles metrics; logs may be added later with Loki and Grafana Alloy; traces may be introduced if required.
-- Keep infrastructure reproducible through Ansible and manage dashboards/alerts as code.
-- Avoid cloud dependencies and recurring costs for the initial lab.
+A named Tunnel can provide a stable hostname later, but it requires a domain configured in Cloudflare. Domain registration or renewal may cost money. The project currently has no domain and will not buy one.
 
----
+Only the API may be exposed. PostgreSQL, Prometheus, Grafana, Loki and exporters remain private. Tunnel connectivity does not replace application authentication.
+
+## 3.5. Reliability and security
+
+- Monitoring must continue when all clients are closed.
+- Source health is separate from resource health.
+- First successful polling establishes a baseline per source.
+- Duplicate alerts are idempotently processed.
+- Incident transitions are persisted before notification dispatch.
+- Use a Transactional Outbox for notification delivery.
+- Keep credentials on the Linux server.
+- `VITE_*` values are public and must not contain secrets.
+- Restrict CORS to `https://degsterin.github.io`.
+- Require application authentication and authorisation before public API use.
+- Use WebSocket for live updates and REST snapshots as the reconnect recovery path.
+
+See `docs/ARCHITECTURE.md`, `docs/BACKEND.md` and `docs/CLOUDFLARE-TUNNEL.md`.
 
 # 4. Current lab environment
 
@@ -629,7 +638,7 @@ It defines the `Infrastructure` folder and reads dashboard files from `/var/lib/
 
 The Ansible role creates that directory with owner/group `grafana` and mode `0750`, then installs the provider at `/etc/grafana/provisioning/dashboards/infrastructure.yml`, with owner `root`, group `grafana` and mode `0640`. The task notifies the `Restart Grafana` handler.
 
-**State:** [APPLIED]. Dashboard version 0.3.4 is restored and applied. The user confirmed that the dashboard displays metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. Four alert rules and Loki state history were [VALIDATED] with an exporter outage/recovery test. Loki's systemd unit now receives Group=loki through an Ansible-managed drop-in. The IT-Notifier WPF MVP is maintained on feature/infra-notifier-local-mvp; it is not yet merged into main.
+**State:** [APPLIED]. Dashboard version 0.3.4 is restored and applied. The user confirmed that the dashboard displays metrics for Ubuntu Server, Ubuntu WSL2 and Windows 11. Four alert rules and Loki state history were [VALIDATED] with an exporter outage/recovery test. Loki's systemd unit now receives Group=loki through an Ansible-managed drop-in. The former WPF MVP has been archived under `archive/wpf/`; it is not an active product component.
 
 The default `/etc/grafana/provisioning/dashboards/sample.yaml` file was inspected and was commented out, with no active provider.
 
@@ -710,69 +719,49 @@ Grafana alert rules and Loki-backed state history are provisioned from version-c
 
 # 10. IT-Notifier: requirements and design
 
-## 10.1. Functional requirements
+## 10.1. Product requirements
 
-- Run on Windows 11 in the system tray.
-- Provide configurable automatic start-up.
-- Display an overall status icon.
-- List every monitored host, database, device and service.
-- Show state, last scrape, severity and a short event description.
-- Display active alerts and recovery.
-- Use native Windows notifications with deduplication and throttling.
-- Open the central dashboard in a browser.
-- Allow notifications to be paused and settings to be opened.
-- Do not require Grafana to remain open.
-- Remain lightweight in CPU and memory usage.
-- Never store passwords in plain text.
+- Use the PWA as the only planned user interface.
+- Host the static PWA on GitHub Pages.
+- Run the backend on an always-on local Linux server.
+- Use one authenticated API and one central PostgreSQL database for all devices.
+- Run monitoring independently of the PWA and browser sessions.
+- Preserve the monitoring and alert behaviour already present in the archived WPF MVP.
+- Do not expand monitoring sources or integrations.
+- Treat push as best-effort; central incident history remains authoritative.
 
-## 10.2. Non-functional requirements
+## 10.2. Backend technology
 
-- Independent codebase, tests and documentation.
-- Handle timeouts, Prometheus/Grafana outages, stale data and invalid responses.
-- Local log files with rotation and no secrets.
-- Automatic connection recovery.
-- Update status without flickering the icon or producing duplicate notifications.
-- Use secure file or UI configuration with safe defaults.
+- Node.js 26 Active LTS, subject to revalidation when implementation starts.
+- TypeScript for all main backend code.
+- Fastify for HTTP API.
+- Separate Node.js Worker for source polling and incident processing.
+- PostgreSQL with versioned SQL migrations.
+- WebSocket for live updates.
+- Vitest and PostgreSQL integration tests.
+- Docker Compose for the Linux deployment.
+- Python only when a justified task requires it.
 
-## 10.3. Integration decision [IMPLEMENTED; BASIC API CONNECTIVITY VALIDATED]
+Do not implement the previously proposed ASP.NET Core/.NET backend, SignalR or Tauri client. Those designs are superseded.
 
-The selected source mode is **both**:
+## 10.3. Existing source APIs
 
-- Prometheus active alert API: `GET /api/v1/alerts`.
-- Grafana built-in Alertmanager-compatible API: `GET /api/alertmanager/grafana/api/v2/alerts`.
+- Prometheus: `GET /api/v1/alerts`.
+- Grafana: `GET /api/alertmanager/grafana/api/v2/alerts`.
 
-The local Windows application polls both APIs every 15 seconds by default. It normalises the source-specific payloads into one internal alert model and uses a stable fingerprint derived from alert identity labels to deduplicate equivalent alerts from both sources. Each source establishes its own baseline on its first successful snapshot; an initially unavailable source will not replay its already-active alerts when it later becomes reachable. Later firing, escalation and recovery transitions are retained locally.
+Poll independently. Preserve the initial baseline, empty-success response, cross-source deduplication, severity escalation, recovery and source-outage state rules.
 
-The MVP uses polling rather than a webhook receiver. It opens no inbound port and requires no new Windows Firewall rule or standalone Prometheus Alertmanager. This keeps the first implementation local and avoids additional network exposure. A future webhook/hybrid design can be reconsidered if the polling interval or event latency becomes a measured limitation.
+## 10.4. PWA integration
 
-Do not assume WSL2 loopback forwarding works in every Windows/WSL configuration. Validate Windows-to-WSL2 access to both APIs in PowerShell. If both sources are unavailable, report `Unknown`; if only one is unavailable, report `Warning` and preserve that source's last known state rather than manufacturing a recovery.
+The PWA reads the public API base URL from `VITE_API_BASE_URL`. The only permitted value in that variable is the HTTPS API URL. Never store credentials or tokens in Vite variables.
 
-## 10.4. Implementation technology decision [BUILD-VALIDATED ON WINDOWS 11]
+The API must allow only the GitHub Pages origin. The PWA must render disconnected and stale states and recover by fetching a new snapshot after a reconnect.
 
-- **Runtime:** .NET 10 LTS.
-- **Desktop UI:** WPF main window, with Windows Forms `NotifyIcon` for the system tray.
-- **Native notifications:** Windows App SDK `AppNotificationManager`.
-- **Storage:** SQLite under `%LOCALAPPDATA%\\IT-Notifier\\events.db`, with a 90-day default local history retention.
-- **Grafana authentication:** read-only service-account token in Windows Credential Manager. No secret is stored in tracked settings or source code.
-- **Execution:** interactive Windows user session, not an elevated Administrator process. Windows App SDK notifications are not supported for elevated apps.
+## 10.5. Archived WPF baseline
 
-The .NET 10 and Windows App SDK project restored and built successfully on the target Windows 11 machine with .NET SDK 10.0.404. The WPF application opened, and Prometheus and Grafana both reported Connected with zero active alerts. The smoke test confirms API reachability, Grafana credential use and empty-alert response handling; it does not yet validate firing, escalation, recovery, native toast delivery or sound playback. Grafana/Loki remain the central metrics and incident-history interface.
+The maintained WPF application, shared C# core, xUnit tests, workflow and Windows validation evidence are retained under `archive/wpf/`. Refer to the archive to understand existing behaviour and historical tests. Do not build new features in WPF and do not treat its .NET runtime or local SQLite architecture as the target.
 
-## 10.5. MVP scope and implementation status
-
-[IMPLEMENTED] The maintained WPF project is under `windows/IT-Notifier`, shared logic is under `windows/IT-Notifier.Core`, and automated tests are under `windows/IT-Notifier.Tests`. The separate webhook-based prototype from the `main` branch has been archived under `archive/IT-Notifier-Legacy` and is not part of the supported application. The maintained project includes:
-
-- WPF shell with separate Active alerts and Incident history tabs, local source status and system-tray menu.
-- Green/amber/red/grey tray state indicators.
-- Prometheus and Grafana API polling, response parsing and cross-source alert identity.
-- SQLite persistence for current state and alert transitions.
-- Native Windows app notifications and configurable system sounds (`Hand`, `Exclamation`, `Asterisk`, `Beep` or `Question`).
-- Local JSON settings for URLs, polling interval, history retention and notification preferences.
-- Windows Credential Manager reader for the Grafana token.
-
-[BUILD-VALIDATED] The project was built on the target Windows 11 machine with .NET SDK 10.0.404; application startup and basic Prometheus/Grafana connectivity were confirmed. A controlled Windows Exporter failure/recovery lifecycle was also manually observed: Critical firing, Firing/Resolved history and return to Healthy after the exporter restarted. Notification and sound delivery were reported working by the user. Cross-source deduplication, severity escalation, Prometheus-only alerts and monitoring-source outage/recovery remain pending. The consolidated CI workflow must be checked after each new commit.
-
----
+The WPF archive is not evidence that the PWA/backend replacement has achieved feature parity. See `docs/FEATURES.md` and `docs/ROADMAP.md`.
 
 # 11. Security and privacy
 
@@ -790,7 +779,7 @@ The .NET 10 and Windows App SDK project restored and built successfully on the t
 - The private SSH key `~/.ssh/id_ed25519` is local and must never be committed.
 - Never store become passwords, Grafana passwords, database credentials, API tokens or SNMPv3 community strings in plain text.
 - Use Ansible Vault for automation secrets.
-- For the Notifier, use Windows Credential Manager, DPAPI or an equivalent secure mechanism. Never include tokens in the repository.
+- For the active Node.js backend, use protected server-side environment files or a suitable secrets manager. Never expose backend credentials to the PWA or include them in the repository. Windows Credential Manager and DPAPI references apply only to the archived WPF implementation.
 - Provide .example files without real values.
 
 ## 11.3. Data to exclude from Git
@@ -987,172 +976,123 @@ The expected result in this lab is three environments with a value of `1`.
 3. Test exporter failure and recovery, verifying both transitions in history.
 4. Review CPU, memory and disk thresholds against the live lab workload.
 5. Choose contact points and notification policies for any required outbound notifications.
-6. Define the contract/API consumed by the Windows application.
+6. Define the versioned contract/API consumed by the PWA.
 7. Implement and test the Notifier, including the case where WSL2/Prometheus is unavailable.
 
 ---
 
 # 13. Consolidated project status
 
-## 13.1. Implemented and validated
+## 13.1. Existing infrastructure
 
-- [x] Ubuntu Server 24.04 installed on a Hyper-V VM.
-- [x] Ubuntu 24.04 WSL2 operational.
-- [x] Ansible operational on WSL2.
-- [x] Inventory standardised to group `linux_lab` and host `lab-ubuntu-srv01`.
-- [x] Ansible SSH connection validated after the naming change.
-- [x] All 16 playbooks passed `--syntax-check`.
-- [x] Inventory recognised by `ansible-inventory --graph`.
-- [x] SSH/port proxy configured for VM administration.
-- [x] Node Exporter installed on the Ubuntu VM.
-- [x] Node Exporter installed on WSL2.
-- [x] Windows Exporter 0.32.1 installed on Windows 11.
-- [x] Windows firewall configured to allow Windows Exporter only from the observed WSL2 IP address.
-- [x] Prometheus 3.16.0 installed on WSL2.
-- [x] Grafana OSS 13.3.2 installed on WSL2.
-- [x] Prometheus data source provisioned with an explicit UID.
-- [x] Dynamic scrape jobs configured from a local variable.
-- [x] Dynamic configuration rendering tested and validated with `promtool`.
-- [x] Scrape jobs for all three environments reached `UP` after refactoring.
-- [x] `monitor_host` labels applied to all three environments.
-- [x] CPU, memory and disk queries tested for all three environments.
-- [x] Node Exporter Full dashboard imported manually.
-- [x] Ubuntu Server and Windows 11 fully restarted; WSL2 restarted and validated afterwards.
-- [x] After the full restart, Prometheus, Grafana and WSL Node Exporter services were `active`; all four targets (`prometheus`, `node`, `wsl`, `windows`) were `up`.
-- [x] The initial repository commit was created and pushed to the public GitHub repository.
+The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring platform. Existing infrastructure validation records are retained in the dossier and validation history.
 
-## 13.2. Applied, with functional validation outstanding
+## 13.2. PWA
 
-- [x] Dashboard provider installed by Ansible at `/etc/grafana/provisioning/dashboards/infrastructure.yml`.
-- [x] Dashboard directory created by Ansible at `/var/lib/grafana/dashboards/infrastructure`.
-- [x] Confirm the Infrastructure folder and dashboard render in Grafana; user-provided UI output shows metrics for all three monitored environments.
-- [x] Add the Infrastructure Overview dashboard JSON template and Ansible provisioning task.
-- [ ] Apply the balanced 0.3.4 layout revision and verify panel sizing and viewport fit.
+- [x] React + TypeScript PWA source exists under `web/ITNotifier.Web`.
+- [x] GitHub Pages deployment workflow exists.
+- [x] PWA is published.
+- [x] Responsive UI and Home Screen icon changes have been validated.
+- [x] Monitoring snapshot contract exists.
+- [ ] Live Node.js API consumption.
+- [ ] Authentication and authorisation.
+- [ ] WebSocket updates.
+- [ ] Push subscription and dispatch.
 
-## 13.3. Repository and documentation
+## 13.3. Backend
 
-- [x] `.gitignore` created to protect the real inventory, local configuration and credentials/keys.
-- [x] `inventory/hosts.ini.example` created with a documentation-only IP address.
-- [x] `inventory/group_vars/local.yml` confirmed as Git-ignored.
-- [x] Group/host names and playbook names standardised.
-- [x] `inventory/group_vars/local.yml.example` created without real addresses.
-- [x] Initial commit created and pushed to GitHub.
-- [x] Public GitHub remote configured over SSH.
-- [ ] Run a fresh full audit after the English (UK) translation and path renaming.
-- [ ] Re-run all Ansible syntax checks after the translation.
-- [ ] Confirm that the local working tree is clean and synchronised with `origin/main`.
+- [x] TypeScript/Node.js on Linux approved as the target.
+- [x] PostgreSQL approved as central persistence.
+- [x] Separate API and Worker processes approved.
+- [ ] npm workspace and backend projects.
+- [ ] PostgreSQL schema and migrations.
+- [ ] Prometheus and Grafana adapters.
+- [ ] Idempotent incident lifecycle processor.
+- [ ] Transactional Outbox and notification dispatcher.
+- [ ] API, authentication and WebSocket endpoints.
+- [ ] Integration and end-to-end tests.
 
-## 13.4. Pending implementation
+## 13.4. Cloudflare
 
-- [x] Compact 0.3.3 dashboard layout: removed redundant environment-status and oversized section-heading panels.
-- [x] Balanced 0.3.4 dashboard layout deployed; viewport validation pending.
-- [ ] Windows-specific dashboard validated and version-controlled.
-- [x] Four Grafana-managed alert rules for availability, CPU, memory and disk deployed; exporter outage and recovery transitions validated.
-- [x] Local Loki alert state-history backend and Loki data source deployed; event records verified through the Loki API.
-- [VALIDATED] Previous Infrastructure Overview dashboard layout restored and applied.
-- [ ] Contact point and notification policy.
-- [x] Exporter outage and recovery test for `Pending`, `Alerting` and `Normal` transitions.
-- [RUNTIME-VALIDATED] IT-Notifier WPF application: Windows 11 build/startup, Prometheus/Grafana connectivity and a controlled Windows Exporter firing/recovery lifecycle confirmed; notification and sound were user-reported working. Cross-source, escalation and source-outage cases remain pending.
-- [ ] Notifier detection of Prometheus/Grafana unavailability.
-- [ ] Database integrations.
-- [ ] SNMP integration for switches, routers and other IP devices.
-- [ ] Blackbox integration for ping, DNS, HTTP and TCP ports.
-- [ ] Dynamic inventory and resource registration.
-- [ ] General-purpose host/application log collection (evaluate Grafana Alloy + Loki). Loki is currently scoped only to Grafana alert state history.
-- [ ] Full clean-rebuild test.
-- [ ] Central dashboard and alerting release.
-- [ ] Notifier MVP and release process.
+- [x] Cloudflare Tunnel selected.
+- [ ] Quick Tunnel started against the loopback API.
+- [ ] `VITE_API_BASE_URL` updated and Pages redeployed after the Quick Tunnel URL changes.
+- [ ] Named tunnel/domain option reconsidered only if a domain becomes available.
 
----
+## 13.5. WPF
+
+- [x] WPF is no longer the active product direction.
+- [x] Preserve source, tests, workflow and validation evidence under `archive/wpf/` and validate moved links.
+
+## 13.6. Scope
+
+Do not add monitoring integrations, new exporters or new monitored resource types as part of this migration.
 
 # 14. Development and release plan
 
-## 14.1. Potential future structure
+## 14.1. Active repository structure
 
-The current repository remains a root-level Ansible project. Do not move files into a new directory structure without a dedicated migration, a backup/commit and validation of every playbook path.
+The root remains the Ansible monitoring project and the active PWA lives under `web/ITNotifier.Web`. Do not move the Ansible inventory, roles or playbooks as part of backend implementation.
 
-A future expansion may introduce:
+The planned backend layout is documented in `docs/BACKEND.md`:
 
 ```text
-infra-notifier/
-├── AGENTS.md
-├── README.md
-├── LICENSE
-├── .gitignore
-├── inventory/
-├── playbooks/
-├── roles/
-├── windows-notifier/
-│   ├── src/
-│   ├── tests/
-│   └── README.md
-├── dashboards/
-│   ├── infrastructure-overview.json
-│   ├── linux-detail.json
-│   └── windows-detail.json
-├── provisioning/
-│   ├── dashboards/
-│   └── alerting/
-├── docs/
-│   ├── architecture.md
-│   ├── setup-from-zero.md
-│   ├── operations-runbook.md
-│   ├── security.md
-│   └── integrations.md
-└── .github/
-    └── workflows/
+backend/
+├── package.json
+├── tsconfig.base.json
+├── apps/
+│   ├── api/
+│   └── worker/
+├── packages/
+│   ├── contracts/
+│   ├── domain/
+│   ├── application/
+│   └── infrastructure/
+└── tests/
+
+deploy/
+├── compose.yml
+└── env/
+    └── .env.example
 ```
 
-Only introduce these directories when their contents are implemented and validated.
+Create directories only when the corresponding code is implemented.
 
-## 14.2. Release preparation
+## 14.2. WPF archive policy
 
-1. Complete the central dashboard and Ansible provisioning.
-2. Complete alert rules and tests.
-3. Develop the Notifier MVP and document its integration contract.
-4. Keep the README aligned with the implemented architecture, prerequisites, installation steps and limitations.
-5. Choose a `LICENSE` only after confirming that all dependencies permit the intended use.
-6. Keep example inventories free of private values.
-7. Scan tracked files and Git history for secrets.
-8. Validate a clean installation by following the rebuild guide.
-9. Add automated checks: YAML lint, Ansible lint, Prometheus configuration validation, C# tests and build.
-10. Publish tags and releases. Publish binaries only after defining build, integrity and signing procedures.
+The existing WPF app, C# core, tests, Windows CI workflow and Windows validation evidence are historical material under `archive/wpf/`. Do not restore WPF as an active dependency. Do not remove the archive without an explicit decision.
 
-## 14.3. Naming and intellectual property
+## 14.3. Release preparation
 
-`IT-Notifier` is the repository, project and Windows application name. The maintained application and project paths use `IT-Notifier`; C# namespaces use the valid identifier `ITNotifier`, and the main assembly is `IT-Notifier`. On first startup, the application migrates the existing SQLite history and theme preferences from `%LOCALAPPDATA%\\Infra-Notifier` to `%LOCALAPPDATA%\\IT-Notifier`. The credential reader checks the new `IT-Notifier/Grafana` target first and falls back to `InfraNotifier/Grafana` for existing installations. The earlier webhook-based prototype is archived under `archive/IT-Notifier-Legacy`; only the maintained application is built and tested by CI.
+1. Complete backend API, Worker and database migrations.
+2. Complete the existing-source alert lifecycle tests.
+3. Connect the PWA to authenticated API endpoints.
+4. Complete WebSocket reconnect and snapshot recovery.
+5. Complete push tests on supported mobile platforms.
+6. Validate Cloudflare Tunnel and API exposure.
+7. Test database backup, restore, upgrades and rollback.
+8. Keep documentation aligned with implemented behaviour.
+9. Scan for secrets and dependency/licence issues.
+10. Publish releases only after acceptance evidence exists.
 
-The project may take inspiration from the user experience of a system-tray notifier, but it must have:
-
-- Independently written code.
-- Its own visual identity, icons and text.
-- Original documentation and screenshots.
-- A clear statement that it is not an official product and is not affiliated with MySQL or Oracle.
-- No copied binaries, code, images, branding or proprietary MySQL Notifier resources.
-
-An open-source licence has not yet been selected. Do not add an assumed licence without the maintainer's decision.
-
----
+The project has no selected open-source licence. Do not add one without the maintainer's decision.
 
 # 15. Immediate next actions
 
-Perform these in order, without skipping validation:
+Perform these in order:
 
-1. [ ] Review all translated files and confirm that human-readable content uses English (UK).
-2. [ ] Run a final scan for Portuguese text, excluding third-party identifiers and values that must remain unchanged.
-3. [ ] Re-run the Ansible syntax check for all playbooks.
-4. [ ] Run `git diff --check` and inspect all renamed paths and references.
-5. [ ] Confirm that `inventory/hosts.ini` and `inventory/group_vars/local.yml` remain ignored by Git.
-6. [ ] Confirm through the Grafana API/UI and logs that the `Infrastructure` provider has loaded.
-7. [x] Add and provision the Infrastructure Overview dashboard template.
-8. [x] Apply the balanced 0.3.4 dashboard layout with Ansible.
-9. [ ] Confirm panel legibility at the target viewport and validate live metrics.
-10. [ ] Deploy Loki, the Grafana state-history backend and the four initial alert rules.
-11. [ ] Simulate exporter failure and recovery; confirm both state transitions appear in Loki and Grafana history.
-11. [ ] Define the Notifier integration contract and start the Windows MVP.
-12. [ ] Run a full clean rebuild before preparing a tagged release.
-
----
+1. [x] Complete the archive move of WPF code, tests, workflow and validation evidence.
+2. [x] Check all active documentation links and references after the move.
+3. [ ] Install `cloudflared` and validate the Quick Tunnel route. Do not buy a domain. Keep the named-tunnel setup as a future option.
+4. [ ] Confirm the Linux server is always-on and has a recovery/backup plan.
+5. [ ] Create the Node.js/TypeScript backend workspace.
+6. [ ] Implement PostgreSQL migrations and domain tests.
+7. [ ] Implement the Prometheus and Grafana adapters without expanding source scope.
+8. [ ] Implement the Worker and transactional incident processing.
+9. [ ] Implement authentication, API and WebSocket updates.
+10. [ ] Connect the PWA and validate on Windows, iPhone and Android.
+11. [ ] Implement push notifications and historical SQLite import only after the core API is stable.
+12. [ ] Validate backup, restore, host restart and network outage scenarios.
 
 # 16. Official technical references
 
@@ -1169,7 +1109,15 @@ Consult current documentation before implementing or upgrading components:
 - Grafana Loki: https://grafana.com/docs/loki/latest/
 - Ansible documentation: https://docs.ansible.com/
 
-The versions documented here were observed in the lab on 28 November 2026. Revalidate versions and links when rebuilding the project or preparing a release.
+Additional current references:
+- Node.js release schedule: https://nodejs.org/en/about/previous-releases
+- Fastify documentation: https://fastify.dev/
+- PostgreSQL documentation: https://www.postgresql.org/docs/
+- Cloudflare Tunnel: https://developers.cloudflare.com/tunnel/
+- React documentation: https://react.dev/
+- Vite documentation: https://vite.dev/
+
+The versions documented in the infrastructure sections were observed in the lab on 28 November 2026. Revalidate versions and links when rebuilding the project or preparing a release.
 
 ---
 
@@ -1193,3 +1141,4 @@ The versions documented here were observed in the lab on 28 November 2026. Reval
 | 0.7.0 | 29/11/2026 | Standardised the product name as IT-Notifier, updated the WPF visible branding and replaced the legacy Infrastructure Monitor wording in current project documentation. |
 | 0.8.0 | 29/11/2026 | Recorded the completed GitHub repository rename to IT-Notifier and synchronised repository/clone references with the canonical URL. |\n| 0.9.0 | 29/11/2026 | Redesigned the WPF status dashboard, added Windows-aware System/Light/Dark themes and a custom status tray emblem, introduced isolated SQLite unit tests, updated Windows CI to run tests and added a manual acceptance plan. |
 | 1.0.0 | 30/11/2026 | Consolidated the maintained Windows application structure, archived the separate webhook prototype, retained a single Windows CI workflow and aligned repository documentation with the supported architecture and observed validation. |
+| 1.1.0 | 04/12/2026 | Approved a PWA-only product direction with a TypeScript/Node.js backend on Linux, PostgreSQL, GitHub Pages and Cloudflare Tunnel. Superseded the .NET/Tauri proposals and defined the WPF archive policy. |

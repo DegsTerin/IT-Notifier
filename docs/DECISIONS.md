@@ -1,45 +1,90 @@
 # IT-Notifier architecture decision log
 
-This log records decisions and proposals that affect product behaviour or architecture. A proposal is not an implementation approval.
+**Last updated:** 4 December 2026.
 
-## ADR-001: Preserve WPF feature parity during cross-platform evolution
+This log records the approved product and architecture decisions. A planned component is not considered implemented until code, tests and deployment evidence exist.
 
-- **Date:** 30 November 2026
-- **Status:** Accepted as a product requirement
-- **Context:** The current WPF application provides monitoring-source health, alert processing, deduplication, incident history, tray integration, Windows notifications, sounds, appearance settings and local persistence.
-- **Decision:** No current WPF capability may be silently removed during migration. The replacement must provide equivalent behaviour or an explicitly approved alternative. WPF must not be retired until feature parity, data migration and rollback are validated.
-- **Consequences:** A feature inventory and acceptance tests are required before cutover. Existing SQLite history and preferences need an explicit migration plan.
+## ADR-001: PWA is the only planned user interface
 
-## ADR-002: One authoritative backend for all clients
+- **Date:** 4 December 2026
+- **Status:** Accepted
+- **Context:** The previous implementation used a Windows WPF client. The project now prioritises a cross-platform application and full-stack TypeScript learning.
+- **Decision:** React + TypeScript PWA is the only planned client. It will run in browsers and may be installed on supported Windows, iOS and Android platforms.
+- **Consequences:** No new WPF or Tauri desktop application will be developed. Browser and PWA platform limitations must be documented and tested. Native tray behaviour is not a requirement of the new product.
 
-- **Date:** 30 November 2026
-- **Status:** Accepted as a product requirement
-- **Context:** Browser, Windows and mobile clients must show consistent state. Monitoring cannot depend on an open browser tab or a running desktop window.
-- **Decision:** Monitoring, alert normalisation, deduplication, incident transitions and persistence must run in a backend process independent of the clients. Clients consume the same API and event model.
-- **Consequences:** The backend must be hosted on an always-on machine if monitoring is expected to continue while the user's PC is off. Push delivery is separate from authoritative incident persistence.
+## ADR-002: Archive the existing WPF implementation
 
-## ADR-003: React/PWA with .NET backend and native Windows shell
+- **Date:** 4 December 2026
+- **Status:** Accepted
+- **Decision:** Move the maintained WPF application, shared C# core, tests, Windows CI workflow and WPF validation records under `archive/wpf/`.
+- **Consequences:** The archived source remains available as historical reference and as evidence of existing behaviour. It is not part of active builds or product development. Archiving the code does not mean that the new PWA/backend has already achieved feature parity.
 
-- **Date:** 30 November 2026
-- **Status:** Proposed; technical validation and user approval required
-- **Context:** The product should support browser access, Windows tray integration and mobile push while sharing as much UI and business logic as practical.
-- **Proposal:** Evaluate ASP.NET Core/.NET 10 for API and background processing, React + TypeScript for the shared UI, SignalR for real-time updates, PWA for browser/mobile installation, and Tauri or an equivalent native host for Windows tray/startup/notification/audio integration.
-- **Consequences and risks:** Browser/PWA capabilities differ across OS and browser versions. Windows tray and reliable native background behaviour require a desktop host. Mobile push requires permissions and platform-specific validation. The exact stack must not be treated as final until a technical spike proves packaging, security, sound, push and deployment requirements.
-- **Alternatives to evaluate:** Retain WPF and add a separate web/mobile client; use a fully native mobile application; use another desktop host; use a managed push provider or self-hosted push infrastructure.
-- **Decision criteria:** Feature parity, maintainability, platform support, accessibility, security, packaging, operating cost and ease of deployment.
+## ADR-003: Node.js and TypeScript are the backend platform
 
-## ADR-004: Preserve the monitoring platform
+- **Date:** 4 December 2026
+- **Status:** Accepted
+- **Decision:** Implement the backend in TypeScript on Node.js, running on Linux. Use a separate API process and monitoring Worker. Python is optional and must only be added for a specific, justified task.
+- **Consequences:** Previous ASP.NET Core/.NET backend proposals and PRs are superseded. Do not merge them as-is. Reuse behaviour, requirements and useful test cases, not the old runtime architecture.
+- **Initial technology baseline:** Node.js 26 Active LTS, Fastify, PostgreSQL, SQL migrations, WebSocket, Vitest and Docker Compose. Revalidate supported releases before implementation.
 
-- **Date:** 30 November 2026
-- **Status:** Accepted as a migration constraint
-- **Context:** Ansible, Prometheus, Grafana and Loki already provide infrastructure automation, metrics, dashboards, alerting and alert-state history.
-- **Decision:** The client migration must not replace or destabilise these components. Integrate through documented APIs and preserve existing dashboards, alert rules, exporters and automation unless a separately reviewed change is approved.
-- **Consequences:** Backend adapters must handle Prometheus/Grafana source health and API differences without changing the monitoring source of truth.
+## ADR-004: GitHub Pages remains the frontend host
+
+- **Date:** 4 December 2026
+- **Status:** Accepted
+- **Decision:** Keep the PWA hosted at `https://degsterin.github.io/IT-Notifier/`. GitHub Actions builds and deploys only the static frontend.
+- **Consequences:** The backend is not deployed to GitHub Pages. The public API URL is supplied at frontend build time through `VITE_API_BASE_URL`. This variable is public and cannot contain secrets.
+
+## ADR-005: Backend runs on an always-on local Linux server
+
+- **Date:** 4 December 2026
+- **Status:** Accepted
+- **Decision:** Run the Node.js API, Worker and PostgreSQL on a local Linux server that remains powered on and connected.
+- **Consequences:** Monitoring stops if that Linux host is powered off, suspended or disconnected. WSL2 on a laptop is not the preferred permanent host if the machine sleeps or shuts down.
+
+## ADR-006: Cloudflare Tunnel publishes only the API
+
+- **Date:** 4 December 2026
+- **Status:** Accepted
+- **Decision:** Use a Quick Tunnel initially. It requires no Cloudflare account or domain and provides a temporary HTTPS `trycloudflare.com` URL to the local API. Do not open inbound router ports.
+- **Cost:** Quick Tunnel is free. Cloudflare Tunnel is also available on the Free plan for named tunnels, but a stable named hostname requires a domain configured in Cloudflare. Cloudflare currently advertises first-year discounts for selected extensions, but these are not free registrations and renewals are charged at standard prices. The project currently owns no domain and will not buy one while there is no budget.
+- **Consequences:** The Linux connector initiates an outbound connection. Quick Tunnel hostnames change whenever a new tunnel is created and have no uptime guarantee. Until runtime API URL configuration exists, the GitHub Pages Actions variable `VITE_API_BASE_URL` must be updated and the PWA redeployed after a URL change. Only the IT-Notifier API is published. Tunnel connectivity does not replace application authentication.
+
+## ADR-007: PostgreSQL is the central source of truth
+
+- **Date:** 4 December 2026
+- **Status:** Accepted
+- **Decision:** Use PostgreSQL for incident records, state transitions, source health, preferences, push subscriptions and notification delivery state.
+- **Consequences:** The PWA does not access the database directly. API and Worker are the only application components that access PostgreSQL. Existing WPF SQLite history may be imported after a tested mapping and reconciliation plan is approved.
+
+## ADR-008: Preserve the existing monitoring scope
+
+- **Date:** 4 December 2026
+- **Status:** Accepted
+- **Decision:** The new backend must reproduce the monitoring and alert functionality already present in the maintained WPF MVP. Do not add monitoring sources, exporters, devices, databases, network probes or new alert categories as part of this migration.
+- **Consequences:** Prometheus and Grafana remain the existing sources. Loki retains its current role for Grafana alert-state history. The migration is an architectural and client change, not a monitoring-platform expansion.
+
+## ADR-009: WebSocket is the real-time transport
+
+- **Date:** 4 December 2026
+- **Status:** Accepted as the target transport
+- **Decision:** Use WebSocket for live PWA updates, with REST snapshots/history as the authoritative recovery path.
+- **Consequences:** The PWA must fetch a fresh snapshot after reconnecting. WebSocket delivery must not be the only place an incident is stored. Cloudflare supports WebSockets, but the route must be tested through Quick Tunnel. Quick Tunnel does not support SSE.
+
+## Superseded proposals
+
+The following earlier proposals are no longer the approved target:
+- ASP.NET Core/.NET 10 API and Worker.
+- SignalR as the real-time transport.
+- Tauri as a Windows desktop shell.
+- A WPF parity migration with a supported native Windows client.
+- A WSL2-hosted .NET backend as the deployment target.
+
+Open draft PRs based on those proposals must not be merged without review and rework against this decision log.
 
 ## Change process
 
-When a proposal becomes an approved implementation decision:
-1. Update its status and rationale here.
-2. Update [architecture](ARCHITECTURE.md) and [roadmap](ROADMAP.md).
-3. Record the implementation PR and validation evidence.
-4. Update the feature inventory and acceptance tests.
+For a new architecture decision:
+1. Record the context, decision, status and consequences here.
+2. Update [Architecture](ARCHITECTURE.md), [Backend design](BACKEND.md) and [Roadmap](ROADMAP.md).
+3. Update the feature inventory and acceptance tests.
+4. Link the implementation PR and validation evidence.

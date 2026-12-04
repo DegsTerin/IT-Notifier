@@ -1,122 +1,149 @@
 # IT-Notifier roadmap
 
-**Status:** planning baseline. No migration phase below is marked complete merely because it is documented.  
-**Reference date:** 30 November 2026.
+**Status:** migration plan. Items are not complete merely because they are documented.  
+**Reference date:** 4 December 2026.
 
-## Guiding rule
+## Guiding rules
 
-The cross-platform replacement must reach functional parity with the maintained WPF application before WPF is retired. Existing monitoring infrastructure, automation and data must remain operational.
+1. The PWA is the only planned client.
+2. The backend uses TypeScript and Node.js on an always-on Linux server.
+3. The current monitoring scope must be preserved, not expanded.
+4. Monitoring must continue when every PWA client is closed.
+5. PostgreSQL is the central source of truth.
+6. The WPF application is archived as a historical reference and is not an active development target.
+7. Use Quick Tunnel first. It requires no Cloudflare account or domain. A named tunnel is a future option and requires a domain, which may cost money.
 
-## Phase 0: Baseline and decisions
+## Phase 0: Architecture and repository transition
 
 **Status: [IN PROGRESS]**
 
-- [x] Inspect current repository documentation and maintained WPF application description.
-- [x] Record current feature inventory.
-- [x] Record current and proposed architecture.
-- [x] Record migration principles and open decisions.
-- [ ] Reconcile the inventory against every WPF screen, setting, tray command, notification path and data model.
-- [ ] Review and approve hosting, authentication, database and desktop/mobile packaging decisions.
-- [ ] Confirm whether the existing Infrastructure footprint change in PR #5 is accepted and validated.
+- [x] Approve PWA-only product direction.
+- [x] Approve TypeScript/Node.js backend on Linux.
+- [x] Approve GitHub Pages as the frontend host.
+- [x] Approve PostgreSQL as central persistence.
+- [x] Approve Cloudflare Tunnel for API routing.
+- [x] Freeze the monitoring scope to existing WPF behaviour.
+- [x] Archive WPF source, tests, Windows CI workflow and validation records.
+- [x] Update README and project documentation.
+- [ ] Reconcile and mark older .NET/Tauri draft PRs as superseded.
+- [x] Validate repository links after the archive move.
 
-**Exit criteria:** approved feature inventory, architecture decision record and migration acceptance plan.
+**Exit criteria:** active documentation and repository tree describe the new architecture without presenting WPF or .NET as active.
 
-## Phase 1: Backend foundation
-
-**Status: [PLANNED]**
-
-- [ ] Create ASP.NET Core API and background worker solution.
-- [ ] Define shared domain models for sources, environments, services, alerts, incidents, transitions and notification preferences.
-- [ ] Implement Prometheus and Grafana adapters.
-- [ ] Preserve source-specific health and last-success timestamps.
-- [ ] Implement source baselines, cross-source deduplication, escalation, recovery and stale-state handling.
-- [ ] Implement persistence and schema migrations.
-- [ ] Import existing SQLite incident history with reconciliation and rollback.
-- [ ] Add authentication, authorisation, secret handling and audit logging.
-- [ ] Add automated unit and integration tests.
-
-**Exit criteria:** backend continues processing and persisting alerts with all UI clients disconnected; parity tests pass for the current WPF alert engine.
-
-## Phase 2: Web dashboard
+## Phase 1: Prepare Cloudflare and Linux host
 
 **Status: [PLANNED]**
 
-- [ ] Build responsive React + TypeScript dashboard.
-- [ ] Recreate overall status, source health, Infrastructure footprint, service lists and active alerts.
-- [ ] Recreate incident history, filtering and severity indicators.
-- [ ] Recreate manual refresh and Grafana navigation.
-- [ ] Add SignalR live updates and reconnect handling.
-- [ ] Recreate appearance and user preferences.
-- [ ] Add accessibility and keyboard-navigation checks.
-- [ ] Validate desktop, tablet and mobile layouts.
+- [ ] Install `cloudflared` on the Linux host from the official package repository.
+- [ ] Start a Quick Tunnel to a local test service.
+- [ ] Record the generated `trycloudflare.com` URL without committing it.
+- [ ] Confirm that the local API port is bound to loopback only.
+- [ ] Confirm that no inbound router port is required.
+- [ ] Document and test how to update `VITE_API_BASE_URL` and redeploy GitHub Pages when the tunnel URL changes.
+- [ ] Define the Linux host backup and availability approach.
+- [ ] Keep the named-tunnel/domain procedure documented as a future option; do not purchase a domain.
 
-**Exit criteria:** all existing dashboard workflows are available in the browser and match backend state.
+**Exit criteria:** a Quick Tunnel reaches only a protected local test service. No monitoring API or database is exposed. The temporary hostname and restart limitations are understood.
 
-## Phase 3: Windows desktop integration
-
-**Status: [PLANNED]**
-
-- [ ] Select and validate Tauri or an alternative native shell.
-- [ ] Package the shared UI as an installable Windows application.
-- [ ] Implement system tray icon, status changes and context menu.
-- [ ] Implement hide-to-tray and explicit Exit behaviour.
-- [ ] Implement native Windows notifications.
-- [ ] Implement configurable critical, warning and recovery sounds.
-- [ ] Implement optional startup with Windows.
-- [ ] Verify that closing the window does not stop backend monitoring.
-- [ ] Secure local tokens and device registration.
-- [ ] Test installer, upgrades, uninstall and data preservation.
-
-**Exit criteria:** Windows feature parity with the WPF application, including tray, notification and sound acceptance tests.
-
-## Phase 4: Mobile PWA and push
+## Phase 2: Backend foundation
 
 **Status: [PLANNED]**
 
-- [ ] Make the web client installable as a PWA.
-- [ ] Implement push subscription registration and revocation.
-- [ ] Implement push for new incidents, escalation and recovery.
-- [ ] Implement deep links to incident details.
-- [ ] Test Android installation, background push and sound behaviour.
-- [ ] Test iOS installation from the Home Screen and Web Push behaviour.
-- [ ] Document permission, Focus/Do Not Disturb, battery and network limitations.
-- [ ] Verify that missed push messages can be recovered from the authoritative incident history.
+- [ ] Create an npm workspace for the TypeScript backend.
+- [ ] Pin a supported Node.js Active LTS release.
+- [ ] Create Fastify API and separate Worker applications.
+- [ ] Create shared contracts, domain, application and infrastructure packages.
+- [ ] Configure runtime environment validation and structured logging.
+- [ ] Create PostgreSQL development service and versioned SQL migrations.
+- [ ] Add health and readiness endpoints.
+- [ ] Add unit and integration test workflows.
 
-**Exit criteria:** tested notification delivery and documented platform limitations on supported Android and iOS versions.
+**Exit criteria:** API and Worker can run independently against a clean PostgreSQL database. No monitoring integration is claimed until live tests pass.
 
-## Phase 5: Hardening and deployment
+## Phase 3: Port existing monitoring behaviour
 
 **Status: [PLANNED]**
 
-- [ ] Choose and document local-lab and always-on deployment modes.
-- [ ] Add HTTPS, backup/restore, health checks and operational logging.
-- [ ] Add monitoring for the IT-Notifier backend itself.
-- [ ] Test backend restart, database restart, network outage and notification-provider outage.
-- [ ] Test duplicate delivery, retry and idempotency.
-- [ ] Test upgrades and rollback.
-- [ ] Review dependency and licence obligations.
-- [ ] Publish installation, configuration, recovery and security guides.
+- [ ] Implement Prometheus read-only adapter using the existing alert API.
+- [ ] Implement Grafana read-only adapter using the existing alert API.
+- [ ] Poll the two sources independently.
+- [ ] Track source availability and last-success timestamps.
+- [ ] Implement per-source baseline handling.
+- [ ] Implement normalisation and cross-source deduplication.
+- [ ] Implement firing, escalation, recovery and unknown/stale handling.
+- [ ] Implement idempotent incident transitions.
+- [ ] Persist incidents and transitions transactionally.
+- [ ] Implement Transactional Outbox for notification dispatch.
+- [ ] Test Worker restart and source outage/recovery.
 
-**Exit criteria:** repeatable installation and recovery, security review and end-to-end acceptance across supported clients.
+**Exit criteria:** the Worker processes only the existing sources and preserves the baseline behaviour with all clients disconnected.
 
-## Phase 6: Cutover and WPF retirement
+## Phase 4: API and PWA integration
 
-**Status: [BLOCKED UNTIL PARITY]**
+**Status: [PLANNED]**
 
-- [ ] Run old and new clients in parallel without duplicate alert processing.
-- [ ] Compare incident states and history.
-- [ ] Verify import of existing SQLite history and preferences.
-- [ ] Obtain explicit acceptance of Windows and mobile feature parity.
-- [ ] Publish migration instructions and rollback procedure.
-- [ ] Only then decide whether to archive or remove WPF.
+- [ ] Define and version the REST API contract.
+- [ ] Implement authentication and authorisation before public exposure.
+- [ ] Restrict CORS to the GitHub Pages origin.
+- [ ] Implement snapshot, active alerts and paginated incident history endpoints.
+- [ ] Implement user/device preferences.
+- [ ] Implement WebSocket updates.
+- [ ] Connect the PWA through `VITE_API_BASE_URL`.
+- [ ] Add stale/disconnected states and reconnect handling.
+- [ ] Verify the PWA does not call monitoring sources directly.
+- [ ] Validate the same central state on Windows, iPhone and Android browsers.
 
-**Exit criteria:** no required WPF feature is lost; rollback and data preservation are proven.
+**Exit criteria:** the PWA shows live backend state and recovers through a fresh REST snapshot after reconnecting.
 
-## Definition of done for every phase
+## Phase 5: Notifications and data migration
 
-- Requirements and acceptance criteria are documented.
-- Code is reviewed and automated tests pass.
-- Relevant manual tests are recorded.
-- Security and failure modes are considered.
-- Documentation and changelog are updated.
-- No existing capability is silently removed.
+**Status: [PLANNED]**
+
+- [ ] Implement user/device notification preferences.
+- [ ] Implement Web Push subscription registration and revocation.
+- [ ] Implement bounded delivery retries and audit records.
+- [ ] Test notification delivery on supported Android versions.
+- [ ] Test iOS Home Screen installation and Web Push on supported releases.
+- [ ] Record browser/OS permission, Focus, Do Not Disturb and sound limitations.
+- [ ] Inspect archived WPF SQLite schema and data.
+- [ ] Define a field-by-field SQLite-to-PostgreSQL mapping.
+- [ ] Implement import with row counts, reconciliation and rollback.
+- [ ] Preserve original SQLite files until import is accepted.
+
+**Exit criteria:** notifications are best-effort and incident history remains authoritative; historical data import is verified.
+
+## Phase 6: Hardening and operational deployment
+
+**Status: [PLANNED]**
+
+- [ ] Finalise Docker Compose for API, Worker and PostgreSQL.
+- [ ] Restrict API host port to loopback.
+- [ ] Keep PostgreSQL private to the Compose network.
+- [ ] Configure the Quick Tunnel to the API only; retain named-tunnel migration as a future option.
+- [ ] Add backup and restore procedures.
+- [ ] Test clean installation and upgrade migrations.
+- [ ] Test backend/database restart and host reboot.
+- [ ] Test source outage, network outage and tunnel outage.
+- [ ] Review authentication, CORS, rate limiting and secret handling.
+- [ ] Document recovery and rollback.
+
+**Exit criteria:** repeatable Linux deployment, secure public API routing and recovery evidence.
+
+## Phase 7: PWA-only acceptance
+
+**Status: [BLOCKED UNTIL PHASES 2-6 PASS]**
+
+- [ ] Confirm every required feature from the archived WPF inventory is mapped or explicitly excluded as native-Windows-only.
+- [ ] Verify overall/source/environment/service state.
+- [ ] Verify alert baseline, deduplication, escalation and recovery.
+- [ ] Verify incident history and retention.
+- [ ] Verify PWA preferences and supported notifications.
+- [ ] Verify operation with the PWA closed.
+- [ ] Verify Windows, iOS and Android access to the same backend data.
+- [ ] Verify backup/restore and migration evidence.
+
+**Exit criteria:** the PWA is the accepted active client and the backend is independent of the archived WPF application.
+
+## Definition of done
+
+A phase is complete only when requirements, implementation, automated tests, manual evidence, security considerations and documentation all agree. A green frontend build does not prove backend correctness.

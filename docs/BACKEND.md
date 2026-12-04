@@ -1,0 +1,318 @@
+# Backend design
+
+**Status:** approved design baseline; backend implementation has not started.  
+**Runtime:** Node.js 26 Active LTS on Linux.  
+**Language:** TypeScript.
+
+## 1. Purpose
+
+The backend moves all monitoring responsibilities out of the client. It must continue polling the existing Prometheus and Grafana sources when the PWA is closed or no device is connected.
+
+The backend must reproduce the current monitoring and alert behaviour. It must not introduce new monitoring integrations or expand the product scope.
+
+## 2. Technology baseline
+
+| Concern | Choice | Reason |
+|---|---|---|
+| Runtime | Node.js 26 Active LTS | Supported LTS runtime on the reference date. Revalidate before implementation. |
+| Language | TypeScript | One primary language across frontend and backend. |
+| HTTP framework | Fastify | Lightweight, schema-friendly HTTP server with TypeScript support. |
+| Validation | Zod or an equivalent schema validator | Validate environment variables and request payloads at runtime. |
+| Database | PostgreSQL | Central source of truth shared by all PWA devices. |
+| Database access | `pg` with explicit SQL migrations | Keeps SQL and transactions visible during the learning project. |
+| Real-time | WebSocket | Push state changes to connected PWA clients. |
+| Logging | Structured JSON logs | Supports troubleshooting without exposing secrets. |
+| Tests | Vitest plus PostgreSQL integration tests | Unit-test domain rules and validate real database behaviour. |
+| Process deployment | Docker Compose | Repeatable Linux deployment for API, Worker and PostgreSQL. |
+| Optional scripts | Python only for a justified task | Python is not required by the main backend. |
+
+Use npm workspaces for the initial monorepo unless a measured requirement justifies another package manager. Pin compatible dependencies and commit the lockfile.
+
+## 3. Planned source structure
+
+Create this structure when the first backend implementation begins. Do not add empty project folders only to make the tree look complete.
+
+```text
+backend/
+├── package.json
+├── package-lock.json
+├── tsconfig.base.json
+├── apps/
+│   ├── api/
+│   │   └── src/
+│   │       ├── app.ts
+│   │       ├── server.ts
+│   │       ├── plugins/
+│   │       ├── routes/
+│   │       ├── auth/
+│   │       └── realtime/
+│   └── worker/
+│       └── src/
+│           ├── main.ts
+│           ├── scheduler/
+│           └── jobs/
+├── packages/
+│   ├── contracts/
+│   │   └── src/
+│   ├── domain/
+│   │   └── src/
+│   ├── application/
+│   │   └── src/
+│   └── infrastructure/
+│       └── src/
+│           ├── database/
+│           ├── monitoring/
+│           └── notifications/
+└── tests/
+    ├── integration/
+    └── fixtures/
+
+deploy/
+├── compose.yml
+└── env/
+    └── .env.example
+```
+
+### Dependency direction
+
+```mermaid
+flowchart TB
+  API[API application]
+  WORKER[Worker application]
+  APP[Application use cases]
+  DOMAIN[Domain rules and entities]
+  INFRA[Infrastructure adapters]
+  CONTRACTS[Shared contracts]
+  DB[(PostgreSQL)]
+  SOURCES[Prometheus and Grafana]
+
+  API --> APP
+  WORKER --> APP
+  APP --> DOMAIN
+  APP --> CONTRACTS
+  APP --> INFRA
+  INFRA --> DB
+  INFRA --> SOURCES
+  API --> CONTRACTS
+```
+
+The Domain package must not import Fastify, PostgreSQL, Prometheus clients or browser code. The Worker and API call shared application use cases instead of implementing duplicate business rules.
+
+## 4. Processes
+
+### API process
+
+Responsibilities:
+- Expose authenticated REST endpoints.
+- Validate and authorise every request.
+- Return monitoring snapshots, active alerts and incident history.
+- Manage user/device preferences and push subscriptions.
+- Provide WebSocket connections and publish persisted state changes.
+- Expose liveness and readiness endpoints.
+- Never expose internal Prometheus/Grafana credentials.
+
+The API does not poll monitoring sources.
+
+### Worker process
+
+Responsibilities:
+- Poll Prometheus and Grafana independently.
+- Use the existing 15-second default polling interval as the initial compatibility target.
+- Track source availability and last successful poll time.
+- Establish an initial baseline per source.
+- Normalise alert payloads into the common domain model.
+- Deduplicate alerts across sources.
+- Detect firing, severity escalation, resolution and source-health transitions.
+- Persist transitions and outbox events.
+- Dispatch notification work with retries.
+- Recover safely after process or host restart.
+
+The Worker must operate when the API has no connected clients. The API and Worker may share application and infrastructure packages, but they must remain independently runnable processes.
+
+## 5. Functional invariants
+
+The following rules are inherited from the existing Notifier behaviour and must be covered by tests:
+
+1. A Prometheus outage is not the same as every monitored resource being down.
+2. A Grafana outage is tracked separately from a Prometheus outage.
+3. A successful empty alert response means that the source is healthy and has no active alerts.
+4. The first successful snapshot for each source establishes a baseline. Existing alerts must not generate a notification storm.
+5. Equivalent alerts from Prometheus and Grafana must be deduplicated.
+6. A new firing alert creates one incident transition.
+7. A severity escalation creates one explicit event.
+8. A recovery creates one explicit resolution event.
+9. Source unavailability must preserve the last known alert state.
+10. Missing or stale values become `UNKNOWN`, not `DOWN`.
+11. Client connectivity must not determine incident detection or persistence.
+12. Notification delivery must not decide whether an incident is active or resolved.
+
+Keep current environment identifiers, service names and Prometheus `monitor_host` labels stable. See [the PWA monitoring contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
+
+## 6. PostgreSQL model
+
+The exact schema is subject to migration design and tests. The initial model should cover:
+
+| Table | Purpose |
+|---|---|
+| `monitoring_sources` | Prometheus/Grafana endpoint identity, enabled state and last-success state. Never store plaintext credentials in this table. |
+| `environments` | Existing monitored environments and their stable identifiers. |
+| `services` | Services displayed in the existing PWA catalogue. |
+| `alerts` | Latest known alert instances and deduplication identity. |
+| `incidents` | Authoritative current incident records. |
+| `incident_events` | Firing, escalation, resolution and source-health transitions. |
+| `notification_preferences` | User-level event and channel preferences. |
+| `push_subscriptions` | Device push endpoints and associated public-key material. Private subscription data must be protected. |
+| `outbox_events` | Durable dispatch queue written transactionally with incident transitions. |
+| `schema_migrations` | Applied database schema versions, if not handled by the migration tool. |
+
+Requirements:
+- Use primary keys, foreign keys, unique constraints and indexes that match actual query patterns.
+- Store timestamps in UTC.
+- Add a unique constraint for the logical alert/transition idempotency key.
+- Use transactions for incident updates and outbox creation.
+- Apply retention to history without deleting active incidents.
+- Use versioned migrations and test both a fresh install and an upgrade.
+- Keep database credentials out of the frontend and Git.
+
+PostgreSQL is authoritative for the new system. Loki continues to retain Grafana alert-state history for its existing purpose.
+
+## 7. Transactional processing and idempotency
+
+Do not perform the sequence "write incident, then publish notification" as two unrelated operations.
+
+For each state transition:
+1. Begin a PostgreSQL transaction.
+2. Insert or update the incident using a stable source-independent identity.
+3. Insert the incident event with a unique idempotency key.
+4. Insert an Outbox event for any notification or real-time publication work.
+5. Commit the transaction.
+6. A dispatcher claims pending Outbox records and attempts delivery.
+7. Record attempts, provider response and final dispatch state.
+
+If the Worker restarts after commit but before dispatch, the Outbox record remains available. If the same alert is received again, database constraints and domain idempotency prevent a duplicate transition.
+
+If more than one Worker instance may run, use a database-backed claim/lease or advisory lock. Do not rely only on an in-memory mutex.
+
+## 8. Proposed API surface
+
+These paths are a starting contract, not implemented endpoints. Finalise the schema before connecting the PWA.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health/live` | API process liveness. |
+| GET | `/health/ready` | API and database readiness. |
+| GET | `/api/v1/monitoring/snapshot` | Overall health, sources, environments and services. |
+| GET | `/api/v1/alerts/active` | Current active alert list. |
+| GET | `/api/v1/incidents` | Paginated incident history. |
+| GET | `/api/v1/incidents/:id` | Incident details and transitions. |
+| GET | `/api/v1/preferences` | Current user/device preferences. |
+| PUT | `/api/v1/preferences` | Update allowed preferences. |
+| POST | `/api/v1/push-subscriptions` | Register a push subscription where supported. |
+| DELETE | `/api/v1/push-subscriptions/:id` | Revoke a device subscription. |
+| GET | `/api/v1/realtime` | WebSocket upgrade endpoint, subject to final routing design. |
+
+Use cursor or stable-key pagination for incident history. Apply authentication and authorisation before returning user data.
+
+## 9. Real-time events
+
+The WebSocket channel may publish events such as:
+
+- `monitoring.snapshot.updated`
+- `monitoring.source.health_changed`
+- `incident.created`
+- `incident.severity_changed`
+- `incident.resolved`
+
+Events must be published only after the database transaction commits. On reconnect, the PWA must fetch the authoritative snapshot and history rather than assuming that every event was received.
+
+Do not use WebSocket delivery as the only persistence mechanism.
+
+## 10. Notification delivery
+
+The backend persists incidents first and dispatches notifications separately. Web Push is best-effort and must support subscription revocation, bounded retries and delivery-attempt records.
+
+Platform rules:
+- iOS Web Push requires a supported iOS/iPadOS version, Home Screen installation and explicit user permission.
+- Android delivery depends on browser support, notification permission and OS settings.
+- Windows browser notifications are not equivalent to a native system-tray application.
+- Do not promise arbitrary background audio playback from a PWA.
+- The central incident history remains authoritative if a notification is missed.
+
+See [NOTIFICATIONS.md](NOTIFICATIONS.md).
+
+## 11. Linux deployment
+
+The initial deployment target is an always-on local Linux server.
+
+Docker Compose is the recommended arrangement:
+- API container publishes its port to host loopback only, for example `127.0.0.1:3000:3000`.
+- Worker container has no public port.
+- PostgreSQL container has no published host port and is reachable only on the private Compose network.
+- Persistent PostgreSQL volume stores the database.
+- Health checks control startup order but application retry logic is still required.
+- For initial Quick Tunnel testing, run `cloudflared tunnel --url http://127.0.0.1:3000` in a foreground terminal on the Linux host. It forwards the temporary public URL to the loopback API port. It does not require an account or domain. The process must remain running and the generated hostname changes after a new tunnel is created. A named Tunnel may later run as a Linux system service if a domain becomes available.
+
+Do not deploy this backend inside a laptop or WSL2 environment that routinely suspends if continuous monitoring is required.
+
+## 12. Configuration and secrets
+
+The backend will use a server-side `.env` or protected secret source. Provide only placeholders in `.env.example`.
+
+Possible non-secret configuration:
+- API listen port.
+- PostgreSQL host/database/user names, where the actual password comes from a protected secret.
+- Prometheus and Grafana base URLs.
+- Poll interval.
+- History retention.
+- Public application origin.
+- Log level.
+
+Secret configuration:
+- Database password.
+- Prometheus/Grafana credentials, if required.
+- Authentication signing keys or OIDC client secrets, depending on the selected model.
+- Web Push private key.
+- Cloudflare Tunnel token.
+
+Never use `VITE_*` for backend secrets. Vite embeds such values in public JavaScript bundles.
+
+## 13. Testing strategy
+
+Unit tests:
+- Initial source baseline.
+- Empty healthy source response.
+- Source outage and recovery.
+- Cross-source deduplication.
+- Severity escalation.
+- Incident recovery.
+- Stale data and unknown states.
+- Notification preference evaluation.
+- Idempotent reprocessing.
+
+Integration tests:
+- PostgreSQL migrations on a clean database.
+- Transactional incident + Outbox commit.
+- Unique constraints under duplicate events.
+- Worker restart after commit.
+- API authentication and CORS.
+- Pagination and filtering.
+- WebSocket reconnect and snapshot refresh.
+
+End-to-end tests:
+- Controlled alert firing and recovery from the existing monitoring stack.
+- API continues when the PWA is closed.
+- API/Worker restart does not lose incidents or duplicate transitions.
+- PWA on Windows, iPhone and Android uses the same API state.
+- Push limitations are recorded per tested platform.
+
+## 14. Scope control
+
+Do not add:
+- More Prometheus exporters.
+- New databases, network equipment or application monitors.
+- SNMP or black-box probing.
+- New alert thresholds or monitoring products.
+- A native Windows desktop shell.
+- A second monitoring engine in the PWA.
+
+Any scope expansion requires a separate user decision and an update to the feature inventory and decision log.

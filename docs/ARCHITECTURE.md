@@ -1,172 +1,321 @@
 # IT-Notifier architecture
 
-**Status:** current architecture documented; cross-platform target architecture is **PROPOSED**, not yet approved for implementation.  
-**Reference date:** 30 November 2026.
+**Status:** approved target architecture; implementation is pending.  
+**Reference date:** 4 December 2026.  
+**Product model:** PWA-first, one client, one Node.js backend.
 
-## 1. Current architecture
+## 1. Architecture goals
 
-The repository currently contains an infrastructure lab and a Windows desktop companion:
+The project will provide one installable PWA for Windows, iOS, Android and desktop browsers. The PWA will use a TypeScript/Node.js backend running on an always-on local Linux server.
 
-- Ansible provisions/configures Linux monitoring components.
-- Prometheus scrapes host and service exporters.
-- Grafana provides dashboards, alert rules and alert APIs.
-- Loki stores Grafana alert-state transitions.
-- The maintained WPF/.NET 10 application polls Prometheus and Grafana, normalises and deduplicates alerts, maintains local SQLite incident history, and raises Windows notifications.
-- Shared parsing and monitoring logic is in `windows/InfraNotifier.Core`; xUnit tests are in `windows/InfraNotifier.Tests`.
+The migration has two goals:
 
-The WPF application is a local Windows process running in the signed-in user's session. It uses outbound API polling and has no inbound webhook receiver.
+1. Move monitoring, alert processing, persistence and notification orchestration out of the Windows desktop process and into an independent backend.
+2. Preserve the monitoring and notification behaviour already delivered by the maintained WPF MVP, without expanding the monitoring scope.
 
-## 2. Product direction
+This is also a learning project. TypeScript is the main language across the frontend and backend. Python is optional and is not required by the initial architecture.
 
-The desired product is a single IT-Notifier experience available through:
-- a browser;
-- an installable Windows desktop application with native tray and notification integration;
-- installable mobile experiences for Android and iOS.
+## 2. Non-goals
 
-All clients must use the same authoritative backend and incident model. The browser/mobile UI must not become responsible for continuous monitoring.
+The following are not part of the approved target:
 
-## 3. Proposed target architecture
+- Replacing Prometheus, Grafana or Loki.
+- Adding new monitoring products or expanding the existing monitored resource scope.
+- Building a new WPF application.
+- Building a Tauri desktop application or a separate native desktop shell.
+- Implementing a new agent or exporter platform.
+- Making the PWA responsible for continuous monitoring.
+- Publishing PostgreSQL, Prometheus, Grafana or Loki to the public Internet.
+- Requiring a paid Cloudflare plan for the basic tunnel.
+
+## 3. Existing monitoring platform
+
+The current lab is retained:
+
+- Ansible provisions and configures the existing infrastructure.
+- Prometheus collects metrics from the existing Linux and Windows exporters and evaluates the current rules.
+- Grafana provides dashboards, alerting and the existing alert API.
+- Loki stores Grafana alert-state history.
+- The IT-Notifier backend reads the existing Prometheus and Grafana APIs.
+
+The current source API baseline is:
+
+| Source | API | Behaviour to preserve |
+|---|---|---|
+| Prometheus | `GET /api/v1/alerts` | Read active Prometheus alert instances. |
+| Grafana | `GET /api/alertmanager/grafana/api/v2/alerts` | Read active Grafana/Alertmanager-compatible alert instances. |
+
+The backend polls these sources independently. A successful empty response means the source is healthy and has no active alerts. An HTTP error, timeout or connection failure means the source is unavailable.
+
+Do not add new monitoring integrations as part of this migration.
+
+## 4. Target architecture
 
 ```mermaid
 flowchart TB
-  subgraph Monitoring[Monitoring and telemetry]
+  subgraph Devices[User devices]
+    WIN[Windows browser or installed PWA]
+    IOS[iOS Home Screen PWA]
+    AND[Android installed PWA]
+  end
+
+  PAGES[GitHub Pages
+React + TypeScript + Vite PWA]
+  EDGE[Cloudflare edge
+HTTPS]
+  TUNNEL[Cloudflare Tunnel
+cloudflared connector]
+
+  subgraph Host[Always-on Linux server]
+    subgraph Apps[Docker Compose application network]
+      API[Fastify API
+Node.js + TypeScript]
+      WORKER[Monitoring Worker
+Node.js + TypeScript]
+      PG[(PostgreSQL)]
+      API --> PG
+      WORKER --> PG
+    end
+    CF[cloudflared service]
+    CF --> API
+  end
+
+  subgraph Sources[Existing monitoring services]
     PROM[Prometheus]
-    GRAF[Grafana Alerting and APIs]
+    GRAF[Grafana]
     LOKI[Loki]
-    EXPORTERS[Exporters, agents, probes and integrations]
-    EXPORTERS --> PROM
-    PROM --> GRAF
     GRAF --> LOKI
   end
 
-  subgraph Server[IT-Notifier backend]
-    API[ASP.NET Core API]
-    WORKER[Background monitoring and alert processor]
-    DB[(Central relational database)]
-    PUSH[Push notification dispatcher]
-    HUB[SignalR real-time hub]
-    WORKER --> DB
-    WORKER --> PUSH
-    WORKER --> HUB
-    API --> DB
-    API --> HUB
-  end
-
-  PROM --> WORKER
-  GRAF --> WORKER
-  API --> DB
-
-  subgraph Clients[Client applications]
-    WEB[React responsive web app / PWA]
-    DESKTOP[Windows desktop shell: Tauri or equivalent]
-    MOBILE[Mobile PWA]
-  end
-  HUB <--> WEB
-  HUB <--> DESKTOP
-  HUB <--> MOBILE
-  PUSH --> MOBILE
-  PUSH --> WEB
-  API <--> WEB
-  API <--> DESKTOP
-  API <--> MOBILE
+  WIN --> PAGES
+  IOS --> PAGES
+  AND --> PAGES
+  PAGES -->|HTTPS REST and WebSocket| EDGE
+  EDGE --> TUNNEL
+  TUNNEL --> CF
+  WORKER -->|Read-only API| PROM
+  WORKER -->|Read-only API| GRAF
 ```
 
-## 4. Candidate technology choices
+### Component responsibilities
 
-| Layer | Candidate | Status and rationale |
-|---|---|---|
-| Backend API | ASP.NET Core on .NET 10 | [PROPOSED] Reuses the existing .NET ecosystem and supports APIs and hosted background workers. |
-| Background processing | .NET Worker Service / hosted service | [PROPOSED] Owns polling, normalisation, deduplication, transitions and delivery retries independently of clients. |
-| Real-time updates | SignalR | [PROPOSED] Pushes live state to connected web and desktop clients. |
-| Web UI | React + TypeScript | [PROPOSED] Shared responsive UI and broad ecosystem. |
-| Installable web client | PWA | [PROPOSED] Browser-based installation and service-worker support; not a replacement for native Windows tray integration. |
-| Windows desktop shell | Tauri or equivalent native host | [PROPOSED] Provides tray, startup integration and native notification/audio capabilities while reusing the Web UI. |
-| Mobile push | Web Push / platform push integration | [PROPOSED] Must be validated separately for Android and iOS. |
-| Database | PostgreSQL for central deployment; SQLite for local/single-node mode if justified | [PROPOSED] Central persistence is required for multiple devices to share history and settings. |
-| Monitoring | Existing Prometheus, Grafana and Loki | [CURRENT] Retain these as the monitoring source of truth and detailed analysis tools. |
+| Component | Responsibility |
+|---|---|
+| GitHub Pages | Host the static PWA build. |
+| PWA | Display dashboard, sources, environments, services, active alerts and history. Manage user preferences and request supported notifications. |
+| Cloudflare Tunnel | Initially use a temporary Quick Tunnel URL; a named tunnel is a future option if a domain becomes available. |
+| Fastify API | Validate requests, authenticate users/devices, expose REST endpoints and manage real-time connections. |
+| Monitoring Worker | Poll Prometheus and Grafana independently, establish baselines, normalise alerts, deduplicate events and persist transitions. |
+| PostgreSQL | Store authoritative incidents, events, source health, preferences, push subscriptions and outbox records. |
+| Prometheus and Grafana | Remain the existing monitoring sources and alert producers. |
+| Loki | Retain its existing role as Grafana alert-state history. |
 
-Technology selection is not final. Before implementation, verify current support, packaging, licensing, security, mobile background behaviour and operational cost.
+The API and Worker are separate processes. Restarting the PWA or disconnecting every client must not stop monitoring.
 
-## 5. Responsibilities and boundaries
+## 5. Client hosting and API routing
 
-### Backend
-- Own monitoring-source connectivity and polling.
-- Track source health separately from resource health.
-- Establish per-source baselines.
-- Normalise alerts into a common model.
-- Deduplicate across sources.
-- detect firing, severity escalation, resolution and stale data.
-- Persist incidents and transitions.
-- Apply retention and notification policies.
-- Dispatch notifications and record delivery outcomes.
-- Expose authenticated APIs and real-time updates.
-- Continue processing when all user interfaces are disconnected.
+### 5.1. Frontend
 
-### Web/PWA client
-- Render dashboard, environments, services, active alerts and incident history.
-- Manage user preferences through the backend.
-- Receive live updates while connected.
-- Register for push where supported and permitted.
-- Clearly indicate stale data and disconnected state.
-- Never be the only component responsible for detecting or recording incidents.
+The PWA remains hosted by GitHub Pages:
 
-### Windows desktop shell
-- Reuse the shared web UI where practical.
-- Own system tray, context menu, hide-to-tray, explicit exit and optional startup.
-- Request and display native notifications.
-- Play configured local sounds when supported.
-- Handle OS integration and secure credential storage.
-- Avoid running a second independent monitoring engine that can create duplicate incidents.
+`https://degsterin.github.io/IT-Notifier/`
 
-### Mobile clients
-- Reuse the responsive UI/PWA where platform support permits.
-- Register and renew push subscriptions.
-- Deep-link notifications to incident details.
-- Respect OS notification permissions, Focus/Do Not Disturb and power-management policies.
-- Treat push as best-effort delivery; backend incident history remains authoritative.
+GitHub Actions builds the Vite project and publishes the generated `dist/` directory. The frontend does not connect directly to Prometheus, Grafana, Loki or PostgreSQL.
 
-## 6. Reliability and security requirements
+### 5.2. Backend
 
-- Use authenticated access for remote clients; do not expose unauthenticated monitoring APIs.
-- Use HTTPS outside a trusted loopback-only development environment.
-- Store API credentials and push-provider secrets in protected server-side configuration or a secrets manager.
-- Apply least privilege to Prometheus/Grafana credentials.
-- Use per-user/device push subscriptions and support revocation.
-- Persist incident transitions before attempting notification delivery.
-- Use idempotency keys and retry/backoff for notification dispatch.
-- Do not mark an incident delivered merely because a push request was accepted by a provider.
-- Record source last-success time and distinguish unavailable, stale and healthy states.
-- Support database backup, restore and schema migrations.
-- Preserve the current local SQLite database through a tested import/migration path.
-- Keep monitoring services private; expose only the intended IT-Notifier API endpoint.
+The backend runs on an always-on Linux server. Docker Compose is the recommended first deployment model for the API, Worker and PostgreSQL.
 
-## 7. Deployment modes to evaluate
+The API is published on a loopback-only host port, for example:
 
-1. **Local lab mode:** backend and database run on the existing WSL2/Ubuntu environment; Windows and mobile clients connect over a controlled network.
-2. **Always-on server mode:** backend and database run on an always-on Linux host or VM; clients connect remotely over HTTPS/VPN.
-3. **Single-user mode:** local-only deployment with no public exposure and a clearly documented limitation that remote mobile access requires network connectivity.
+`127.0.0.1:3000`
 
-The always-on backend is preferred if alerts must be detected while the user's PC is shut down. A backend hosted inside WSL2 or on the Windows laptop cannot provide reliable monitoring when that host is powered off or suspended.
+PostgreSQL is kept inside the private Compose network and does not publish a public port. The Worker has no public HTTP endpoint.
 
-## 8. Migration constraints
+### 5.3. Cloudflare Tunnel
 
-- Do not remove or rewrite the WPF implementation before the replacement passes feature parity tests.
-- Extract reusable domain logic from UI-specific code where feasible.
-- Do not duplicate alert-processing logic between WPF and the new backend.
-- Preserve current configuration semantics where safe and document breaking changes.
-- Preserve or explicitly migrate SQLite incident history and appearance/preferences.
-- Keep existing Ansible, Prometheus, Grafana and Loki functionality working.
-- Build the new product incrementally behind a separate branch and pull request.
-- No production cutover until the parity checklist and acceptance plan pass.
+The initial project route is a Quick Tunnel. It generates a temporary hostname such as:
 
-## 9. Open architecture decisions
+`https://random-words.trycloudflare.com`
 
-- Exact backend hosting location and availability target.
-- Authentication model and whether single-user mode is sufficient initially.
-- PostgreSQL versus SQLite for the first central deployment.
-- Tauri versus another Windows native shell.
-- PWA versus native mobile packaging if push/background limitations prove unacceptable.
-- Push delivery provider and its cost/operational implications.
-- Whether the existing WPF app remains a supported client during a transition period.
+The Quick Tunnel forwards requests to:
 
-These decisions require explicit review before implementation. See [DECISIONS.md](DECISIONS.md).
+`http://127.0.0.1:3000`
+
+Quick Tunnel requires no Cloudflare account and no domain. The Linux host initiates the tunnel connection to Cloudflare. Router port forwarding and a public IP address are not required. The URL exists only while the `cloudflared` process runs and changes when a new Quick Tunnel is created.
+
+Quick Tunnel is for development and testing. It has no uptime guarantee, supports up to 200 in-flight requests, returns HTTP 429 for excess concurrency and does not support Server-Sent Events. Cloudflare supports WebSockets; the project's WebSocket integration must be tested through the Quick Tunnel before it is relied on.
+
+A named Tunnel is the future alternative if a domain becomes available. It provides a stable hostname such as `https://api.example.com`. Cloudflare Tunnel is available on the Free plan, but a named public hostname requires a domain configured in Cloudflare. The domain registration or renewal can have an external cost. The project currently has no domain and will not purchase one.
+
+See [Cloudflare Tunnel setup](CLOUDFLARE-TUNNEL.md) for both setup procedures.
+
+## 6. Request and data flows
+
+### 6.1. Monitoring flow
+
+1. The Worker starts independently of the PWA.
+2. It polls Prometheus and Grafana on the configured interval. The initial target is 15 seconds, matching the WPF MVP default.
+3. Each source has an independent connection state and last-success timestamp.
+4. The first successful snapshot from each source establishes a baseline. Existing alerts are not replayed as new incidents.
+5. The Worker normalises the source payloads into the common domain model.
+6. The Worker deduplicates logically equivalent alerts across sources.
+7. It detects new firing incidents, severity escalation, recovery and source-health transitions.
+8. It writes state and event records in PostgreSQL in a transaction.
+9. Notification work is recorded in the same transaction through an Outbox record.
+10. The API publishes persisted events to connected clients and the notification dispatcher processes eligible deliveries.
+
+### 6.2. PWA request flow
+
+1. The user opens the PWA from GitHub Pages.
+2. The PWA reads its public API base URL from `VITE_API_BASE_URL`.
+3. The browser calls the API hostname over HTTPS.
+4. Cloudflare routes the request through the active Quick Tunnel to the local API.
+5. The API authenticates and authorises the request, validates inputs and queries PostgreSQL.
+6. The PWA renders the response and connects to the WebSocket endpoint for live updates where supported.
+
+The PWA must display a disconnected or stale state when the API is unreachable. Cached application files do not mean that live monitoring data is available offline.
+
+## 7. Backend design boundaries
+
+See [Backend design](BACKEND.md) for the target code structure and data model.
+
+- The Domain layer owns alert and incident rules.
+- The Application layer owns use cases and orchestration.
+- The Infrastructure layer owns PostgreSQL and monitoring-source adapters.
+- The API layer owns HTTP, WebSocket, authentication and request handling.
+- The Worker process invokes application use cases and must not implement a second copy of domain rules.
+
+The initial backend uses TypeScript and Node.js. The proposed HTTP framework is Fastify. SQL migrations and PostgreSQL are preferred for the initial learning path. No .NET runtime is part of the active architecture.
+
+## 8. Reliability requirements
+
+- Monitor sources independently.
+- Preserve last-known alerts during source outages.
+- Do not convert unavailable or stale data into a false recovery.
+- Treat missing data as `UNKNOWN`, not `DOWN`.
+- Establish an independent initial baseline per source.
+- Deduplicate equivalent alerts returned by different sources.
+- Persist transitions before sending notifications.
+- Use idempotency keys for incident events and notification dispatch.
+- Use a Transactional Outbox to avoid losing notification work after a process restart.
+- Use bounded retries and exponential backoff for transient provider failures.
+- Prevent multiple Worker instances from processing the same polling cycle without coordination.
+- Store timestamps in UTC and render them in the user's local time zone.
+- Retain incident history for 90 days by default unless the existing product settings require a different value.
+- Provide database backup and restore procedures.
+- Provide health endpoints and structured logs without secrets.
+
+## 9. Security boundaries
+
+### Public surface
+
+Only the IT-Notifier API may be published through Cloudflare Tunnel. With Quick Tunnel, the random public URL is accessible to anyone who knows it.
+
+Do not publish:
+- PostgreSQL port 5432.
+- Prometheus port 9090.
+- Grafana port 3000.
+- Loki port 3100.
+- Exporter ports.
+- Docker daemon or SSH endpoints.
+
+### API
+
+Cloudflare Tunnel is a network transport, not an application authentication system. The API must enforce authentication and authorisation before it is exposed publicly.
+
+Required controls:
+- HTTPS from the browser to the public hostname.
+- Exact CORS allow-list for `https://degsterin.github.io`.
+- Authentication and per-operation authorisation.
+- Safe session/token handling and revocation.
+- Input validation and request size limits.
+- Rate limiting on sensitive endpoints.
+- Security headers and safe error responses.
+- No internal credentials in client responses.
+- Read-only source credentials where possible.
+
+An optional Quick Tunnel email restriction can be evaluated for interactive browser access, but it may not fit background API fetches from the PWA. It does not replace backend authentication. Cloudflare Access can also be evaluated later, subject to plan terms and browser testing.
+
+### Secrets
+
+- `VITE_*` values are public. They must never contain passwords, API tokens or private keys.
+- The tunnel token must remain on the Linux host and outside source control.
+- Database passwords and Prometheus/Grafana credentials belong in protected server-side secrets or environment files that are Git-ignored.
+- Example environment files contain placeholders only.
+- Logs must redact credentials, tokens, cookies and sensitive headers.
+
+## 10. Availability and platform limitations
+
+The backend must run on an always-on Linux host. If the host is powered off, suspended or disconnected from the Internet, monitoring stops and the PWA cannot retrieve current state.
+
+The PWA can still open cached static files when offline, but live API requests and background processing require connectivity.
+
+Web Push is subject to each platform's permission model and operating-system behaviour. On iOS, Web Push requires a supported iOS/iPadOS release, a Home Screen web app and explicit permission. Delivery, focus modes and sound remain controlled by the operating system. The backend's incident history remains authoritative if a push notification is missed.
+
+## 11. Repository structure
+
+Current active directories:
+- `web/ITNotifier.Web/`: PWA.
+- `docs/`: current architecture, backend, deployment, decisions and feature documentation.
+- `inventory/`, `playbooks/`, `roles/`: existing Ansible infrastructure project.
+- `archive/wpf/`: historical WPF application, tests, workflow and validation evidence.
+- `archive/IT-Notifier-Legacy/`: earlier webhook prototype.
+
+Planned backend directories, to be added only when implementation begins:
+
+```text
+backend/
+├── package.json
+├── tsconfig.base.json
+├── apps/
+│   ├── api/
+│   └── worker/
+├── packages/
+│   ├── contracts/
+│   ├── domain/
+│   ├── application/
+│   └── infrastructure/
+└── tests/
+
+deploy/
+├── compose.yml
+└── env/
+    └── .env.example
+```
+
+## 12. Migration and cutover
+
+The WPF source code is already archived as a historical implementation. This does not mean the new PWA/backend has achieved functional parity. The archive preserves a reference for behaviours and migration evidence.
+
+The active migration must:
+1. Reconcile the feature inventory against the archived WPF implementation and current PWA.
+2. Implement the Node.js domain and application rules.
+3. Implement PostgreSQL persistence and a verified import path for historical SQLite data if that data is to be retained.
+4. Implement source adapters and the independent Worker.
+5. Implement authenticated API endpoints and WebSocket updates.
+6. Connect the PWA to the API.
+7. Implement supported notifications and device preferences.
+8. Test restart, source outage, duplicate alerts, recovery, data migration and backup restoration.
+9. Demonstrate the accepted PWA-only workflows before calling the migration complete.
+
+The active product does not require WPF to be restored or maintained during this work.
+
+## 13. Explicit architecture decisions
+
+| Decision | Result |
+|---|---|
+| Frontend | React + TypeScript PWA |
+| Frontend hosting | GitHub Pages |
+| Backend | TypeScript on Node.js |
+| Backend host | Always-on local Linux server |
+| Persistence | PostgreSQL |
+| Monitoring sources | Existing Prometheus and Grafana only |
+| Real-time transport | WebSocket |
+| External API routing | Cloudflare Tunnel |
+| Windows desktop client | None in the target product |
+| WPF | Archived |
+| Python | Optional; not required initially |
+| Monitoring scope expansion | Out of scope |
+
+See [DECISIONS.md](DECISIONS.md) for the decision log.
