@@ -61,7 +61,7 @@ const failures = [];
 const cases = [];
 
 async function inspectPage(page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const read = (selector) => {
       const element = document.querySelector(selector);
       if (!element) return null;
@@ -246,7 +246,53 @@ async function inspectPage(page) {
       return element ? { selector, ...elementSummary(element) } : { selector, missing: true };
     });
 
+    const appleTouchIconLink = document.querySelector('link[rel="apple-touch-icon"]');
+    const manifestLink = document.querySelector('link[rel="manifest"]');
+    const loadImageMetadata = (url) => new Promise((resolve) => {
+      if (!url) {
+        resolve({ loaded: false, width: 0, height: 0 });
+        return;
+      }
+      const image = new Image();
+      image.onload = () => resolve({
+        loaded: true,
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+      });
+      image.onerror = () => resolve({ loaded: false, width: 0, height: 0 });
+      image.src = url;
+    });
+
+    const appleTouchIconUrl = appleTouchIconLink?.href ?? null;
+    const appleTouchIconMetadata = await loadImageMetadata(appleTouchIconUrl);
+    const pwaIconMetadata = {
+      appleTouchIconHref: appleTouchIconUrl,
+      appleTouchIcon: appleTouchIconMetadata,
+      manifestHref: manifestLink?.href ?? null,
+      manifestStatus: 0,
+      manifestIcons: [],
+    };
+
+    if (pwaIconMetadata.manifestHref) {
+      try {
+        const manifestResponse = await fetch(pwaIconMetadata.manifestHref, { cache: 'no-store' });
+        pwaIconMetadata.manifestStatus = manifestResponse.status;
+        if (manifestResponse.ok) {
+          const manifest = await manifestResponse.json();
+          pwaIconMetadata.manifestIcons = await Promise.all(
+            (manifest.icons ?? []).filter(icon => icon.type === 'image/png').map(async icon => ({
+              ...icon,
+              ...await loadImageMetadata(new URL(icon.src, pwaIconMetadata.manifestHref).href),
+            })),
+          );
+        }
+      } catch {
+        pwaIconMetadata.manifestStatus = 0;
+      }
+    }
+
     return {
+      pwaIcons: pwaIconMetadata,
       title: document.title,
       pageHeading: document.querySelector('.page-heading h1')?.textContent?.trim() ?? null,
       viewport: {
@@ -343,6 +389,20 @@ function assertCase(profile, metrics) {
     checks.push({ description, passed: Boolean(condition) });
     if (!condition) failures.push(`${profile.id}: ${description}`);
   };
+
+  add(metrics.pwaIcons?.appleTouchIconHref?.endsWith('/apple-touch-icon.png') ?? false,
+    'iOS must have an explicit apple-touch-icon PNG reference');
+  add(metrics.pwaIcons?.appleTouchIcon?.loaded &&
+    metrics.pwaIcons.appleTouchIcon.width === 180 &&
+    metrics.pwaIcons.appleTouchIcon.height === 180,
+    'iOS apple-touch-icon must load as a 180x180 PNG');
+  add(metrics.pwaIcons?.manifestStatus === 200,
+    'PWA web manifest must load successfully');
+  const pngIcons = metrics.pwaIcons?.manifestIcons ?? [];
+  add(pngIcons.some(icon => icon.sizes === '192x192' && icon.loaded && icon.width === 192 && icon.height === 192),
+    'PWA manifest must provide a valid 192x192 PNG icon');
+  add(pngIcons.some(icon => icon.sizes === '512x512' && icon.loaded && icon.width === 512 && icon.height === 512),
+    'PWA manifest must provide a valid 512x512 PNG icon');
 
   add(metrics.viewport.clientWidth === width, `layout viewport width should be ${width}px, got ${metrics.viewport.clientWidth}px`);
   add(metrics.viewport.meta?.includes('width=device-width'), 'viewport meta must include width=device-width');
