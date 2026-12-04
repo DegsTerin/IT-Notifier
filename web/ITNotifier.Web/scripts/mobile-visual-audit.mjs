@@ -86,6 +86,13 @@ async function inspectPage(page) {
     const environmentCards = [...document.querySelectorAll('.environment-card')].map(card => {
       const ubuntuImage = card.querySelector('.platform-symbol.ubuntu-symbol img');
       const ubuntuSurface = ubuntuImage?.closest('.platform-symbol');
+      const imageRect = ubuntuImage?.getBoundingClientRect();
+      const surfaceRect = ubuntuSurface?.getBoundingClientRect();
+      const ubuntuImageContained = Boolean(imageRect && surfaceRect &&
+        imageRect.left >= surfaceRect.left - 1 &&
+        imageRect.top >= surfaceRect.top - 1 &&
+        imageRect.right <= surfaceRect.right + 1 &&
+        imageRect.bottom <= surfaceRect.bottom + 1);
       return {
         id: card.getAttribute('data-environment-id'),
         services: [...card.querySelectorAll('.service-status-row')].map(row => ({
@@ -95,6 +102,11 @@ async function inspectPage(page) {
         })),
         ubuntuIcon: ubuntuImage?.getAttribute('src') ?? null,
         ubuntuIconLoaded: ubuntuImage ? ubuntuImage.complete && ubuntuImage.naturalWidth > 0 : false,
+        ubuntuImageWidth: imageRect ? Math.round(imageRect.width) : 0,
+        ubuntuImageHeight: imageRect ? Math.round(imageRect.height) : 0,
+        ubuntuSurfaceWidth: surfaceRect ? Math.round(surfaceRect.width) : 0,
+        ubuntuSurfaceHeight: surfaceRect ? Math.round(surfaceRect.height) : 0,
+        ubuntuImageContained,
         ubuntuSurfaceBackground: ubuntuSurface ? getComputedStyle(ubuntuSurface).backgroundColor : null,
       };
     });
@@ -262,9 +274,9 @@ function assertCase(profile, metrics) {
     add(metrics.environmentCards?.length === 3, 'infrastructure footprint must show all three configured environments');
 
     const expectedServices = {
-      'ubuntu-hyperv': ['node-exporter', 'postgresql-exporter', 'postgresql'],
-      'ubuntu-wsl2': ['node-exporter', 'mysql-exporter', 'mysql', 'prometheus-api', 'grafana-api'],
-      'windows-notebook': ['windows-exporter', 'mssql-server'],
+      'ubuntu-hyperv': ['node-exporter', 'postgresql', 'postgresql-exporter'],
+      'ubuntu-wsl2': ['grafana-api', 'mysql', 'mysql-exporter', 'node-exporter', 'prometheus-api'],
+      'windows-notebook': ['mssql-server', 'windows-exporter'],
     };
 
     for (const [environmentId, serviceIds] of Object.entries(expectedServices)) {
@@ -274,6 +286,12 @@ function assertCase(profile, metrics) {
         `${environmentId} must expose every WPF service slot`);
       add(serviceIds.every(id => environment?.services.find(service => service.id === id)?.status === 'UNKNOWN'),
         `${environmentId} service slots must start as UNKNOWN until backend data arrives`);
+      const serviceNames = environment?.services.map(service => service.name) ?? [];
+      const sortedServiceNames = [...serviceNames].sort((left, right) =>
+        left.localeCompare(right, 'en-GB', { sensitivity: 'base', numeric: true }),
+      );
+      add(serviceNames.every((name, index) => name === sortedServiceNames[index]),
+        `${environmentId} services must be displayed in alphabetical order`);
     }
 
     for (const environmentId of ['ubuntu-hyperv', 'ubuntu-wsl2']) {
@@ -282,6 +300,12 @@ function assertCase(profile, metrics) {
         `${environmentId} must use the Ubuntu brand asset`);
       add(environment?.ubuntuIconLoaded ?? false,
         `${environmentId} Ubuntu logo must load successfully`);
+      add((environment?.ubuntuImageWidth ?? 0) >= 30 && (environment?.ubuntuImageHeight ?? 0) >= 30,
+        `${environmentId} Ubuntu logo must render at least 30x30px`);
+      add((environment?.ubuntuSurfaceWidth ?? 0) >= 34 && (environment?.ubuntuSurfaceHeight ?? 0) >= 34,
+        `${environmentId} Ubuntu logo must have a 34x34px layout slot`);
+      add(environment?.ubuntuImageContained ?? false,
+        `${environmentId} Ubuntu logo must fit completely inside its layout slot`);
       add(environment?.ubuntuSurfaceBackground === 'rgba(0, 0, 0, 0)',
         `${environmentId} Ubuntu logo must use a clear background like the WPF icon`);
     }
