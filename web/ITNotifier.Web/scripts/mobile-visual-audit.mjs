@@ -141,7 +141,7 @@ function assertCase(profile, metrics) {
 
   add(metrics.viewport.innerWidth === width, `viewport width should be ${width}px, got ${metrics.viewport.innerWidth}px`);
   add(metrics.viewport.meta?.includes('width=device-width'), 'viewport meta must include width=device-width');
-  add(metrics.stylesheets.some((url) => /\\.css(?:\\?|$)/.test(url)), 'a production CSS asset must be loaded');
+  add(metrics.stylesheets.some((url) => /\.css(?:\?|$)/.test(url)), 'a production CSS asset must be loaded');
   add(!metrics.document.horizontalOverflow, `page must not overflow horizontally (scrollWidth=${metrics.document.scrollWidth}, clientWidth=${metrics.document.clientWidth})`);
 
   if (width <= 820) {
@@ -159,7 +159,7 @@ function assertCase(profile, metrics) {
     add(metrics.fontSizes.navigationButton?.fontSize >= 12, 'navigation text must be at least 12px');
     add(metrics.fontSizes.metricLabel?.fontSize >= 12, 'metric labels must be at least 12px');
     add(metrics.fontSizes.metricCaption?.fontSize >= 12, 'metric descriptions must be at least 12px');
-    add(metrics.metricsGrid?.columns?.trim().split(/\\s+/).length === 2, 'metrics must display in two columns');
+    add(metrics.metricsGrid?.columns?.trim().split(/\s+/).length === 2, 'metrics must display in two columns');
   }
 
   return checks;
