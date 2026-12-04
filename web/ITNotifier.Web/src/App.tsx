@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { buildEnvironmentCards, statusTone } from './services/monitoring-adapter';
+import type { EnvironmentCardModel, MonitoringSnapshot } from './types/monitoring';
 
 type Page = 'overview' | 'alerts' | 'history' | 'sources' | 'settings';
 type Theme = 'system' | 'light' | 'dark';
@@ -59,20 +61,51 @@ function EmptyState({ icon, title, description }: { icon: string; title: string;
   return <div className="empty-state"><span className="empty-state-icon"><Icon name={icon} size={23} /></span><strong>{title}</strong><p>{description}</p></div>;
 }
 
-function EnvironmentCard({ platform, role, platformIcon, system, systemDetail, tag, tagTone, services }: {
-  platform: string; role: string; platformIcon: string; system: string; systemDetail: string;
-  tag: string; tagTone: string; services: { name: string; status: string }[];
-}) {
-  return <article className="environment-card">
+function EnvironmentCard({ environment }: { environment: EnvironmentCardModel }) {
+  const ubuntuOrWindowsIcon = environment.platformIcon === 'windows' ? 'windows' : 'ubuntu';
+  const systemIconClass = environment.platformIcon === 'windows' ? 'windows-symbol' : 'ubuntu-symbol';
+
+  return <article className="environment-card" data-environment-id={environment.id}>
     <div className="environment-main">
-      <div className="environment-title"><span className={`platform-mark ${platformIcon}`}><img src={`${import.meta.env.BASE_URL}brands/${platformIcon}.svg`} alt="" /></span><span><strong>{platform}</strong><small>{role}</small></span></div>
+      <div className="environment-title">
+        <span className={`platform-mark ${environment.platformIcon}`}>
+          <img src={`${import.meta.env.BASE_URL}brands/${environment.platformIcon}.svg`} alt="" />
+        </span>
+        <span>
+          <strong>{environment.platform}</strong>
+          <small>{environment.role}</small>
+        </span>
+      </div>
       <div className="environment-separator" />
-      <div className="platform-detail"><span className={`platform-symbol ${platformIcon === 'windows' ? 'windows-symbol' : ''}`}><img src={`${import.meta.env.BASE_URL}brands/${platformIcon === 'windows' ? 'windows' : 'ubuntu'}.svg`} alt="" /></span><span><strong>{system}</strong><small>{systemDetail}</small></span></div>
-      <span className={`platform-tag ${tagTone}`}>{tag}</span>
-      <Status />
-      <small className="environment-detail">Waiting for Prometheus target data</small>
+      <div className="platform-detail">
+        <span className={`platform-symbol ${systemIconClass}`}>
+          <img
+            src={`${import.meta.env.BASE_URL}brands/${ubuntuOrWindowsIcon}.svg`}
+            alt={environment.platformIcon === 'windows' ? 'Windows' : 'Ubuntu'}
+            width="24"
+            height="24"
+          />
+        </span>
+        <span>
+          <strong>{environment.system}</strong>
+          <small>{environment.systemDetail}</small>
+        </span>
+      </div>
+      <span className={`platform-tag ${environment.tagTone}`}>{environment.tag}</span>
+      <Status label={environment.status} tone={statusTone(environment.status)} />
+      <small className="environment-detail">{environment.statusDetail}</small>
     </div>
-    <div className="service-list"><strong>SERVICES</strong><div className="service-status-list">{services.map(service => <div className="service-status-row" key={service.name}><span>{service.name}</span><Status label={service.status} /></div>)}</div></div>
+    <div className="service-list">
+      <strong>SERVICES</strong>
+      <div className="service-status-list">
+        {environment.services.map(service => (
+          <div className="service-status-row" key={service.id ?? service.name} data-service-id={service.id ?? service.name}>
+            <span title={service.detail ?? undefined}>{service.name}</span>
+            <Status label={service.status} tone={statusTone(service.status)} />
+          </div>
+        ))}
+      </div>
+    </div>
   </article>;
 }
 
@@ -90,6 +123,9 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('it-notifier-theme') as Theme) || 'system');
   const [notice, setNotice] = useState('');
+  // Backend integration point: supply the latest MonitoringSnapshot here when the API is available.
+  const monitoringSnapshot: MonitoringSnapshot | null = null;
+  const environmentCards = buildEnvironmentCards(monitoringSnapshot);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -170,9 +206,9 @@ export default function App() {
           <section className="footprint-section">
             <div className="section-heading"><div><h2>Infrastructure footprint</h2><p>The three hosts that make up the current monitoring lab</p></div><span>LAB TOPOLOGY</span></div>
             <div className="environment-grid">
-              <EnvironmentCard platform="Hyper-V" role="Virtual machine host" platformIcon="hyperv" system="Ubuntu Server 24.04.5" systemDetail="Linux node · Node Exporter" tag="HYPER-V / LINUX VM" tagTone="hyperv-tag" services={[{ name: 'Monitoring unavailable', status: 'UNKNOWN' }]} />
-              <EnvironmentCard platform="WSL 2" role="Monitoring control plane" platformIcon="wsl" system="Ubuntu 24.04.5" systemDetail="Prometheus · Grafana · Loki" tag="METRICS / ALERTING" tagTone="wsl-tag" services={[{ name: 'Monitoring unavailable', status: 'UNKNOWN' }]} />
-              <EnvironmentCard platform="Windows 11 Enterprise" role="Physical host" platformIcon="windows" system="Windows Exporter 0.32.1" systemDetail="Host metrics · TCP 9182" tag="WINDOWS HOST" tagTone="windows-tag" services={[{ name: 'Microsoft SQL Server', status: 'UNKNOWN' }, { name: 'Monitoring unavailable', status: 'UNKNOWN' }]} />
+              {environmentCards.map(environment => (
+                <EnvironmentCard key={environment.id} environment={environment} />
+              ))}
             </div>
             <p className="footprint-note">Platform cards describe the configured lab topology. Node availability is evaluated through Prometheus and exporter metrics, not by direct host polling in this client.</p>
           </section>
