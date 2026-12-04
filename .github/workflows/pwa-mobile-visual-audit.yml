@@ -29,6 +29,10 @@ jobs:
         with:
           node-version: 22
 
+      - name: Check audit script syntax
+        working-directory: web/ITNotifier.Web
+        run: node --check scripts/mobile-visual-audit.mjs
+
       - name: Install Playwright
         working-directory: web/ITNotifier.Web
         run: npm install --no-save --no-package-lock playwright@1.65.2
