@@ -1,0 +1,366 @@
+---
+# Read-only baseline for the planned PostgreSQL/MySQL host migration.
+# This playbook does not install, stop, restart, reconfigure or remove services.
+
+- name: Audit the WSL2 database source and monitoring control plane
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: false
+
+  tasks:
+    - name: Identify the WSL2 control environment
+      ansible.builtin.shell: |
+        printf '%s\n' '=== HOST ==='
+        hostname
+        printf 'kernel='
+        uname -r
+        printf 'wsl2='
+        if grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; then
+          echo true
+        else
+          echo false
+        fi
+        printf 'virtualisation='
+        systemd-detect-virt 2>/dev/null || true
+        printf '\n%s\n' '=== OPERATING SYSTEM ==='
+        grep -E '^(PRETTY_NAME|VERSION_ID)=' /etc/os-release || true
+      args:
+        executable: /bin/bash
+      register: wsl2_identity
+      changed_when: false
+
+    - name: Collect installed database and exporter package versions
+      ansible.builtin.shell: |
+        dpkg-query -W -f='${binary:Package}\t${Version}\n' \
+          'postgresql*' 'mysql*' 'mariadb*' '*exporter*' 2>/dev/null \
+          | sort || true
+      args:
+        executable: /bin/bash
+      register: wsl2_packages
+      changed_when: false
+
+    - name: Collect database client and server binary versions
+      ansible.builtin.shell: |
+        for binary in psql postgres pg_dump pg_dumpall pg_lsclusters \
+                      mysql mysqld mysqldump; do
+          if command -v "$binary" >/dev/null 2>&1; then
+            printf '\n[%s]\n' "$binary"
+            if [ "$binary" = "pg_lsclusters" ]; then
+              "$binary" 2>&1 || true
+            else
+              "$binary" --version 2>&1 | head -n 2 || true
+            fi
+          fi
+        done
+      args:
+        executable: /bin/bash
+      register: wsl2_database_binaries
+      changed_when: false
+
+    - name: Collect database and monitoring service states
+      ansible.builtin.shell: |
+        if command -v systemctl >/dev/null 2>&1; then
+          systemctl list-units --type=service --all --no-legend --no-pager \
+            | grep -Ei 'postgres|mysql|mariadb|prometheus|grafana|loki|exporter' \
+            || true
+        else
+          echo 'systemd is not available in this WSL2 instance'
+        fi
+      args:
+        executable: /bin/bash
+      register: wsl2_services
+      changed_when: false
+
+    - name: Collect listening TCP sockets
+      ansible.builtin.command:
+        argv:
+          - ss
+          - -lnt
+      register: wsl2_listeners
+      changed_when: false
+      failed_when: false
+
+    - name: Collect filesystem capacity for database locations
+      ansible.builtin.shell: |
+        for path in / /var/lib/mysql /var/lib/postgresql; do
+          if [ -e "$path" ]; then
+            df -hT "$path"
+          fi
+        done
+      args:
+        executable: /bin/bash
+      register: wsl2_storage
+      changed_when: false
+
+    - name: Query MySQL metadata through the local administrative socket
+      ansible.builtin.command:
+        argv:
+          - mysql
+          - --protocol=socket
+          - --connect-timeout=5
+          - --batch
+          - --raw
+          - --skip-column-names
+          - --execute
+          - >-
+            SELECT 'SERVER', VERSION(), @@version_comment, @@port,
+            @@bind_address, @@datadir, @@character_set_server,
+            @@collation_server;
+            SELECT 'SCHEMA', s.SCHEMA_NAME,
+            COALESCE(SUM(t.DATA_LENGTH + t.INDEX_LENGTH), 0),
+            s.DEFAULT_CHARACTER_SET_NAME, s.DEFAULT_COLLATION_NAME
+            FROM information_schema.SCHEMATA s
+            LEFT JOIN information_schema.TABLES t
+              ON t.TABLE_SCHEMA = s.SCHEMA_NAME
+            WHERE s.SCHEMA_NAME NOT IN
+              ('information_schema', 'performance_schema', 'sys')
+            GROUP BY s.SCHEMA_NAME, s.DEFAULT_CHARACTER_SET_NAME,
+              s.DEFAULT_COLLATION_NAME
+            ORDER BY s.SCHEMA_NAME;
+            SELECT 'ACCOUNT', User, Host, plugin, account_locked,
+            password_expired
+            FROM mysql.user
+            ORDER BY User, Host;
+            SELECT 'ENGINE', ENGINE, COUNT(*)
+            FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA NOT IN
+              ('information_schema', 'performance_schema', 'sys')
+              AND ENGINE IS NOT NULL
+            GROUP BY ENGINE
+            ORDER BY ENGINE;
+            SELECT 'ROUTINE', ROUTINE_SCHEMA, ROUTINE_TYPE, COUNT(*)
+            FROM information_schema.ROUTINES
+            WHERE ROUTINE_SCHEMA NOT IN
+              ('information_schema', 'performance_schema', 'sys')
+            GROUP BY ROUTINE_SCHEMA, ROUTINE_TYPE
+            ORDER BY ROUTINE_SCHEMA, ROUTINE_TYPE;
+            SELECT 'TRIGGER', TRIGGER_SCHEMA, COUNT(*)
+            FROM information_schema.TRIGGERS
+            WHERE TRIGGER_SCHEMA NOT IN
+              ('information_schema', 'performance_schema', 'sys')
+            GROUP BY TRIGGER_SCHEMA
+            ORDER BY TRIGGER_SCHEMA;
+            SELECT 'EVENT', EVENT_SCHEMA, COUNT(*)
+            FROM information_schema.EVENTS
+            WHERE EVENT_SCHEMA NOT IN
+              ('information_schema', 'performance_schema', 'sys')
+            GROUP BY EVENT_SCHEMA
+            ORDER BY EVENT_SCHEMA;
+      become: true
+      register: wsl2_mysql_metadata
+      changed_when: false
+      failed_when: false
+      tags:
+        - mysql
+        - database-audit
+
+    - name: Display WSL2 audit results
+      ansible.builtin.debug:
+        msg:
+          host_facts:
+            hostname: "{{ ansible_facts.hostname }}"
+            distribution: "{{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}"
+            kernel: "{{ ansible_facts.kernel }}"
+            architecture: "{{ ansible_facts.architecture }}"
+            virtualisation_type: "{{ ansible_facts.virtualization_type | default('unknown') }}"
+            memory_mb: "{{ ansible_facts.memtotal_mb }}"
+            vcpus: "{{ ansible_facts.processor_vcpus | default('unknown') }}"
+          identity: "{{ wsl2_identity.stdout_lines }}"
+          database_packages: "{{ wsl2_packages.stdout_lines }}"
+          database_binaries: "{{ wsl2_database_binaries.stdout_lines }}"
+          relevant_services: "{{ wsl2_services.stdout_lines }}"
+          listening_tcp_sockets: "{{ wsl2_listeners.stdout_lines | default([]) }}"
+          filesystem_capacity: "{{ wsl2_storage.stdout_lines }}"
+          mysql_metadata_query:
+            return_code: "{{ wsl2_mysql_metadata.rc | default('not_run') }}"
+            output: "{{ wsl2_mysql_metadata.stdout_lines | default([]) }}"
+            error: "{{ wsl2_mysql_metadata.stderr_lines | default([]) }}"
+
+- name: Audit the Hyper-V PostgreSQL source host
+  hosts: hyperv
+  gather_facts: true
+  become: false
+
+  tasks:
+    - name: Identify the Hyper-V Linux environment
+      ansible.builtin.shell: |
+        printf '%s\n' '=== HOST ==='
+        hostname
+        printf 'kernel='
+        uname -r
+        printf 'virtualisation='
+        systemd-detect-virt 2>/dev/null || true
+        printf '\n%s\n' '=== OPERATING SYSTEM ==='
+        grep -E '^(PRETTY_NAME|VERSION_ID)=' /etc/os-release || true
+      args:
+        executable: /bin/bash
+      register: hyperv_identity
+      changed_when: false
+
+    - name: Collect installed database and exporter package versions
+      ansible.builtin.shell: |
+        dpkg-query -W -f='${binary:Package}\t${Version}\n' \
+          'postgresql*' 'mysql*' 'mariadb*' '*exporter*' 2>/dev/null \
+          | sort || true
+      args:
+        executable: /bin/bash
+      register: hyperv_packages
+      changed_when: false
+
+    - name: Collect database client and server binary versions
+      ansible.builtin.shell: |
+        for binary in psql postgres pg_dump pg_dumpall pg_lsclusters \
+                      mysql mysqld mysqldump; do
+          if command -v "$binary" >/dev/null 2>&1; then
+            printf '\n[%s]\n' "$binary"
+            if [ "$binary" = "pg_lsclusters" ]; then
+              "$binary" 2>&1 || true
+            else
+              "$binary" --version 2>&1 | head -n 2 || true
+            fi
+          fi
+        done
+      args:
+        executable: /bin/bash
+      register: hyperv_database_binaries
+      changed_when: false
+
+    - name: Collect database and monitoring service states
+      ansible.builtin.shell: |
+        systemctl list-units --type=service --all --no-legend --no-pager \
+          | grep -Ei 'postgres|mysql|mariadb|prometheus|grafana|loki|exporter' \
+          || true
+      args:
+        executable: /bin/bash
+      register: hyperv_services
+      changed_when: false
+
+    - name: Collect listening TCP sockets
+      ansible.builtin.command:
+        argv:
+          - ss
+          - -lnt
+      register: hyperv_listeners
+      changed_when: false
+      failed_when: false
+
+    - name: Collect filesystem capacity for database locations
+      ansible.builtin.shell: |
+        for path in / /var/lib/postgresql /var/lib/mysql; do
+          if [ -e "$path" ]; then
+            df -hT "$path"
+          fi
+        done
+      args:
+        executable: /bin/bash
+      register: hyperv_storage
+      changed_when: false
+
+    - name: Query PostgreSQL metadata as the postgres operating-system user
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - -u
+          - postgres
+          - --
+          - psql
+          - -X
+          - -A
+          - -t
+          - -F
+          - "|"
+          - -v
+          - ON_ERROR_STOP=1
+          - -d
+          - postgres
+          - -c
+          - >-
+            SELECT 'SERVER', current_setting('server_version'),
+            current_setting('port'), current_setting('listen_addresses'),
+            current_setting('data_directory');
+            SELECT 'DATABASE', datname, pg_database_size(datname),
+            pg_encoding_to_char(encoding), datcollate, datctype,
+            pg_get_userbyid(datdba)
+            FROM pg_database
+            WHERE datallowconn AND NOT datistemplate
+            ORDER BY datname;
+            SELECT 'ROLE', rolname, rolsuper, rolcreatedb, rolcreaterole,
+            rolcanlogin, rolreplication, rolconnlimit
+            FROM pg_roles
+            WHERE rolname !~ '^pg_'
+            ORDER BY rolname;
+            SELECT 'ROLE_MEMBERSHIP', member_role.rolname,
+            granted_role.rolname, grantor_role.rolname, membership.admin_option
+            FROM pg_auth_members membership
+            JOIN pg_roles member_role ON member_role.oid = membership.member
+            JOIN pg_roles granted_role ON granted_role.oid = membership.roleid
+            JOIN pg_roles grantor_role ON grantor_role.oid = membership.grantor
+            ORDER BY member_role.rolname, granted_role.rolname;
+            SELECT 'TABLESPACE', spcname, pg_tablespace_location(oid)
+            FROM pg_tablespace
+            ORDER BY spcname;
+            SELECT 'REPLICATION_SLOT', slot_name, plugin, slot_type,
+            database, active
+            FROM pg_replication_slots
+            ORDER BY slot_name;
+            SELECT 'HBA_ERRORS', COUNT(*)
+            FROM pg_hba_file_rules
+            WHERE error IS NOT NULL;
+      become: true
+      register: hyperv_postgresql_metadata
+      changed_when: false
+      failed_when: false
+      tags:
+        - postgresql
+        - database-audit
+
+    - name: Collect installed PostgreSQL extensions from every connectable database
+      ansible.builtin.shell: |
+        set -o pipefail
+        while IFS= read -r database; do
+          [ -n "$database" ] || continue
+          printf 'DATABASE|%s\n' "$database"
+          runuser -u postgres -- psql -X -A -t -F '|' \
+            -v ON_ERROR_STOP=1 -d "$database" \
+            -c "SELECT extname, extversion FROM pg_extension ORDER BY extname;"
+        done < <(
+          runuser -u postgres -- psql -X -A -t -v ON_ERROR_STOP=1 \
+            -d postgres \
+            -c "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY datname;"
+        )
+      args:
+        executable: /bin/bash
+      become: true
+      register: hyperv_postgresql_extensions
+      changed_when: false
+      failed_when: false
+      tags:
+        - postgresql
+        - database-audit
+
+    - name: Display Hyper-V audit results
+      ansible.builtin.debug:
+        msg:
+          host_facts:
+            hostname: "{{ ansible_facts.hostname }}"
+            distribution: "{{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}"
+            kernel: "{{ ansible_facts.kernel }}"
+            architecture: "{{ ansible_facts.architecture }}"
+            virtualisation_type: "{{ ansible_facts.virtualization_type | default('unknown') }}"
+            memory_mb: "{{ ansible_facts.memtotal_mb }}"
+            vcpus: "{{ ansible_facts.processor_vcpus | default('unknown') }}"
+          identity: "{{ hyperv_identity.stdout_lines }}"
+          database_packages: "{{ hyperv_packages.stdout_lines }}"
+          database_binaries: "{{ hyperv_database_binaries.stdout_lines }}"
+          relevant_services: "{{ hyperv_services.stdout_lines }}"
+          listening_tcp_sockets: "{{ hyperv_listeners.stdout_lines | default([]) }}"
+          filesystem_capacity: "{{ hyperv_storage.stdout_lines }}"
+          postgresql_metadata_query:
+            return_code: "{{ hyperv_postgresql_metadata.rc | default('not_run') }}"
+            output: "{{ hyperv_postgresql_metadata.stdout_lines | default([]) }}"
+            error: "{{ hyperv_postgresql_metadata.stderr_lines | default([]) }}"
+          postgresql_extensions_query:
+            return_code: "{{ hyperv_postgresql_extensions.rc | default('not_run') }}"
+            output: "{{ hyperv_postgresql_extensions.stdout_lines | default([]) }}"
+            error: "{{ hyperv_postgresql_extensions.stderr_lines | default([]) }}"
