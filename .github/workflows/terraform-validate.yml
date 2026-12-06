@@ -7,7 +7,7 @@ on:
       - ".github/workflows/terraform-validate.yml"
   push:
     branches:
-      - main
+      - "**"
     paths:
       - "infra/terraform/**"
       - ".github/workflows/terraform-validate.yml"
