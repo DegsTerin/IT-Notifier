@@ -32,7 +32,8 @@ The following are not part of the approved target:
 
 The current lab is retained:
 
-- Ansible provisions and configures the existing infrastructure.
+- Terraform is being introduced to manage the lifecycle of supported infrastructure resources. The current Hyper-V configuration is a read-only discovery pilot; existing resources are not managed yet.
+- Ansible configures guest operating systems and deploys Linux services, exporters and the monitoring stack.
 - Prometheus collects metrics from the existing Linux and Windows exporters and evaluates the current rules.
 - Grafana provides dashboards, alerting and the existing alert API.
 - Loki stores Grafana alert-state history.
@@ -258,7 +259,8 @@ Web Push is subject to each platform's permission model and operating-system beh
 Current active directories:
 - `web/ITNotifier.Web/`: PWA.
 - `docs/`: current architecture, backend, deployment, decisions and feature documentation.
-- `inventory/`, `playbooks/`, `roles/`: existing Ansible infrastructure project.
+- `infra/terraform/`: Terraform infrastructure configurations; the initial Hyper-V pilot uses read-only data sources.
+- `inventory/`, `playbooks/`, `roles/`: existing Ansible configuration-management project.
 - `archive/wpf/`: historical WPF application, tests, workflow and validation evidence.
 - `archive/IT-Notifier-Legacy/`: earlier webhook prototype.
 
