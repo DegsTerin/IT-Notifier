@@ -5,10 +5,10 @@
 **Project:** IT-Notifier  
 **Product:** IT-Notifier  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 1.1.0  
-**Reference date:** 4 December 2026  
+**Document version:** 1.3.0  
+**Reference date:** 6 December 2026  
 **Language:** English (United Kingdom)  
-**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. Its live backend integration is not implemented. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. Quick Tunnel is the approved initial API route and requires no account or domain. A stable named tunnel is a future option; it requires a domain in Cloudflare and domain registration may cost money. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
+**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. Terraform is the intended cross-platform Infrastructure as Code control plane, with a read-only Hyper-V provider pilot first. The PWA is published on GitHub Pages. Its live backend integration is not implemented. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. Quick Tunnel is the approved initial API route and requires no account or domain. A stable named tunnel is a future option; it requires a domain in Cloudflare and domain registration may cost money. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards, the PWA or backend.
 
@@ -21,7 +21,7 @@
 1. Read this document before proposing or making changes.
 2. Do not assume that a step has been completed merely because a file or instruction exists. Distinguish between **created**, **applied**, **validated** and **published**.
 3. Preserve the current Prometheus collection and Grafana behaviour. Make changes small, idempotent and reversible.
-4. Use Ansible to install and configure Linux components wherever suitable modules are available. Do not replace existing automation with manual commands without a clear reason.
+4. Use Terraform for supported infrastructure resource lifecycles across the lab platforms, with one provider and ownership boundary per platform. Use Ansible to configure guest operating systems, packages, services, databases and monitoring. Do not use Terraform and Ansible to manage the same resource lifecycle.
 5. Do not invent metrics, collector names, options, APIs, software versions or compatibility claims. Consult official documentation and validate with real commands before implementing.
 6. Validate YAML, Jinja2 templates and Prometheus configuration before restarting services. Use `promtool check config` to validate Prometheus configuration.
 7. Do not expose metrics services to the entire network. Restrict firewall rules and listening interfaces to the minimum required.
