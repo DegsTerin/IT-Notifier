@@ -5,7 +5,7 @@ This directory contains the network design and implementation roadmap for the IT
 | Document | Purpose |
 |---|---|
 | [Network Architecture](NETWORK-ARCHITECTURE.md) | Current network baseline, proposed segmentation, SSH paths, traffic policy, discovery and change-control requirements. |
-| [Environment Rebuild Roadmap](ENVIRONMENT-REBUILD-ROADMAP.md) | Ordered plan for Docker Desktop SSH, database relocation, backend delivery, clean rebuilds and acceptance tests. |
+| [Environment Rebuild Roadmap](ENVIRONMENT-REBUILD-ROADMAP.md) | Ordered plan for Docker Desktop SSH and MongoDB containers, database relocation, backend delivery, clean rebuilds and acceptance tests. |
 | [Database Migration Runbook](database-migration-runbook.md) | Current PostgreSQL/MySQL placement, audit state and migration controls. |
 | [Database Test Environments](database-test-environments.md) | Earlier test-lab proposal and monitoring context. |
 
