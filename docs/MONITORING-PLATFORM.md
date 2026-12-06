@@ -1,0 +1,182 @@
+# IT-Notifier monitoring platform
+
+**Reference date:** 6 December 2026  
+**Scope:** Existing Prometheus, Grafana, Loki and exporter stack, plus the intended IT-Notifier integration boundary.
+
+## 1. Purpose
+
+The monitoring platform collects infrastructure metrics and exposes monitoring/alert state. IT-Notifier is a client and future incident-orchestration layer. It does not replace Prometheus, Grafana or Loki.
+
+The current lab uses:
+- Prometheus for metric scraping, time-series storage and alert-rule evaluation.
+- Grafana for dashboards, alerting and its alert API.
+- Loki for the existing Grafana alert-state history.
+- Exporters to expose host and database metrics.
+
+The future IT-Notifier Worker will consume the existing source APIs. The PWA must not connect directly to monitoring systems.
+
+## 2. Monitoring components
+
+| Component | Responsibility | Current state |
+|---|---|---|
+| Prometheus | Scrape configured targets and evaluate alert rules. | Existing lab |
+| PromQL | Query and inspect metric time series. | Used with Prometheus |
+| Grafana | Dashboards, alerting and API access. | Existing lab |
+| Loki | Store/query logs and retain existing Grafana alert-state history. | Existing lab |
+| Node Exporter | Expose Linux host metrics. | Existing lab |
+| Windows Exporter | Expose Windows host metrics. | Existing lab |
+| PostgreSQL Exporter | Expose PostgreSQL metrics. | Existing lab |
+| MySQL Exporter | Expose MySQL metrics. | Existing lab |
+
+## 3. Environment and exporter mapping
+
+The PWA's current monitoring catalogue is:
+
+| Environment | Expected services |
+|---|---|
+| Hyper-V Ubuntu Server | Node Exporter, PostgreSQL Exporter, PostgreSQL |
+| WSL 2 Ubuntu | Node Exporter, MySQL Exporter, MySQL, Prometheus API, Grafana API |
+| Windows notebook | Windows Exporter, Microsoft SQL Server |
+
+This catalogue preserves the current project identifiers and monitored scope. It is not approval to add new exporters, databases or integrations.
+
+The Windows Exporter MSSQL collector must be considered enabled only when confirmed in the actual Windows Exporter configuration. A catalogue entry does not prove that the collector is active or that SQL Server metrics are being scraped.
+
+## 4. Data collection path
+
+1. Exporters expose host or database metrics on their configured interfaces.
+2. Prometheus scrapes the configured targets.
+3. Prometheus stores samples and evaluates the existing alert rules.
+4. Grafana presents dashboards and provides its alert API.
+5. Loki retains the existing Grafana alert-state history.
+6. The future Worker reads Prometheus and Grafana alert APIs independently.
+7. The Worker stores normalised incidents and transitions in the application database.
+8. The PWA retrieves the backend snapshot and incident history.
+
+Prometheus and Grafana remain the monitoring sources. The new application database is not a replacement for Prometheus time-series storage or Loki log storage.
+
+## 5. Existing source API contract
+
+The approved source baseline in the architecture is:
+
+| Source | Endpoint | Intended use |
+|---|---|---|
+| Prometheus | `GET /api/v1/alerts` | Read active Prometheus alert instances |
+| Grafana | `GET /api/alertmanager/grafana/api/v2/alerts` | Read active Grafana/Alertmanager-compatible alert instances |
+
+The backend adapters must:
+- authenticate using server-side credentials;
+- use read-only access where possible;
+- apply timeouts;
+- distinguish a valid empty response from source failure;
+- validate and normalise source payloads;
+- preserve source identity and labels required for deduplication;
+- never return source credentials to the PWA.
+
+These adapters are target work. The live Node.js backend is not implemented yet.
+
+## 6. Source health and service status
+
+Keep source health separate from monitored service health.
+
+| Condition | Interpretation |
+|---|---|
+| Valid source response with no active alerts | Source is healthy; no active alerts were returned |
+| Valid response containing firing alerts | Source is healthy; process returned alerts |
+| HTTP error, timeout or connection failure | Source is unavailable |
+| Missing or stale metric data | Status cannot be evaluated; use `UNKNOWN` |
+| Confirmed failed target/service | May be `DOWN`, according to the agreed health rules |
+
+Do not convert a Prometheus or Grafana API outage into a false recovery or mark every monitored service as down.
+
+The PWA snapshot status values are:
+- `UP`
+- `DEGRADED`
+- `DOWN`
+- `UNKNOWN`
+
+The meaning of `UNKNOWN` is important. It indicates that the system lacks sufficient fresh evidence to classify service health.
+
+## 7. Alert lifecycle target
+
+The future Worker is expected to implement:
+
+1. Independent source polling.
+2. Per-source initial baseline.
+3. Alert normalisation.
+4. Cross-source deduplication.
+5. New incident detection.
+6. Severity escalation detection.
+7. Recovery detection.
+8. Source-health transition detection.
+9. Transactional persistence.
+10. Notification dispatch through an outbox.
+
+The first successful source snapshot establishes a baseline. Existing alerts must not be replayed as new incidents merely because the Worker has started.
+
+A source outage must preserve last-known active incidents. A recovery must be based on a valid source observation, not on missing data.
+
+The target polling interval begins at 15 seconds, matching the archived WPF MVP default. Confirm this value against the accepted feature baseline before implementation.
+
+## 8. Dashboards and alert rules
+
+Ansible roles and playbooks in the repository manage monitoring configuration and dashboards. Relevant repository areas include:
+- `roles/monitoring_stack/`
+- `roles/node_exporter/`
+- `roles/postgresql_audit/`
+- `roles/postgresql_exporter_upgrade/`
+- `playbooks/monitoring.yml`
+- `playbooks/local_monitoring.yml`
+- `playbooks/wsl_monitoring.yml`
+- `playbooks/host_monitoring.yml`
+- `playbooks/deploy_monitoring_dashboards.yml`
+- PostgreSQL dashboard and alert deployment playbooks.
+
+Review the current playbook and role contents before reusing them. A playbook's presence in Git does not prove it has been run successfully against every environment.
+
+## 9. Monitoring ports and exposure
+
+Standard ports used in the lab:
+
+| Service | Port |
+|---|---:|
+| Prometheus | 9090 |
+| Grafana | 3000 |
+| Loki | 3100 |
+| Node Exporter | 9100 |
+| Windows Exporter | 9182 |
+| PostgreSQL Exporter | 9187 |
+| MySQL Exporter | 9104 |
+
+Database service ports:
+- PostgreSQL: 5432.
+- MySQL: 3306.
+
+Confirm the actual listener and firewall configuration on each host. These services must remain on private/local interfaces and must not be published through the public Quick Tunnel.
+
+## 10. Operational validation
+
+After a monitoring change, validate the relevant layers:
+
+1. Exporter service is active.
+2. Exporter listener is bound to the intended interface.
+3. Firewall allows only the required monitoring source.
+4. Prometheus target is present and healthy.
+5. Expected metrics are present.
+6. PromQL queries return current data.
+7. Grafana data source and dashboard work.
+8. Alert rules load and evaluate.
+9. Loki receives the expected logs or alert-state events.
+10. IT-Notifier snapshot contract remains compatible.
+
+Use read-only checks first. Do not restart services or change firewall rules unless the change is explicitly approved.
+
+## 11. Related documentation
+
+- [Architecture](ARCHITECTURE.md)
+- [Technology stack](TECHNOLOGY-STACK.md)
+- [Monitoring snapshot contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md)
+- [Feature inventory](FEATURES.md)
+- [Notifications](NOTIFICATIONS.md)
+- [Ansible-first workflow](ansible-first.md)
+- [Infrastructure](INFRASTRUCTURE.md)

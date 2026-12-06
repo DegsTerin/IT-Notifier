@@ -1,260 +1,390 @@
 # IT-Notifier
 
-**IT-Notifier is a PWA-first infrastructure alert and notification application.** The Progressive Web App is the only planned user interface. It is hosted on GitHub Pages and consumes a TypeScript/Node.js backend running on an always-on local Linux server.
+**IT-Notifier is a PWA-first infrastructure monitoring and alert-notification project.** It combines an existing Prometheus, Grafana and Loki monitoring lab with an installable React PWA and a planned TypeScript/Node.js backend.
 
-The backend owns monitoring, alert processing and persistent incident history. The PWA presents that information on Windows, iOS, Android and desktop browsers. The monitoring platform remains the existing Prometheus, Grafana and Loki environment.
+The project also serves as a practical infrastructure automation and full-stack engineering lab. It documents Linux and Windows administration, Hyper-V and WSL 2 networking, Ansible automation, database operations, monitoring, GitHub workflows and the proposed Terraform layer.
 
-> **Project status:** the PWA shell is published. Its monitoring catalogue and API contract exist, but the live backend, database integration, authentication, real-time channel and push delivery are not implemented yet. The new architecture is approved as the project direction, not as a claim that the target system is already operational.
+> [!IMPORTANT]
+> **The published PWA is not yet the complete monitoring product.** The React PWA shell and monitoring catalogue are published. The live Node.js API, independent Worker, PostgreSQL application persistence, authentication, WebSocket updates and Web Push delivery are target components and are not yet implemented. Existing Prometheus, Grafana, Loki and Ansible infrastructure is separate and already present in the lab.
 
-**Canonical repository:** https://github.com/DegsTerin/IT-Notifier  
+**Repository:** https://github.com/DegsTerin/IT-Notifier  
 **Published PWA:** https://degsterin.github.io/IT-Notifier/
-
-## Dashboard preview
 
 ![IT-Notifier dashboard](docs/assets/IT-Notifier.png)
 
+## Contents
 
----
+- [Project overview](#1-project-overview)
+- [Product scope](#2-product-scope)
+- [Architecture](#3-architecture)
+- [Technology inventory](#4-technology-inventory)
+- [Monitoring platform](#5-monitoring-platform)
+- [Laboratory environments](#6-laboratory-environments)
+- [Network and remote management](#7-network-and-remote-management)
+- [Databases and migration](#8-databases-and-migration)
+- [PWA and client development](#9-pwa-and-client-development)
+- [Backend target](#10-backend-target)
+- [Infrastructure as Code and automation](#11-infrastructure-as-code-and-automation)
+- [CI/CD and quality checks](#12-cicd-and-quality-checks)
+- [Security and operational rules](#13-security-and-operational-rules)
+- [Local PWA development](#14-local-pwa-development)
+- [Repository structure](#15-repository-structure)
+- [Documentation index](#16-documentation-index)
+- [Current status and next milestones](#17-current-status-and-next-milestones)
 
-## 1. Product direction
+## 1. Project overview
 
-The project is moving from a Windows-only WPF notifier to a single PWA-based application.
+The project has three connected areas:
 
-- The PWA is the primary and only planned client.
-- The backend runs independently on a local Linux server.
-- Monitoring continues when every browser and installed PWA is closed.
-- All devices use the same API and central PostgreSQL database.
-- The existing Prometheus/Grafana monitoring environment remains in place.
-- The WPF application is archived for historical reference. It is no longer an active client or a target for new development.
-- Tauri and a separate native desktop application are not part of the approved target architecture.
+1. **Monitoring platform:** collect infrastructure metrics, evaluate alert rules, visualise operational state and retain monitoring history.
+2. **IT-Notifier application:** provide one responsive PWA for Windows, iOS, Android and desktop browsers. The PWA will consume a central API and present service status, active incidents and history.
+3. **Infrastructure engineering lab:** automate Linux and Windows configuration, manage Hyper-V infrastructure, validate network connectivity and plan safe database migrations.
 
-The main purpose of the migration is to learn and build a complete TypeScript full-stack application. It is not a project to expand the monitoring platform.
+The PWA is the intended product interface. The monitoring platform remains responsible for metric collection and alert evaluation. The future backend will coordinate source polling, incident lifecycle, persistence and notification delivery.
 
-## 2. Functional scope
+## 2. Product scope
 
-The new backend and PWA must reproduce the monitoring and notification behaviour already present in the maintained WPF MVP. They must not silently add new monitoring products or integrations.
+### Included
 
-The current baseline includes:
+- Infrastructure monitoring for the existing Windows and Linux lab.
+- Prometheus metrics and alert-state collection.
+- Grafana dashboards and alert integration.
+- Loki for the existing Grafana alert-state history.
+- Linux and Windows exporters already represented by the monitoring configuration.
+- Responsive, installable PWA for desktop and mobile.
+- Active alert presentation and incident-history experience in the target product.
+- Sound and browser/device notification capabilities, subject to implementation and platform support.
+- An independent backend Worker so monitoring does not depend on an open browser.
+- Ansible-based configuration and operational automation.
+- A documented database migration between WSL 2 and Hyper-V Linux environments.
 
-- Prometheus and Grafana as independent monitoring sources.
-- Overall status and separate monitoring-source health.
-- Environment and service availability grouped by the existing monitored environments.
-- Active alerts, severity, source context and incident history.
-- Initial source baselines, cross-source deduplication, severity escalation and recovery.
-- Preservation of last-known alert state when a source becomes unavailable.
-- A 90-day default incident-history retention policy.
-- User-configurable notification and appearance preferences where supported by the PWA.
-- Links to the existing Grafana dashboards.
+### Out of scope for the approved target
 
-The exact behaviour and evidence are recorded in [the feature inventory](docs/FEATURES.md). Do not expand the monitoring scope without a separately approved decision.
+- Replacing Prometheus, Grafana or Loki.
+- Expanding the monitoring catalogue without a separate review.
+- A new WPF client or a new Tauri desktop shell.
+- Making the PWA responsible for continuous monitoring.
+- Publishing database, monitoring, exporter, Docker or SSH endpoints directly to the public Internet.
+- Purchasing a domain or requiring a paid Cloudflare plan for the initial Quick Tunnel workflow.
 
-## 3. Target architecture
+The former WPF implementation is retained under `archive/wpf/` as historical reference only.
+
+## 3. Architecture
+
+### 3.1. Target architecture
 
 ```mermaid
 flowchart TB
   subgraph Clients[User devices]
-    WIN[Windows browser / installed PWA]
+    DESKTOP[Windows and desktop browsers]
     IOS[iPhone Home Screen PWA]
-    AND[Android installed PWA]
+    ANDROID[Android browser or installed PWA]
   end
 
-  PAGES[GitHub Pages - React + TypeScript PWA]
-  CF[Cloudflare edge - HTTPS]
-  TUNNEL[Cloudflare Tunnel - outbound connector]
-  subgraph Linux[Always-on local Linux server]
-    API[Node.js + TypeScript API]
-    WORKER[Node.js monitoring Worker]
+  PAGES[GitHub Pages<br/>React + TypeScript + Vite]
+  EDGE[Cloudflare edge<br/>HTTPS]
+  TUNNEL[Cloudflare Quick Tunnel<br/>cloudflared]
+
+  subgraph LINUX[Always-on Linux host]
+    API[Fastify API<br/>Node.js + TypeScript]
+    WORKER[Monitoring Worker<br/>Node.js + TypeScript]
     DB[(PostgreSQL)]
     API --> DB
     WORKER --> DB
   end
 
-  subgraph Monitoring[Existing monitoring platform]
+  subgraph MONITORING[Existing monitoring platform]
     PROM[Prometheus]
     GRAF[Grafana]
-    LOKI[Loki - Grafana state history]
+    LOKI[Loki]
+    GRAF --> LOKI
   end
 
-  WIN --> PAGES
+  DESKTOP --> PAGES
   IOS --> PAGES
-  AND --> PAGES
-  PAGES -->|HTTPS REST / WebSocket| CF
-  CF --> TUNNEL
+  ANDROID --> PAGES
+  PAGES -->|HTTPS REST and WebSocket| EDGE
+  EDGE --> TUNNEL
   TUNNEL --> API
-  WORKER -->|Existing read-only APIs| PROM
-  WORKER -->|Existing read-only APIs| GRAF
-  GRAF --> LOKI
+  WORKER -->|Read-only API| PROM
+  WORKER -->|Read-only API| GRAF
 ```
 
-### Responsibilities
+This is the approved target, not a statement that every component is deployed.
 
-| Component | Responsibility |
+### 3.2. Component responsibilities
+
+| Component | Responsibility | State |
+|---|---|---|
+| GitHub Pages | Host the static PWA build. | Implemented |
+| React PWA | User interface, service catalogue and monitoring contract. | Shell published; live backend integration pending |
+| Prometheus | Scrape metrics and evaluate existing alert rules. | Existing lab |
+| Grafana | Dashboards, alerting and monitoring API. | Existing lab |
+| Loki | Existing Grafana alert-state history. | Existing lab |
+| Ansible | Configure Linux and Windows hosts, services, exporters and monitoring. | Existing automation |
+| Fastify API | Authenticated REST API and real-time client connections. | Approved; not implemented |
+| Node.js Worker | Poll sources and process incident transitions independently of clients. | Approved; not implemented |
+| PostgreSQL application store | Persist incidents, transitions, preferences and notification work. | Planned for application; database migration is separate |
+| Cloudflare Quick Tunnel | Publish only the protected local API during initial development. | Selected; setup pending |
+| Terraform Hyper-V provider | Discover and later manage approved Hyper-V resources. | Proposed in open PR #69; live validation pending |
+
+### 3.3. Monitoring and application flow
+
+1. Prometheus collects metrics from configured exporters.
+2. Prometheus evaluates its existing rules. Grafana provides dashboards and its alert API.
+3. Loki retains the existing Grafana alert-state history.
+4. The future Worker polls Prometheus and Grafana independently.
+5. The Worker normalises source alerts, tracks source health, deduplicates incidents and detects transitions.
+6. The Worker persists incident state and notification work in PostgreSQL.
+7. The API serves authenticated snapshots and history to the PWA.
+8. The PWA renders the same central state on supported devices.
+9. The notification dispatcher attempts supported notification channels. The database remains the authoritative incident history.
+
+The Worker must continue operating when all PWA clients are closed.
+
+## 4. Technology inventory
+
+The detailed inventory, version notes and implementation states are maintained in [Technology stack](docs/TECHNOLOGY-STACK.md).
+
+| Area | Technologies and methods | Current classification |
+|---|---|---|
+| Frontend | HTML5, CSS3, JavaScript, TypeScript, React 19, Vite 6, vite-plugin-pwa | PWA shell implemented |
+| PWA | Web App Manifest, Service Worker, Workbox precaching, responsive layout | Shell implemented; notification delivery pending |
+| Backend | Node.js, TypeScript, Fastify, REST API, Worker, WebSocket | Approved target; not implemented |
+| Data | PostgreSQL 18, MySQL 8.4, Microsoft SQL Server | Lab engines; migration and application integration have separate states |
+| Monitoring | Prometheus, PromQL, Grafana, Loki | Existing lab |
+| Exporters | Node Exporter, Windows Exporter, PostgreSQL Exporter, MySQL Exporter | Existing/configured in lab |
+| Automation | Ansible, Inventory, Playbooks, Roles, Jinja2 templates, handlers | Existing automation |
+| Infrastructure as Code | Terraform and `windsorcli/hyperv` provider | Proposed in PR #69; not merged or live-validated |
+| Virtualisation | Hyper-V, WSL 2, Ubuntu Server and Ubuntu | Existing lab |
+| Networking | SSH, OpenSSH, virtual switches, NAT, firewall rules, port forwarding and routing | Lab configuration; details kept out of public inventory |
+| Connectivity | Cloudflare Quick Tunnel / Cloudflare Tunnel | Quick Tunnel selected; not yet configured |
+| Source control | Git, GitHub, branches, commits, Pull Requests and reviews | In use |
+| CI/CD | GitHub Actions, GitHub Pages deployment and mobile visual audit | Workflows present |
+| Validation | TypeScript type-check, Vite build, Playwright browser audit, Ansible syntax and read-only audits | Used where configured |
+
+A tool appearing in this table does not automatically mean that every planned feature using it is implemented. See the status column and the detailed technology inventory.
+
+## 5. Monitoring platform
+
+### 5.1. Core services
+
+- **Prometheus:** metric collection, time-series storage and alert-rule evaluation.
+- **PromQL:** query language for Prometheus metrics.
+- **Grafana:** dashboards, alerting and API access to current alert state.
+- **Loki:** log and alert-state history in the existing Grafana integration.
+- **Node Exporter:** Linux host metrics.
+- **Windows Exporter:** Windows host metrics, including the SQL Server collector where configured.
+- **PostgreSQL Exporter:** PostgreSQL metrics.
+- **MySQL Exporter:** MySQL metrics.
+
+### 5.2. Current monitoring catalogue
+
+The PWA catalogue currently describes these environments and services:
+
+| Environment | Monitored services |
 |---|---|
-| GitHub Pages | Build and host the public PWA files. It does not host the backend or secrets. |
-| PWA | Dashboard, service catalogue, active alerts, incident history, settings and supported notifications. |
-| Cloudflare Tunnel | Securely route the public API hostname to the local Linux API without opening inbound router ports. |
-| Node.js API | Authenticated REST endpoints, validation, configuration, history queries and real-time connections. |
-| Node.js Worker | Poll Prometheus and Grafana, process alert lifecycles and create persistent events. It runs when no client is connected. |
-| PostgreSQL | Authoritative store for incidents, transitions, source health, preferences and notification delivery records. |
-| Prometheus / Grafana | Existing monitoring sources. They remain the source of metrics and alert information. |
-| Loki | Existing Grafana alert-state history. It is not replaced by the IT-Notifier database. |
+| Hyper-V Ubuntu Server | Node Exporter, PostgreSQL Exporter, PostgreSQL |
+| WSL 2 Ubuntu | Node Exporter, MySQL Exporter, MySQL, Prometheus API, Grafana API |
+| Windows notebook | Windows Exporter, Microsoft SQL Server |
 
-See [Architecture](docs/ARCHITECTURE.md) and [Backend design](docs/BACKEND.md) for the full boundaries, data flow and reliability rules.
+This is the current catalogue, not permission to add new integrations. The exact identifiers and status contract are documented in [Monitoring snapshot contract](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
 
-## 4. Technology baseline
+### 5.3. Status semantics
 
-| Area | Approved direction |
+The application contract uses:
+
+- `UP`: the service is healthy.
+- `DEGRADED`: the service is available but has a degraded condition.
+- `DOWN`: a monitored service is confirmed unavailable.
+- `UNKNOWN`: data is missing, stale or cannot be evaluated.
+
+A failed monitoring-source connection must not be interpreted as proof that every monitored service is down. Preserve last-known incidents until a valid recovery is observed.
+
+## 6. Laboratory environments
+
+The current lab uses the following logical environments:
+
+| Environment | Role |
 |---|---|
-| Frontend | React, TypeScript, HTML and CSS |
-| Frontend build | Vite and vite-plugin-pwa |
-| Frontend hosting | GitHub Pages |
-| Backend runtime | Node.js 26 Active LTS, revalidated when implementation starts |
-| Backend language | TypeScript |
-| HTTP API | Fastify |
-| Background processing | Separate Node.js Worker process |
-| Database | PostgreSQL |
-| Database access | PostgreSQL driver and versioned SQL migrations |
-| Real-time updates | WebSocket |
-| Validation | Zod or an equivalent runtime schema validator |
-| Automated tests | Vitest and integration tests against PostgreSQL |
-| Local deployment | Docker Compose on Linux |
-| Public API route | Cloudflare Tunnel |
-| Optional scripting | Python only when a demonstrated task benefits from it |
+| Dell G3 3500 notebook with Windows 11 Enterprise | Physical Windows host, PowerShell, OpenSSH and Windows monitoring |
+| Ubuntu 24.04 on WSL 2 | Ansible control node and existing Prometheus, Grafana, Loki and database services |
+| Ubuntu Server 24.04 on Hyper-V | Remote Linux VM and database/exporter environment |
+| iPhone 12 | Mobile PWA installation and visual/functional validation device |
 
-Node.js 26 is the Active LTS line on the reference date of this document. Production work must use a supported LTS release, not an Alpha or Current release. Check the [official Node.js release schedule](https://nodejs.org/en/about/previous-releases) before pinning the runtime.
+The exact host addresses, private SSH details, keys and credentials belong in local configuration or secret stores. They must not be committed to this public repository.
 
-The frontend and backend use TypeScript. Python is not a required backend dependency and will not be added without a concrete need.
+See [Infrastructure and network topology](docs/INFRASTRUCTURE.md) for roles, management paths, ports and security boundaries.
 
-## 5. Hosting and network model
+## 7. Network and remote management
 
-### Frontend
+### 7.1. Management direction
 
-The PWA remains hosted at:
+WSL 2 is the current Ansible control environment. It initiates SSH connections to managed Linux and Windows hosts.
 
-`https://degsterin.github.io/IT-Notifier/`
+- Linux targets use OpenSSH and SSH public-key authentication.
+- Windows uses Microsoft OpenSSH Server with PowerShell as the Ansible shell.
+- SSH host-key checking remains enabled.
+- Private keys remain on the control node and outside Git.
+- WinRM is an exception. Use it only when SSH is unavailable or a documented requirement justifies it.
 
-GitHub Actions builds the static PWA and publishes its `dist/` directory to GitHub Pages.
+The SSH session is initiated by the control node. Return traffic belongs to that session. This does not imply that every host can independently administer every other host.
 
-### Backend
+Terraform's proposed Hyper-V provider also uses an SSH backend. Its Windows OpenSSH requirements and permissions must be validated separately. Ansible SSH success alone does not prove Terraform provider compatibility.
 
-The backend runs on an always-on Linux server in the local environment. The API and Worker are separate processes. PostgreSQL is reachable only by the backend services on the private Docker network or loopback interface.
+### 7.2. Network components
 
-### Public API access
+The lab uses Hyper-V virtual networking, WSL 2 virtual networking, routing/NAT, host firewall rules and port forwarding where required for specific management or monitoring flows.
 
-**Initial route: Quick Tunnel.** It does not require a Cloudflare account or a domain. It generates a temporary URL such as `https://random-words.trycloudflare.com` and forwards requests to the local API at `http://127.0.0.1:3000`.
+Do not publish real addresses, private port-proxy mappings or firewall details in tracked examples. Keep the actual inventory local and use the sanitised example files as templates.
 
-The Linux host initiates the connection to Cloudflare. No inbound router port forwarding is required. The Quick Tunnel exists only while its `cloudflared` process runs. Its hostname changes when a new tunnel is started. The GitHub Pages API URL must therefore be updated and the PWA rebuilt after a hostname change.
+### 7.3. Cloudflare
 
-A named Tunnel can provide a stable hostname later. Cloudflare Tunnel is available on the Free plan, but a named tunnel requires a domain configured in Cloudflare. Cloudflare currently advertises first-year discounts on selected domain extensions, but none of the cited prices is free and renewal is charged at the regular rate. The project does not own a domain and will not purchase one. See [Cloudflare Tunnel setup](docs/CLOUDFLARE-TUNNEL.md) for both paths and the current price examples.
+The initial external route is Cloudflare Quick Tunnel:
 
-## 6. Security requirements
+- no domain is required;
+- no inbound router port forwarding is required;
+- the hostname is temporary;
+- the tunnel exists while the `cloudflared` process runs;
+- only the protected IT-Notifier API may be routed through it.
 
-- Never expose PostgreSQL, Prometheus, Grafana or Loki directly to the public Internet.
-- Publish only the intended IT-Notifier API hostname.
-- Keep the API protected by application-level authentication and authorisation before public use.
-- Use HTTPS from clients to the public API hostname.
-- Restrict CORS to the exact GitHub Pages origin: `https://degsterin.github.io`.
-- Do not store credentials, API tokens, private keys or tunnel tokens in the PWA bundle, Git history, logs or tracked configuration.
-- Treat `VITE_*` variables as public build-time configuration. They must never contain secrets.
-- Keep the API and PostgreSQL bound to loopback/private container networking.
-- Use read-only Prometheus and Grafana credentials where supported.
-- Apply input validation, rate limiting, safe error responses and security headers.
-- Keep database backups and test restoration before production cutover.
+A named Tunnel and stable custom hostname are future options only if a domain becomes available. Tunnel connectivity does not replace API authentication.
 
-Cloudflare Tunnel provides connectivity, not application identity or authorisation. The backend must enforce its own access rules. Cloudflare Access may be evaluated as an additional layer, but it does not replace API authentication.
+See [Cloudflare Tunnel setup](docs/CLOUDFLARE-TUNNEL.md).
 
-See [Security and deployment](docs/ARCHITECTURE.md#security-boundaries).
+## 8. Databases and migration
 
-## 7. Repository layout
+### 8.1. Database responsibilities
 
-### Current active structure
-
-```text
-.
-├── .devcontainer/                 # Development container
-├── .github/workflows/
-│   ├── deploy-pwa.yml             # Build and publish the PWA
-│   └── pwa-mobile-visual-audit.yml
-├── archive/
-│   ├── IT-Notifier-Legacy/        # Earlier webhook prototype
-│   └── wpf/                       # Archived WPF application and evidence
-├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── BACKEND.md
-│   ├── CLOUDFLARE-TUNNEL.md
-│   ├── DECISIONS.md
-│   ├── FEATURES.md
-│   ├── NOTIFICATIONS.md
-│   └── ROADMAP.md
-├── inventory/                     # Public Ansible inventory examples
-├── playbooks/                     # Existing Ansible playbooks
-├── roles/                         # Existing Ansible roles
-└── web/ITNotifier.Web/            # Active React + TypeScript PWA
-```
-
-### Planned backend structure
-
-The backend directories will be created when implementation starts. Do not create empty placeholder projects or claim that they are already implemented.
-
-```text
-backend/
-├── package.json                   # npm workspace root
-├── tsconfig.base.json
-├── apps/
-│   ├── api/                       # Fastify HTTP and WebSocket API
-│   └── worker/                    # Independent monitoring process
-├── packages/
-│   ├── contracts/                 # Shared API/event types and schemas
-│   ├── domain/                    # Alert and incident rules
-│   ├── application/               # Use cases and orchestration
-│   └── infrastructure/            # PostgreSQL and source adapters
-└── tests/
-    ├── integration/
-    └── fixtures/
-
-deploy/
-├── compose.yml                    # API, Worker and PostgreSQL
-└── env/
-    └── .env.example
-```
-
-The Ansible project remains at the repository root. Do not move its inventory, roles or playbooks as part of the backend migration.
-
-## 8. WPF archive policy
-
-The former WPF implementation, shared C# core, tests, build workflow and Windows validation records are preserved under `archive/wpf/`.
-
-- The archived code is retained for historical reference and behaviour comparison.
-- It is not built or deployed by the active workflows.
-- New features must not be implemented in WPF.
-- Do not use the WPF source as the target architecture.
-- Reuse documented functional behaviour and test cases where useful.
-- Do not delete the archive unless a separate decision explicitly authorises it.
-
-Older draft PRs and branches that propose ASP.NET Core/.NET, SignalR, Tauri or a WSL2 .NET deployment are superseded by the approved Node.js/PWA direction. Do not merge them as-is. Review reusable domain behaviour and requirements before reimplementing them in TypeScript.
-
-## 9. Current implementation status
-
-| Area | Status |
+| Engine | Current project role |
 |---|---|
-| Existing monitoring lab | Ansible, Prometheus, Grafana and Loki are already present in the repository and operational according to the existing validation records. |
-| PWA | Published on GitHub Pages. Responsive UI and PWA shell are present. |
-| PWA monitoring data contract | Documented; live API consumption is not complete. |
-| Node.js backend | Approved architecture; not yet implemented. |
-| PostgreSQL integration | Planned; not implemented for IT-Notifier. |
-| Quick Tunnel | Selected for initial development; not configured yet. It needs no account or domain. |
-| API authentication | Not implemented. Must exist before public exposure. |
-| WebSocket updates | Planned. |
-| Push notifications | Planned; requires platform-specific testing. |
-| WPF | Archived. Not part of the active product. |
+| PostgreSQL 18 | Existing database on Hyper-V; target location is WSL 2. Also the approved future persistence engine for the IT-Notifier backend. |
+| MySQL 8.4 | Existing database on WSL 2; target location is Hyper-V. |
+| Microsoft SQL Server | Windows monitoring target only. It is not part of the PostgreSQL/MySQL migration. |
 
-A successful PWA build validates the frontend build only. It does not validate backend connectivity, monitoring data, authentication or push delivery.
+The database-engine migration does not convert PostgreSQL data into MySQL or vice versa. Each engine is moved as the same database product.
 
-## 10. Development
+### 8.2. Approved migration direction
 
-### Run the PWA locally
+| Engine | Current source | Planned destination |
+|---|---|---|
+| PostgreSQL | Hyper-V Ubuntu Server | WSL 2 Ubuntu |
+| MySQL | WSL 2 Ubuntu | Hyper-V Ubuntu Server |
 
-Prerequisites: Node.js and npm. The repository currently uses Node.js 22 in the Pages workflow. The backend runtime will be pinned separately to a supported Node.js LTS release.
+The current stage is baseline audit and migration preparation. Backups, restore, cutover and source retirement require separate reviewed steps. Keep source instances unchanged until the destination is validated and cutover is explicitly approved.
+
+See [Database migration runbook](docs/lab/database-migration-runbook.md) and [Database test environments](docs/lab/database-test-environments.md). The migration runbook records the operator-confirmed current layout and takes precedence over older proposed test layouts.
+
+## 9. PWA and client development
+
+The active frontend is in `web/ITNotifier.Web/`.
+
+- React 19 and TypeScript.
+- HTML and CSS.
+- Vite 6 and the React plugin.
+- vite-plugin-pwa for manifest and Service Worker generation.
+- Workbox precaching for application assets.
+- Responsive layout for desktop and mobile browsers.
+- GitHub Pages base path: `/IT-Notifier/`.
+- Public API configuration through `VITE_API_BASE_URL`.
+
+The current PWA shell can be installed as a web app. The iPhone 12 Home Screen installation and app icon have been manually checked. This does not prove that backend data, Web Push or background monitoring are operational.
+
+The PWA must not connect directly to Prometheus, Grafana, Loki or PostgreSQL. It must not contain server credentials.
+
+See [PWA README](web/ITNotifier.Web/README.md), [visual direction](docs/design/IT-Notifier-Visual-Direction.md) and [monitoring contract](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
+
+## 10. Backend target
+
+The approved backend is TypeScript on Node.js, hosted on an always-on local Linux server.
+
+| Component | Intended responsibility |
+|---|---|
+| Fastify API | REST endpoints, authentication, validation, preferences and WebSocket connections |
+| Monitoring Worker | Independent polling, source health, alert normalisation, deduplication and incident lifecycle |
+| PostgreSQL | Incidents, events, source state, preferences, push subscriptions and transactional outbox |
+| Docker Compose | Recommended deployment model for API, Worker and PostgreSQL |
+| Cloudflare Tunnel | External HTTPS route to the API only |
+
+The backend is not implemented yet. Docker Compose is a recommended deployment model, not a currently deployed stack. WebSocket and Web Push are planned and require end-to-end validation.
+
+See [Backend design](docs/BACKEND.md), [Notifications](docs/NOTIFICATIONS.md) and [Architecture](docs/ARCHITECTURE.md).
+
+## 11. Infrastructure as Code and automation
+
+### 11.1. Ansible
+
+Ansible is the active configuration-management and operational automation tool.
+
+- Control node: Ubuntu on WSL 2.
+- Inventory: local private inventory, with sanitised tracked examples.
+- Remote transport: SSH preferred.
+- Linux: OpenSSH.
+- Windows: Microsoft OpenSSH Server with PowerShell shell.
+- Reusable units: playbooks, roles, tasks, handlers, defaults and Jinja2 templates.
+- Workflows: discovery, read-only audit, package/service management, monitoring configuration, validation and rollback.
+
+The repository's `ansible.cfg` enables SSH host-key checking. Read [Ansible-first workflow](docs/ansible-first.md) before changing infrastructure.
+
+### 11.2. Terraform
+
+Terraform is being introduced as a separate Infrastructure as Code layer for Hyper-V.
+
+PR [#69](https://github.com/DegsTerin/IT-Notifier/pull/69) is open and proposes the pinned `windsorcli/hyperv` provider. Its initial configuration uses read-only data sources. It defines no managed resources and does not import existing VMs or disks.
+
+As of 6 December 2026:
+- PR #69 has not been merged.
+- The local WSL 2 environment reported that the Terraform CLI was not installed.
+- Live provider validation against Windows 11 Enterprise remains pending.
+- No `terraform apply` or `terraform destroy` has been run as part of the proposal.
+
+The intended boundary is:
+- Terraform: Hyper-V infrastructure lifecycle, after safe resource adoption/import.
+- Ansible: guest operating-system configuration, packages, services, databases and monitoring.
+- Docker Compose: future application process deployment.
+
+Do not run apply or destroy until provider access, state protection, resource adoption and the complete plan have been reviewed and explicitly approved. The proposed Terraform configuration and provider documentation are available in [PR #69](https://github.com/DegsTerin/IT-Notifier/pull/69).
+
+## 12. CI/CD and quality checks
+
+Current GitHub Actions workflows:
+
+| Workflow | Purpose |
+|---|---|
+| `.github/workflows/deploy-pwa.yml` | Install frontend dependencies, run the PWA build and publish GitHub Pages from `main` |
+| `.github/workflows/pwa-mobile-visual-audit.yml` | Run a post-deployment mobile browser visual audit using Playwright and upload screenshots/report artifacts |
+
+Current frontend commands:
+
+- `npm run typecheck`: TypeScript validation.
+- `npm run build`: type-check and Vite production build.
+- `npm run dev`: local Vite development server.
+- `npm run preview`: serve the production build locally.
+
+Infrastructure validation includes Ansible inventory/connectivity checks, playbook syntax checks and read-only audit playbooks. The proposed Terraform PR adds formatting and validation CI; it does not apply infrastructure changes.
+
+Git, GitHub branches, commits and Pull Requests are used for version control and reviewed change delivery.
+
+## 13. Security and operational rules
+
+1. Keep secrets, private keys, real inventories and credentials outside Git.
+2. Keep SSH host-key verification enabled.
+3. Prefer least privilege and read-only monitoring credentials.
+4. Do not expose database, monitoring, exporter, Docker or SSH ports publicly.
+5. Expose only the intended API through Cloudflare Tunnel.
+6. Require application authentication and authorisation before public API exposure.
+7. Treat every `VITE_*` value as public.
+8. Keep read-only discovery separate from state-changing automation.
+9. Validate configuration before reloading or restarting a service.
+10. Do not change firewall rules, routing, credentials or services unless the task requires it and the change is approved.
+11. Keep source databases until destination validation and rollback readiness are proven.
+12. Record actual state. A file, plan or successful build is not proof of a deployed feature.
+
+The project follows an Ansible-first readiness gate. See [Ansible-first workflow](docs/ansible-first.md), [Infrastructure](docs/INFRASTRUCTURE.md) and [Operations](docs/OPERATIONS.md).
+
+## 14. Local PWA development
+
+Prerequisites: Node.js and npm. The GitHub Pages workflow currently uses Node.js 22. Revalidate the backend Node.js LTS version when backend implementation starts.
 
 From the repository root:
 
@@ -272,59 +402,111 @@ npm run build
 npm run preview
 ```
 
-The equivalent commands work in a Linux shell with forward-slash paths.
+The same npm commands work from a Linux shell.
 
-### Backend development
+The production site is hosted at:
 
-Backend commands will be documented when the Node.js workspace, API, Worker and PostgreSQL migrations are added. Follow [Backend design](docs/BACKEND.md) for the intended structure. Do not follow the superseded .NET backend PRs.
+`https://degsterin.github.io/IT-Notifier/`
 
-### Configure the public API URL
+Set `VITE_API_BASE_URL` as a GitHub Actions repository variable only when the backend API is ready. It must contain a public API URL, never a credential or token.
 
-The PWA accepts the public API base URL through `VITE_API_BASE_URL` at build time. For the initial Quick Tunnel, set this repository Actions variable to the current `trycloudflare.com` URL. After the tunnel hostname changes, update the variable and run the GitHub Pages deployment workflow again.
+## 15. Repository structure
 
-Example Quick Tunnel value:
+```text
+.
+├── .devcontainer/                 # Development container configuration
+├── .github/workflows/             # Pages deployment and visual audit
+├── archive/
+│   ├── IT-Notifier-Legacy/        # Earlier webhook prototype
+│   └── wpf/                       # Archived WPF implementation and evidence
+├── docs/                          # Architecture, operations and project documentation
+│   ├── lab/                       # Lab and database migration runbooks
+│   └── assets/                    # Documentation images
+├── inventory/                     # Ansible inventory examples and local private inventory
+├── playbooks/                     # Ansible automation and audit playbooks
+├── roles/                         # Reusable Ansible roles and templates
+└── web/ITNotifier.Web/             # Active React + TypeScript PWA
+```
 
-`https://random-words.trycloudflare.com`
+The backend and deployment directories remain planned. Do not create placeholder folders or describe them as implemented until their code exists.
 
-A future named Tunnel can use a stable value such as `https://api.example.com`. The URL is public configuration, not a secret. Do not place credentials or tokens in any `VITE_*` variable. The current PWA does not yet consume the backend API.
-
-## 11. Monitoring scope and compatibility rules
-
-- Keep the current Prometheus and Grafana integration scope.
-- Preserve the existing polling and alert lifecycle behaviour before changing thresholds or source selection.
-- Do not add new database, network, SNMP, black-box, host or application integrations as part of the client/backend migration.
-- Do not change Ansible, exporter, Prometheus, Grafana or Loki deployments unless a separate task requires it.
-- Keep the current service and environment names stable unless a reviewed contract migration is required.
-- Distinguish source unavailability from a monitored service being down.
-- Treat missing or stale data as `UNKNOWN`, not `DOWN`.
-- Persist incident transitions before attempting notification delivery.
-
-## 12. Documentation
+## 16. Documentation index
 
 | Document | Purpose |
 |---|---|
-| [Architecture](docs/ARCHITECTURE.md) | System boundaries, network flow, security and deployment model |
-| [Backend design](docs/BACKEND.md) | Node.js/TypeScript structure, API, Worker, database and processing rules |
-| [Cloudflare Tunnel setup](docs/CLOUDFLARE-TUNNEL.md) | Quick Tunnel setup, Linux installation and optional future named-tunnel/domain instructions |
+| [Technology stack](docs/TECHNOLOGY-STACK.md) | Complete technology/tool inventory with status and version notes |
+| [Infrastructure](docs/INFRASTRUCTURE.md) | Physical/virtual lab, network boundaries, SSH paths and management responsibilities |
+| [Monitoring platform](docs/MONITORING-PLATFORM.md) | Prometheus, Grafana, Loki, exporters, metrics and alert semantics |
+| [Operations](docs/OPERATIONS.md) | Safe change workflow, validation, database migration controls and recovery |
+| [Architecture](docs/ARCHITECTURE.md) | System boundaries, data flows, security and target deployment |
+| [Backend design](docs/BACKEND.md) | Node.js/TypeScript API, Worker, persistence and processing rules |
+| [Cloudflare Tunnel](docs/CLOUDFLARE-TUNNEL.md) | Quick Tunnel setup and future named-tunnel option |
 | [Architecture decisions](docs/DECISIONS.md) | Approved decisions and superseded proposals |
-| [Feature inventory](docs/FEATURES.md) | Existing functional baseline and PWA migration requirements |
-| [Notifications](docs/NOTIFICATIONS.md) | Notification event types, platform limits and reliability |
+| [Feature inventory](docs/FEATURES.md) | Functional baseline and migration requirements |
+| [Notifications](docs/NOTIFICATIONS.md) | Notification events, platform limits and reliability |
 | [Roadmap](docs/ROADMAP.md) | Ordered implementation phases |
+| [Ansible-first workflow](docs/ansible-first.md) | Required infrastructure readiness and automation sequence |
+| [Database migration runbook](docs/lab/database-migration-runbook.md) | Current PostgreSQL/MySQL placement and migration procedure |
+| [Database test environments](docs/lab/database-test-environments.md) | Earlier test-lab proposal and monitoring context |
+| [PWA README](web/ITNotifier.Web/README.md) | Frontend development and deployment |
+| [Monitoring contract](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) | PWA environment/service snapshot contract |
+| [Visual direction](docs/design/IT-Notifier-Visual-Direction.md) | UI design guidance |
 
-Human-readable repository documentation uses English (UK). The user-facing PWA remains Brazilian Portuguese unless the product requirements explicitly change.
+## 17. Current status and next milestones
 
-## 13. References
+| Area | State | Notes |
+|---|---|---|
+| PWA hosting | Implemented | GitHub Pages deployment workflow exists |
+| PWA shell | Implemented | React/TypeScript UI and installable PWA shell |
+| Mobile installation | Manually validated | iPhone 12 Home Screen installation and icon checked |
+| Monitoring lab | Existing | Prometheus, Grafana, Loki and exporters |
+| Ansible automation | Existing | Playbooks, roles and read-only audits |
+| Monitoring API integration | Pending | Contract exists; live backend consumption is not complete |
+| Node.js API | Planned | Fastify and TypeScript |
+| Monitoring Worker | Planned | Must run independently of clients |
+| PostgreSQL app persistence | Planned | Requires schema, migrations and application integration |
+| Quick Tunnel | Selected, pending setup | Temporary hostname; no domain required |
+| API authentication | Pending | Required before public exposure |
+| WebSocket | Planned | Must be tested end to end |
+| Web Push and sound notification workflow | Pending | Platform-specific support and delivery need validation |
+| PostgreSQL/MySQL relocation | Audit/preparation | No cutover; preserve source instances |
+| Terraform Hyper-V | Proposed | PR #69 open; read-only initial design and live validation pending |
 
-- [GitHub Pages](https://docs.github.com/en/pages)
-- [React](https://react.dev/)
-- [Vite](https://vite.dev/)
+### Next engineering milestones
+
+1. Complete safe Terraform CLI/provider validation and review PR #69 separately.
+2. Finish the read-only database baseline and resolve the MySQL administrative audit access without resetting credentials.
+3. Prepare and verify database backups before any migration.
+4. Implement the Node.js API and Worker with PostgreSQL migrations and tests.
+5. Configure Quick Tunnel to a protected test API only.
+6. Connect the PWA to authenticated API snapshots and real-time updates.
+7. Implement and test supported notification delivery.
+8. Complete backup/restore, outage, restart and end-to-end acceptance tests.
+
+A milestone is complete only when implementation, validation evidence, operational documentation and security review agree.
+
+## References
+
+- [Ansible documentation](https://docs.ansible.com/)
+- [Terraform documentation](https://developer.hashicorp.com/terraform/docs)
+- [Hyper-V documentation](https://learn.microsoft.com/windows-server/virtualization/hyper-v/)
+- [WSL documentation](https://learn.microsoft.com/windows/wsl/)
+- [Prometheus documentation](https://prometheus.io/docs/)
+- [PromQL basics](https://prometheus.io/docs/prometheus/latest/querying/basics/)
+- [Grafana documentation](https://grafana.com/docs/)
+- [Loki documentation](https://grafana.com/docs/loki/latest/)
+- [Node Exporter](https://github.com/prometheus/node_exporter)
+- [Windows Exporter](https://github.com/prometheus-community/windows_exporter)
+- [PostgreSQL documentation](https://www.postgresql.org/docs/)
+- [MySQL documentation](https://dev.mysql.com/doc/)
+- [SQL Server documentation](https://learn.microsoft.com/sql/)
+- [React documentation](https://react.dev/)
+- [Vite documentation](https://vite.dev/)
 - [Vite PWA plugin](https://vite-pwa-org.netlify.app/)
 - [Node.js release schedule](https://nodejs.org/en/about/previous-releases)
-- [Fastify](https://fastify.dev/)
-- [PostgreSQL documentation](https://www.postgresql.org/docs/)
-- [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/)
-- [Prometheus](https://prometheus.io/docs/)
-- [Grafana](https://grafana.com/docs/)
-- [Ansible](https://docs.ansible.com/)
+- [Fastify documentation](https://fastify.dev/)
+- [Cloudflare Tunnel documentation](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
+- [GitHub Actions documentation](https://docs.github.com/actions)
+- [GitHub Pages documentation](https://docs.github.com/pages)
 
 No open-source licence has been selected. Do not assume redistribution rights until a licence is added.
