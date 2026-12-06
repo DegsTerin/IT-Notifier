@@ -128,7 +128,7 @@ This is the approved target, not a statement that every component is deployed.
 | Node.js Worker | Poll sources and process incident transitions independently of clients. | Approved; not implemented |
 | PostgreSQL application store | Persist incidents, transitions, preferences and notification work. | Planned for application; database migration is separate |
 | Cloudflare Quick Tunnel | Publish only the protected local API during initial development. | Selected; setup pending |
-| Terraform Hyper-V provider | Discover and later manage approved Hyper-V resources. | Proposed in open PR #69; live validation pending |
+| Terraform Hyper-V provider | Discover and later manage approved Hyper-V resources. | Read-only live validation passed on 6 December 2026; PR #71 remains open |
 
 ### 3.3. Monitoring and application flow
 
@@ -157,9 +157,9 @@ The detailed inventory, version notes and implementation states are maintained i
 | Monitoring | Prometheus, PromQL, Grafana, Loki | Existing lab |
 | Exporters | Node Exporter, Windows Exporter, PostgreSQL Exporter, MySQL Exporter | Existing/configured in lab |
 | Automation | Ansible, Inventory, Playbooks, Roles, Jinja2 templates, handlers | Existing automation |
-| Infrastructure as Code | Terraform and `windsorcli/hyperv` provider | Proposed in PR #69; not merged or live-validated |
-| Virtualisation | Hyper-V, WSL 2, Ubuntu Server and Ubuntu | Existing lab |
-| Networking | SSH, OpenSSH, virtual switches, NAT, firewall rules, port forwarding and routing | Lab configuration; details kept out of public inventory |
+| Infrastructure as Code | Terraform and `windsorcli/hyperv` provider | Read-only Hyper-V pilot validated; PR #71 open and unmerged |
+| Virtualisation | Hyper-V, WSL 2, Docker Desktop Linux containers and Ubuntu Server | Existing lab; dedicated Docker SSH container planned |
+| Networking | SSH, OpenSSH, virtual switches, NAT, firewall rules, port forwarding and routing | Existing paths partly validated; target segmentation and clean rebuild documented as planned |
 | Connectivity | Cloudflare Quick Tunnel / Cloudflare Tunnel | Quick Tunnel selected; not yet configured |
 | Source control | Git, GitHub, branches, commits, Pull Requests and reviews | In use |
 | CI/CD | GitHub Actions, GitHub Pages deployment and mobile visual audit | Workflows present |
