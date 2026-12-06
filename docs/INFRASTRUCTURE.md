@@ -18,8 +18,8 @@ The Windows host is also a monitored environment. It runs Windows services and t
 | Environment | Operating system | Main responsibilities | State |
 |---|---|---|---|
 | Physical notebook | Windows 11 Enterprise on Dell G3 3500 | Hyper-V host, Windows administration, OpenSSH Server, Windows Exporter and SQL Server monitoring target | In use |
-| WSL 2 distribution | Ubuntu 24.04 | Ansible control node, Prometheus, Grafana, Loki, Node Exporter, MySQL and MySQL Exporter | In use |
-| Hyper-V guest | Ubuntu Server 24.04 | Remote Linux host, Node Exporter, PostgreSQL and PostgreSQL Exporter | In use |
+| WSL 2 distribution | Ubuntu 24.04 | Ansible control node, Prometheus, Grafana, Loki, Node Exporter, MySQL/MySQL Exporter and the installed PostgreSQL 18.7 destination service | In use; PostgreSQL destination preparation pending |
+| Hyper-V guest | Ubuntu Server 24.04 | Remote Linux host, Node Exporter, PostgreSQL 18.7 source and PostgreSQL Exporter | In use |
 | Mobile validation device | iPhone 12 | PWA Home Screen installation and mobile UI validation | Manually tested |
 
 The PWA is hosted separately by GitHub Pages. The planned API and Worker will run on an always-on Linux host. The exact final Linux placement must be confirmed before deployment.
@@ -190,9 +190,9 @@ The following are standard service ports used in the current lab design. Actual 
 | Windows Exporter | TCP 9182 | Windows metrics | Monitoring network only |
 | PostgreSQL Exporter | TCP 9187 | PostgreSQL metrics | Monitoring network only |
 | MySQL Exporter | TCP 9104 | MySQL metrics | Monitoring network only |
-| Future IT-Notifier API | Example TCP 3000 inside application host | PWA API | Loopback/private listener behind Cloudflare Tunnel |
+| Future IT-Notifier API | Dedicated port to be selected | PWA API | Loopback/private listener behind Cloudflare Tunnel; avoid port conflicts with existing services |
 
-The Grafana and future API examples may use the same port number on different hosts or network namespaces. Confirm the actual listener before configuring routes.
+Grafana currently uses TCP 3000 in the WSL 2 monitoring environment. The future API must use a separately selected port or an explicitly isolated network namespace/container binding. Do not assign the same host IP/port pair to both services.
 
 Do not expose the database, monitoring, exporter, Docker or SSH ports through Cloudflare Tunnel.
 
@@ -252,7 +252,7 @@ A named Tunnel is a future option only if a domain becomes available. It is not 
 
 ## 10. Database placement and planned relocation
 
-Current source placement:
+Current source and destination preparation:
 
 | Engine | Current source | Planned destination |
 |---|---|---|
@@ -261,6 +261,8 @@ Current source placement:
 | Microsoft SQL Server | Windows 11 host | Remains on Windows as a monitored workload |
 
 The PostgreSQL/MySQL relocation is a separate database-engine migration. SQL Server is not part of it.
+
+The PostgreSQL 18.7 service is installed and active in WSL 2 as the destination, but destination preparation and restore are not complete. The MySQL destination on Hyper-V has not yet been installed. The Hyper-V PostgreSQL source and WSL 2 MySQL source remain in place.
 
 No source database may be retired until:
 - backup readability is verified;
