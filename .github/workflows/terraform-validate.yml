@@ -1,0 +1,44 @@
+name: Terraform validation
+
+on:
+  pull_request:
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform-validate.yml"
+  push:
+    branches:
+      - "**"
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform-validate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Format and validate Terraform
+    runs-on: ubuntu-latest
+    env:
+      HYPERV_SKIP_AUTH_PROBE: "true"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive infra/terraform
+
+      - name: Initialise providers
+        working-directory: infra/terraform/hyperv-lab
+        run: terraform init -backend=false -input=false
+
+      - name: Validate configuration
+        working-directory: infra/terraform/hyperv-lab
+        run: terraform validate
