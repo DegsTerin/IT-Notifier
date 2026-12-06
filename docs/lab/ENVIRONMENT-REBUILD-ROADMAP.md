@@ -205,7 +205,7 @@ A new container can be provisioned and configured from documented Terraform and 
 
 ### Phase 2A. Provision a MongoDB test service
 
-**Status:** Planned. No MongoDB container or data volume has been created.
+**Status:** Terraform configuration created in [PR #73](https://github.com/DegsTerin/IT-Notifier/pull/73). It has not been initialised, planned, applied or runtime-validated.
 
 Purpose:
 
@@ -228,6 +228,8 @@ Terraform may own the Docker network, MongoDB container and named volume if the 
 
 #### Acceptance tests
 
+- [ ] Run Terraform init, fmt, validate and plan in the Docker Desktop/WSL 2 environment.
+- [ ] Review the plan and approve the first apply.
 - [ ] The pinned MongoDB image is pulled and the container starts.
 - [ ] The health check reports healthy.
 - [ ] Authentication is enabled.
@@ -403,7 +405,7 @@ For Terraform, do not run `apply` or `destroy` without explicit approval. For da
 | Terraform Hyper-V | Read-only live validation passed; PR #71 open | Review and approve PR separately |
 | Network architecture | Existing paths partly validated; redesign pending | Complete read-only discovery and subnet overlap review |
 | Docker Desktop SSH target | Not provisioned | Validate Docker provider and WSL-to-published-port path |
-| MongoDB test service | Not provisioned | Select compatible pinned image, provision isolated service and verify volume persistence |
+| MongoDB test service | Terraform module created in PR #73; not applied | Complete Docker preflight, validate Terraform and review plan |
 | PostgreSQL relocation | Source on Hyper-V; target on WSL 2 | Complete backup/restore preparation and validation |
 | MySQL relocation | Source on WSL 2; target on Hyper-V | Resolve audit access and prepare destination |
 | Node.js API | Planned | Confirm contracts, structure and schema |
@@ -415,7 +417,7 @@ For Terraform, do not run `apply` or `destroy` without explicit approval. For da
 
 | Date | Update |
 |---|---|
-| 6 December 2026 | Recorded the validated read-only Terraform Hyper-V pilot, current SSH paths, separate Docker Desktop Ubuntu SSH and MongoDB container plans, database relocation order, backend target and clean-rebuild phases. |
+| 6 December 2026 | Recorded the validated read-only Terraform Hyper-V pilot, current SSH paths, separate Docker Desktop Ubuntu SSH and MongoDB container plans, and added the un-applied MongoDB Terraform module in PR #73. |
 
 ## 10. Related documentation
 
@@ -427,3 +429,4 @@ For Terraform, do not run `apply` or `destroy` without explicit approval. For da
 - [Architecture](../ARCHITECTURE.md)
 - [Roadmap](../ROADMAP.md)
 - [Terraform Hyper-V pilot PR #71](https://github.com/DegsTerin/IT-Notifier/pull/71)
+- [Docker Desktop MongoDB lab PR #73](https://github.com/DegsTerin/IT-Notifier/pull/73)
