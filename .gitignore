@@ -2,6 +2,16 @@
 *.retry
 .ansible/
 
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+*.tfvars
+!*.tfvars.example
+
 # Lab-specific inventory
 inventory/hosts.ini
 inventory/host_vars/
