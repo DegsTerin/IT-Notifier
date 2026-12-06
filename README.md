@@ -155,7 +155,7 @@ The detailed inventory, version notes and implementation states are maintained i
 | Monitoring | Prometheus, PromQL, Grafana, Loki | Existing lab |
 | Exporters | Node Exporter, Windows Exporter, PostgreSQL Exporter, MySQL Exporter | Existing/configured in lab |
 | Automation | Ansible, Inventory, Playbooks, Roles, Jinja2 templates, handlers | Existing automation |
-| Infrastructure as Code | Terraform and `windsorcli/hyperv` provider | Proposed in PR #69; not merged or live-validated |
+| Infrastructure as Code | Terraform with platform-specific providers | Cross-platform target; read-only Hyper-V pilot first |
 | Virtualisation | Hyper-V, WSL 2, Ubuntu Server and Ubuntu | Existing lab |
 | Networking | SSH, OpenSSH, virtual switches, NAT, firewall rules, port forwarding and routing | Lab configuration; details kept out of public inventory |
 | Connectivity | Cloudflare Quick Tunnel / Cloudflare Tunnel | Quick Tunnel selected; not yet configured |
@@ -328,22 +328,32 @@ The repository's `ansible.cfg` enables SSH host-key checking. Read [Ansible-firs
 
 ### 11.2. Terraform
 
-Terraform is being introduced as a separate Infrastructure as Code layer for Hyper-V.
+Terraform is the project's cross-platform Infrastructure as Code control plane. It is intended to manage supported infrastructure resources across the Windows/Hyper-V host, Linux virtualisation layer, supported cloud services and selected GitHub resources. Each platform must use a suitable provider. A provider is adopted only after its compatibility, permissions, state behaviour and operational risks have been validated.
 
-PR [#69](https://github.com/DegsTerin/IT-Notifier/pull/69) is open and proposes the pinned `windsorcli/hyperv` provider. Its initial configuration uses read-only data sources. It defines no managed resources and does not import existing VMs or disks.
+The initial implementation is a read-only Hyper-V discovery pilot in infra/terraform/hyperv-lab/. It uses the pinned windsorcli/hyperv provider and reads host metadata and the existing Ubuntu VM state. It does not create, update, import or destroy resources.
 
-As of 6 December 2026:
-- PR #69 has not been merged.
-- The local WSL 2 environment reported that the Terraform CLI was not installed.
-- Live provider validation against Windows 11 Enterprise remains pending.
-- No `terraform apply` or `terraform destroy` has been run as part of the proposal.
+**Target coverage and boundaries:**
 
-The intended boundary is:
-- Terraform: Hyper-V infrastructure lifecycle, after safe resource adoption/import.
-- Ansible: guest operating-system configuration, packages, services, databases and monitoring.
-- Docker Compose: future application process deployment.
+| Environment / platform | Terraform responsibility | Boundary |
+|---|---|---|
+| Windows 11 Enterprise / Hyper-V | Hyper-V host resources, virtual machines, virtual disks and virtual switches through a validated provider. | Windows guest configuration, OpenSSH, firewall and services remain Ansible/PowerShell tasks. |
+| WSL 2 Ubuntu | Manage only external Windows/virtualisation resources if a suitable provider exposes them. | Direct WSL distribution lifecycle and Linux service configuration are not currently adopted by Terraform. Use supported Windows/WSL commands and Ansible. |
+| Ubuntu Server on Hyper-V | Manage the VM and its virtual hardware through Hyper-V. | Configure Ubuntu, packages, users, PostgreSQL, MySQL, exporters and monitoring with Ansible and native tools. |
+| Cloudflare | Future management of supported account resources, named tunnels, DNS and access policies through the Cloudflare provider. | The current temporary Quick Tunnel is process-based and is not a Terraform-managed named tunnel. No domain purchase is assumed. |
+| GitHub | Optional management of repository settings, environments, variables and supported Actions resources through the GitHub provider. | Application source changes and workflow execution remain Git/GitHub Actions responsibilities. |
+| Docker / application containers | Evaluate only if infrastructure-level container resources need Terraform ownership. | Docker Compose remains the approved application deployment interface. Do not manage the same containers with both tools. |
+| PostgreSQL / MySQL | Consider provider-managed logical resources only when a repeatable lifecycle need is demonstrated. | Database migration, backup, restore, schema evolution and data validation remain database-native workflows, Ansible and versioned migrations. SQL Server remains monitoring-only. |
 
-Do not run apply or destroy until provider access, state protection, resource adoption and the complete plan have been reviewed and explicitly approved. The proposed Terraform configuration and provider documentation are available in [PR #69](https://github.com/DegsTerin/IT-Notifier/pull/69).
+The target is broad infrastructure coverage, not forcing Terraform to configure every operating system or service. Terraform owns only resources that a provider can manage reliably. Ansible owns configuration inside managed hosts. Native tools own specialised operations such as database migration.
+
+**Current status as of 6 December 2026:**
+- Terraform CLI installation is in progress in WSL 2.
+- Hyper-V provider configuration exists as a read-only pilot.
+- Multi-platform provider coverage is documented as the target architecture, not yet implemented.
+- Provider compatibility and read-only discovery must be validated separately for each platform before adding managed resources.
+- No infrastructure apply or destroy is authorised by this change.
+
+See [Terraform infrastructure management](docs/TERRAFORM.md) for the provider strategy, environment matrix, staged adoption and safety rules.
 
 ## 12. CI/CD and quality checks
 
