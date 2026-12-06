@@ -82,6 +82,28 @@ Do not disable SSH host-key verification. Do not place private keys, passwords o
 
 ## 5. Initialise and validate
 
+### Install Terraform on WSL2
+
+If the Terraform CLI is not installed, use HashiCorp's official Ubuntu package repository:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y gnupg software-properties-common wget
+
+wget -O- https://apt.releases.hashicorp.com/gpg \
+  | gpg --dearmor \
+  | sudo tee /usr/share/keyrings/hashicorp-archive-keyring.gpg > /dev/null
+
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(grep -oP '(?<=UBUNTU_CODENAME=).*' /etc/os-release || lsb_release -cs) main" \
+  | sudo tee /etc/apt/sources.list.d/hashicorp.list
+
+sudo apt-get update
+sudo apt-get install terraform
+terraform version
+```
+
+See the [official Terraform installation instructions](https://developer.hashicorp.com/terraform/install).
+
 From the repository root:
 
 ```bash
