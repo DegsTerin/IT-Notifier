@@ -148,6 +148,8 @@ Do not add new exporters or monitoring products as part of the PWA/backend migra
 
 The PostgreSQL/MySQL migration is a move of each engine, not a conversion between engines.
 
+The PostgreSQL 18.7 destination service is installed and active in WSL 2, but restore and cutover are not complete. The PostgreSQL source remains on Hyper-V. The MySQL source remains on WSL 2 and the Hyper-V destination has not yet been installed.
+
 ### 6.2. Required stages
 
 1. Read-only source and destination audit.
