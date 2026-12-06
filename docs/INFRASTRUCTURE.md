@@ -167,6 +167,7 @@ Terraform is the intended cross-platform Infrastructure as Code control plane. I
 | Windows 11 Enterprise / Hyper-V | Hyper-V host metadata, VM lifecycle, virtual disks and virtual switches. | Read-only provider pilot. Windows configuration, OpenSSH, firewall and services remain outside this provider's scope. |
 | WSL 2 Ubuntu | Only external resources exposed by a suitable, validated provider. | No direct Terraform ownership of the WSL distribution or its internal services is adopted. Use Windows/WSL administration and Ansible. |
 | Ubuntu Server guest | VM and virtual hardware through the Hyper-V provider. | Guest OS, packages, users, services and databases are configured with Ansible/native tools. |
+| Docker Desktop Linux container | Evaluate a pinned Docker provider for the lifecycle of a dedicated, disposable Ubuntu SSH container. | Terraform provisions the container; Ansible configures the Linux user, OpenSSH, packages and firewall. Do not target Docker Desktop's internal managed VM. Docker Compose remains the application deployment interface. This is planned, not configured. |
 | Cloudflare | Supported account resources, named tunnels, DNS and access policies. | Future provider integration. The temporary Quick Tunnel is not a named tunnel resource and does not need a domain. |
 | GitHub | Optional repository settings, environments and supported Actions configuration. | Future provider integration, subject to a defined need. |
 | Docker | Container infrastructure only if a clear ownership need is established. | Docker Compose remains the approved application deployment tool. |
@@ -185,7 +186,7 @@ Before adding managed resources:
 6. Inspect the complete plan.
 7. Confirm that no existing VM, disk, switch or other resource will be created, changed or destroyed unexpectedly.
 
-The current configuration is read-only and has no Terraform managed resources. It has not been live-validated on the Windows host.
+The current configuration is read-only and has no Terraform managed resources. On 6 December 2026, Terraform 1.17.3 completed a live plan through the pinned `windsorcli/hyperv` 0.6.0 provider and the Windows OpenSSH endpoint. The plan read the Hyper-V host metadata and the existing `lab-ubuntu-srv01` VM state and IP addresses. No apply, destroy, import or infrastructure change was performed. PR #71 remains open and unmerged.
 
 ### 6.2. Provider adoption sequence
 
@@ -197,6 +198,19 @@ Add providers in small, independent stages:
 5. Add resource definitions and import existing resources only after inventory and state-backup review.
 6. Require a reviewed plan with no unintended replacement or destruction.
 7. Keep Ansible and Terraform ownership separate for every resource.
+
+### 6.3. Docker Desktop Linux SSH test target
+
+The planned Docker Desktop Linux target is a dedicated Ubuntu container, not the internal Linux VM managed by Docker Desktop. The container will provide a disposable Linux host for SSH and Ansible practice.
+
+The intended ownership boundary is:
+1. Terraform, through a separately validated and pinned Docker provider, manages the container lifecycle.
+2. Ansible connects to the published SSH endpoint and configures the Linux user, public-key authentication, OpenSSH service, packages and host settings.
+3. Docker networking and port publication provide the controlled path from WSL 2 to the container. Use a dedicated, documented host port and restrict its exposure to the required interfaces.
+4. Container data that must survive recreation is stored in explicitly declared volumes. Do not treat the container's writable layer as durable storage.
+5. The container is a test target, not a replacement for the Hyper-V Ubuntu VM or a production server.
+
+Do not configure this target until the Docker Desktop networking mode, WSL integration, SSH reachability, provider state and port-conflict checks have been reviewed. Do not expose SSH to the LAN or Internet.
 
 ## 7. Monitoring endpoints and ports
 
