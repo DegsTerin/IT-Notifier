@@ -117,6 +117,8 @@ See [Architecture](docs/ARCHITECTURE.md) and [Backend design](docs/BACKEND.md) f
 | Real-time updates | WebSocket |
 | Validation | Zod or an equivalent runtime schema validator |
 | Automated tests | Vitest and integration tests against PostgreSQL |
+| Infrastructure as Code | Terraform for supported infrastructure resources |
+| Guest configuration | Ansible for Linux and Windows configuration |
 | Local deployment | Docker Compose on Linux |
 | Public API route | Cloudflare Tunnel |
 | Optional scripting | Python only when a demonstrated task benefits from it |
@@ -186,6 +188,7 @@ See [Security and deployment](docs/ARCHITECTURE.md#security-boundaries).
 │   ├── FEATURES.md
 │   ├── NOTIFICATIONS.md
 │   └── ROADMAP.md
+├── infra/terraform/               # Terraform infrastructure configurations
 ├── inventory/                     # Public Ansible inventory examples
 ├── playbooks/                     # Existing Ansible playbooks
 ├── roles/                         # Existing Ansible roles
@@ -310,6 +313,7 @@ A future named Tunnel can use a stable value such as `https://api.example.com`. 
 | [Feature inventory](docs/FEATURES.md) | Existing functional baseline and PWA migration requirements |
 | [Notifications](docs/NOTIFICATIONS.md) | Notification event types, platform limits and reliability |
 | [Roadmap](docs/ROADMAP.md) | Ordered implementation phases |
+| [Terraform](docs/TERRAFORM.md) | Infrastructure as Code scope, Hyper-V discovery pilot, state security and adoption workflow |
 
 Human-readable repository documentation uses English (UK). The user-facing PWA remains Brazilian Portuguese unless the product requirements explicitly change.
 
@@ -326,5 +330,6 @@ Human-readable repository documentation uses English (UK). The user-facing PWA r
 - [Prometheus](https://prometheus.io/docs/)
 - [Grafana](https://grafana.com/docs/)
 - [Ansible](https://docs.ansible.com/)
+- [Terraform](https://developer.hashicorp.com/terraform/docs)
 
 No open-source licence has been selected. Do not assume redistribution rights until a licence is added.
