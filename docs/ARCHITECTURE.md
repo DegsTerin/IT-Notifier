@@ -28,15 +28,32 @@ The following are not part of the approved target:
 - Publishing PostgreSQL, Prometheus, Grafana or Loki to the public Internet.
 - Requiring a paid Cloudflare plan for the basic tunnel.
 
-## 3. Existing monitoring platform
+## 3. Existing monitoring platform and infrastructure management
 
-The current lab is retained:
+The current lab is retained and managed through separate infrastructure and configuration layers:
 
-- Ansible provisions and configures the existing infrastructure.
+- Terraform is the intended cross-platform Infrastructure as Code control plane. It will manage supported infrastructure resources through platform-specific providers. The current Hyper-V configuration is a read-only discovery pilot.
+- Ansible configures guest operating systems, packages, services, databases, exporters and monitoring.
 - Prometheus collects metrics from the existing Linux and Windows exporters and evaluates the current rules.
 - Grafana provides dashboards, alerting and the existing alert API.
 - Loki stores Grafana alert-state history.
 - The IT-Notifier backend reads the existing Prometheus and Grafana APIs.
+
+Terraform is not restricted to Hyper-V. Hyper-V is the first provider because it represents the current virtualisation layer. Additional providers may cover Cloudflare, GitHub and other supported infrastructure services after separate validation. WSL 2 distribution management, guest operating-system configuration, database migration and application deployment are not automatically Terraform responsibilities.
+
+### 3.1. Infrastructure as Code boundaries
+
+| Environment / platform | Terraform scope | Configuration / operational scope |
+|---|---|---|
+| Windows 11 Enterprise and Hyper-V | Host-level virtualisation resources exposed by the validated Hyper-V provider. | Windows configuration, OpenSSH, firewall and host services: Ansible/PowerShell. |
+| WSL 2 Ubuntu | Only resources exposed through a suitable, validated provider. | WSL distribution lifecycle and Linux configuration: Windows/WSL tools and Ansible. |
+| Hyper-V Ubuntu Server | VM and virtual hardware lifecycle through Hyper-V. | Guest OS, packages, PostgreSQL, MySQL, exporters and monitoring: Ansible/native tools. |
+| Cloudflare | Supported account resources, named tunnels, DNS and access policies when adopted. | Current Quick Tunnel process lifecycle: cloudflared and systemd/Ansible. |
+| GitHub | Optional repository and Actions configuration resources. | Source control, code changes, reviews and workflow execution: Git/GitHub Actions. |
+| Docker | Only if a clear infrastructure ownership case is approved. | API, Worker and PostgreSQL application deployment: Docker Compose. |
+| Database engines | Optional logical resources if justified and safely supported. | Data migration, backup, restore, schema changes and validation: native database tools, Ansible and migrations. |
+
+Do not configure the same resource through Terraform and another automation tool. Define one owner for each resource lifecycle.
 
 The current source API baseline is:
 
