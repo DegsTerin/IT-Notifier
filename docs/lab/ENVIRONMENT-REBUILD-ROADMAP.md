@@ -202,6 +202,47 @@ Exit criteria:
 
 A new container can be provisioned and configured from documented Terraform and Ansible commands without manual SSH setup.
 
+
+### Phase 2A. Provision a MongoDB test service
+
+**Status:** Planned. No MongoDB container or data volume has been created.
+
+Purpose:
+
+Provide an isolated MongoDB service for application development and integration tests. MongoDB must be independent of the disposable Ubuntu SSH/Ansible target.
+
+#### Provisioning design
+
+- Use the official MongoDB container image and pin an explicit version tag. Select the version after checking application compatibility.
+- Use a dedicated user-defined Docker network. Do not attach unrelated containers.
+- Keep MongoDB's service port internal to the Docker network by default.
+- Do not publish port 27017 to the LAN or Internet. If host administration is needed, bind a temporary port to loopback only.
+- Require authentication and use a dedicated application user with least-privilege roles.
+- Supply bootstrap credentials through protected local secrets or an ignored environment file. Never commit credentials or bake them into an image.
+- Persist `/data/db` with a named volume. Keep database data independent of the MongoDB container lifecycle.
+- Configure memory and CPU limits after checking Docker Desktop resource availability.
+- Add a health check and validate readiness before dependent integration tests.
+- Document backup, restore and volume-retention procedures before storing data that matters.
+
+Terraform may own the Docker network, MongoDB container and named volume if the selected provider supports the required lifecycle safely. Docker Compose is an alternative for application-stack services. Do not let Terraform and Compose manage the same MongoDB container or volume.
+
+#### Acceptance tests
+
+- [ ] The pinned MongoDB image is pulled and the container starts.
+- [ ] The health check reports healthy.
+- [ ] Authentication is enabled.
+- [ ] An authorised client on the dedicated network can connect using the service name.
+- [ ] An unauthorised client cannot authenticate.
+- [ ] The MongoDB port is not published externally.
+- [ ] A test database and collection can be written and read.
+- [ ] Data survives container recreation when the named volume is retained.
+- [ ] A test backup can be restored.
+- [ ] Memory use is acceptable alongside the existing WSL 2 monitoring stack.
+
+Exit criteria:
+
+A repeatable MongoDB service can be created, validated and removed without affecting the Ubuntu SSH target, Hyper-V VM or existing databases.
+
 ### Phase 3. Complete database relocation
 
 **Status:** Audit and preparation. No cutover is authorised.
@@ -362,6 +403,7 @@ For Terraform, do not run `apply` or `destroy` without explicit approval. For da
 | Terraform Hyper-V | Read-only live validation passed; PR #71 open | Review and approve PR separately |
 | Network architecture | Existing paths partly validated; redesign pending | Complete read-only discovery and subnet overlap review |
 | Docker Desktop SSH target | Not provisioned | Validate Docker provider and WSL-to-published-port path |
+| MongoDB test service | Not provisioned | Select compatible pinned image, provision isolated service and verify volume persistence |
 | PostgreSQL relocation | Source on Hyper-V; target on WSL 2 | Complete backup/restore preparation and validation |
 | MySQL relocation | Source on WSL 2; target on Hyper-V | Resolve audit access and prepare destination |
 | Node.js API | Planned | Confirm contracts, structure and schema |
@@ -373,7 +415,7 @@ For Terraform, do not run `apply` or `destroy` without explicit approval. For da
 
 | Date | Update |
 |---|---|
-| 6 December 2026 | Recorded the validated read-only Terraform Hyper-V pilot, current SSH paths, Docker Desktop Ubuntu SSH-container plan, network design work, database relocation order, backend target and clean-rebuild phases. |
+| 6 December 2026 | Recorded the validated read-only Terraform Hyper-V pilot, current SSH paths, separate Docker Desktop Ubuntu SSH and MongoDB container plans, database relocation order, backend target and clean-rebuild phases. |
 
 ## 10. Related documentation
 
