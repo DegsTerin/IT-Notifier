@@ -147,8 +147,8 @@ See [Monitoring platform](MONITORING-PLATFORM.md) and [Monitoring snapshot contr
 
 | Database | Version in current lab records | Project purpose | State |
 |---|---|---|---|
-| PostgreSQL | 18.7 | Existing Hyper-V database; planned move to WSL 2; approved future IT-Notifier persistence. | Existing lab; migration/application integration pending |
-| MySQL Community Server | 8.4.13 | Existing WSL 2 database; planned move to Hyper-V. | Existing lab; migration pending |
+| PostgreSQL | 18.7 | Existing Hyper-V source; PostgreSQL 18.7 destination service installed in WSL 2; approved future IT-Notifier persistence. | Source remains authoritative; destination restore/cutover pending |
+| MySQL Community Server | 8.4.13 | Existing WSL 2 source; planned move to Hyper-V. | Existing lab; Hyper-V destination not yet installed |
 | Microsoft SQL Server | SQL Server 2025 in the Windows test environment | Monitored Windows workload. | Monitoring target only |
 
 Important boundaries:
