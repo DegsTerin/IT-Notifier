@@ -5,8 +5,8 @@
 **Project:** IT-Notifier  
 **Product:** IT-Notifier  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 1.1.0  
-**Reference date:** 4 December 2026  
+**Document version:** 1.2.0  
+**Reference date:** 6 December 2026  
 **Language:** English (United Kingdom)  
 **Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. Terraform has been introduced as an Infrastructure as Code layer; its initial Hyper-V configuration performs read-only discovery and does not manage existing resources yet. The PWA is published on GitHub Pages. Its live backend integration is not implemented. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. Quick Tunnel is the approved initial API route and requires no account or domain. A stable named tunnel is a future option; it requires a domain in Cloudflare and domain registration may cost money. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
 
