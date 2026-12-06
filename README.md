@@ -126,7 +126,7 @@ This is the approved target, not a statement that every component is deployed.
 | Node.js Worker | Poll sources and process incident transitions independently of clients. | Approved; not implemented |
 | PostgreSQL application store | Persist incidents, transitions, preferences and notification work. | Planned for application; database migration is separate |
 | Cloudflare Quick Tunnel | Publish only the protected local API during initial development. | Selected; setup pending |
-| Terraform Hyper-V provider | Discover and later manage approved Hyper-V resources. | Proposed in open PR #69; live validation pending |
+| Terraform Hyper-V provider | Discover and later manage approved Hyper-V resources. | Read-only pilot live-validated on 6 December 2026; PR #71 remains open |
 
 ### 3.3. Monitoring and application flow
 
@@ -210,6 +210,7 @@ The current lab uses the following logical environments:
 | Dell G3 3500 notebook with Windows 11 Enterprise | Physical Windows host, PowerShell, OpenSSH and Windows monitoring |
 | Ubuntu 24.04 on WSL 2 | Ansible control node and existing Prometheus, Grafana, Loki and database services |
 | Ubuntu Server 24.04 on Hyper-V | Remote Linux VM and database/exporter environment |
+| Docker Desktop Linux container | Planned disposable Ubuntu test target with SSH access, provisioned by Terraform and configured by Ansible; not the Docker Desktop internal VM |
 | iPhone 12 | Mobile PWA installation and visual/functional validation device |
 
 The exact host addresses, private SSH details, keys and credentials belong in local configuration or secret stores. They must not be committed to this public repository.
@@ -347,11 +348,12 @@ The initial implementation is a read-only Hyper-V discovery pilot in infra/terra
 The target is broad infrastructure coverage, not forcing Terraform to configure every operating system or service. Terraform owns only resources that a provider can manage reliably. Ansible owns configuration inside managed hosts. Native tools own specialised operations such as database migration.
 
 **Current status as of 6 December 2026:**
-- Terraform CLI installation is in progress in WSL 2.
-- Hyper-V provider configuration exists as a read-only pilot.
-- Multi-platform provider coverage is documented as the target architecture, not yet implemented.
-- Provider compatibility and read-only discovery must be validated separately for each platform before adding managed resources.
-- No infrastructure apply or destroy is authorised by this change.
+- Terraform CLI 1.17.3 is installed in WSL 2.
+- `terraform fmt -check -recursive infra/terraform`, provider initialisation with `-backend=false` and `terraform validate` passed.
+- The pinned `windsorcli/hyperv` 0.6.0 provider completed a live read-only plan over SSH to the Windows 11 Hyper-V host.
+- The plan discovered host `DESKTOP-57G4OSM`, 8 logical processors, approximately 16.96 GB of memory, and the running `lab-ubuntu-srv01` VM at `192.168.250.10`.
+- The pilot contains data sources only. No managed resources, import, apply or destroy have been run.
+- PR #71 is open and not merged. Additional providers, including Docker, remain candidates until separately configured and validated.
 
 See [Terraform infrastructure management](docs/TERRAFORM.md) for the provider strategy, environment matrix, staged adoption and safety rules.
 
@@ -480,18 +482,18 @@ The backend and deployment directories remain planned. Do not create placeholder
 | WebSocket | Planned | Must be tested end to end |
 | Web Push and sound notification workflow | Pending | Platform-specific support and delivery need validation |
 | PostgreSQL/MySQL relocation | Audit/preparation | No cutover; preserve source instances |
-| Terraform Hyper-V | Proposed | PR #69 open; read-only initial design and live validation pending |
+| Terraform Hyper-V | Read-only pilot validated | PR #71 open; no managed resources or apply |
 
 ### Next engineering milestones
 
-1. Complete safe Terraform CLI/provider validation and review PR #69 separately.
-2. Finish the read-only database baseline and resolve the MySQL administrative audit access without resetting credentials.
-3. Prepare and verify database backups before any migration.
-4. Implement the Node.js API and Worker with PostgreSQL migrations and tests.
-5. Configure Quick Tunnel to a protected test API only.
-6. Connect the PWA to authenticated API snapshots and real-time updates.
-7. Implement and test supported notification delivery.
-8. Complete backup/restore, outage, restart and end-to-end acceptance tests.
+1. Complete the documentation review and technical validation of PR #71. Keep the PR open until the changes are reviewed and explicitly approved for merge.
+2. Design and document a reproducible lab network for Windows, WSL 2, Hyper-V and Docker Desktop. Define management, services and isolated test traffic before changing network settings.
+3. Evaluate and pin a suitable Terraform Docker provider. Provision a disposable Ubuntu Linux container in Docker Desktop, then use Ansible over SSH to configure and validate it. Do not attempt to SSH into Docker Desktop's internal managed VM.
+4. Resume the PostgreSQL and MySQL migration. Preserve both source databases until backup, restore, validation and cutover are separately approved.
+5. Implement the Node.js API and Worker with PostgreSQL migrations and tests.
+6. Configure Quick Tunnel to a protected test API only.
+7. Connect the PWA to authenticated API snapshots and real-time updates.
+8. Implement and test supported notification delivery, then complete backup/restore, outage, restart and end-to-end acceptance tests.
 
 A milestone is complete only when implementation, validation evidence, operational documentation and security review agree.
 
