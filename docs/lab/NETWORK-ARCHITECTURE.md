@@ -195,6 +195,7 @@ Before implementation, replace logical endpoint names with local inventory varia
 - Do not expose the Docker Engine API over an unauthenticated TCP socket.
 - Do not put databases and unrelated test containers on one shared network without a requirement.
 - Use named volumes for data that must survive container recreation.
+- For MongoDB on Docker Desktop, use a Docker-managed named volume for `/data/db`. Do not bind-mount MongoDB database files from the Windows filesystem.
 - Keep secrets out of Dockerfiles, image layers and committed Compose files.
 - Distinguish a container's internal port from its published host port.
 
