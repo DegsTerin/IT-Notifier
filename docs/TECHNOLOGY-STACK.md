@@ -201,15 +201,15 @@ Terraform is the intended cross-platform Infrastructure as Code control plane. I
 
 | Platform | Intended Terraform use | State |
 |---|---|---|
-| Windows 11 / Hyper-V | Host, VM, virtual disk and virtual switch lifecycle through windsorcli/hyperv. | Read-only pilot; provider pinned to 0.6.0; live validation pending |
+| Windows 11 / Hyper-V | Host, VM, virtual disk and virtual switch lifecycle through windsorcli/hyperv. | Read-only pilot live-validated on 6 December 2026; provider pinned to 0.6.0; PR #71 open |
 | WSL 2 | External resources only when exposed by a suitable provider. | Direct distribution and guest-service lifecycle not adopted |
 | Ubuntu Server guest | VM and virtual hardware through Hyper-V. | Guest configuration remains Ansible/native tooling |
 | Cloudflare | Supported account resources, named tunnels, DNS and access policies through cloudflare/cloudflare. | Future; Quick Tunnel remains process-managed |
 | GitHub | Repository settings, environments and supported Actions resources through integrations/github. | Optional future scope |
-| Docker | Container resources only if Terraform ownership is justified. | Docker Compose remains the application deployment baseline |
+| Docker Desktop | A dedicated disposable Ubuntu SSH container, provisioned by a validated Docker provider and configured by Ansible. | Planned; provider selection, container lifecycle, network path and SSH access are not yet implemented. Docker Compose remains the application deployment baseline. |
 | PostgreSQL / MySQL | Logical resources only if a repeatable lifecycle need is demonstrated. | Data migration and schema migrations remain native/database workflows |
 
-The current Hyper-V configuration contains read-only data sources only. It defines no managed resources and does not import existing infrastructure. Terraform CLI and provider validation are in progress in WSL 2. Do not describe other providers as configured or operational until their configuration and validation evidence exist.
+The current Hyper-V configuration contains read-only data sources only. It defines no managed resources and does not import existing infrastructure. Terraform 1.17.3 formatting, provider initialisation, static validation and a live read-only plan through the pinned provider passed in WSL 2 on 6 December 2026. PR #71 remains open and unmerged. Do not describe other providers as configured or operational until their configuration and validation evidence exist.
 
 Terraform owns infrastructure lifecycle where a provider is suitable. Ansible owns guest operating-system configuration, packages, services, databases, exporters and monitoring. Docker Compose owns application container deployment. Database-native tools own backup, restore, migration and data validation. Do not assign the same resource lifecycle to multiple tools.
 
@@ -265,7 +265,7 @@ Cloudflare Tunnel is a transport path. It does not replace API authentication or
 | Playwright | Chromium/WebKit mobile visual audit. | Used by workflow |
 | Ansible syntax check | Playbook syntax validation. | In use |
 | Ansible read-only audit | Collect infrastructure and database baseline. | In use |
-| Terraform fmt/validate | Proposed CI checks. | In PR #69; pending merge and execution |
+| Terraform fmt/validate | CI formatting and static validation. | Workflow passed for the previously validated PR #71 commit; rerun after these documentation updates |
 
 Current workflows:
 - `.github/workflows/deploy-pwa.yml`
