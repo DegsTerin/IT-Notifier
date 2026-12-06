@@ -8,7 +8,7 @@
 **Document version:** 1.1.0  
 **Reference date:** 4 December 2026  
 **Language:** English (United Kingdom)  
-**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. Its live backend integration is not implemented. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. Quick Tunnel is the approved initial API route and requires no account or domain. A stable named tunnel is a future option; it requires a domain in Cloudflare and domain registration may cost money. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
+**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. Terraform has been introduced as an Infrastructure as Code layer; its initial Hyper-V configuration performs read-only discovery and does not manage existing resources yet. The PWA is published on GitHub Pages. Its live backend integration is not implemented. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. Quick Tunnel is the approved initial API route and requires no account or domain. A stable named tunnel is a future option; it requires a domain in Cloudflare and domain registration may cost money. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards, the PWA or backend.
 
@@ -21,7 +21,7 @@
 1. Read this document before proposing or making changes.
 2. Do not assume that a step has been completed merely because a file or instruction exists. Distinguish between **created**, **applied**, **validated** and **published**.
 3. Preserve the current Prometheus collection and Grafana behaviour. Make changes small, idempotent and reversible.
-4. Use Ansible to install and configure Linux components wherever suitable modules are available. Do not replace existing automation with manual commands without a clear reason.
+4. Use Terraform to manage supported infrastructure resource lifecycles after resources have been safely adopted. Use Ansible to configure guest operating systems and Linux services. Do not replace either tool with manual commands without a clear reason.
 5. Do not invent metrics, collector names, options, APIs, software versions or compatibility claims. Consult official documentation and validate with real commands before implementing.
 6. Validate YAML, Jinja2 templates and Prometheus configuration before restarting services. Use `promtool check config` to validate Prometheus configuration.
 7. Do not expose metrics services to the entire network. Restrict firewall rules and listening interfaces to the minimum required.
@@ -33,6 +33,7 @@
 13. For destructive operations, migrations, data removal or opening network ports, explain the impact and provide a validation or rollback step.
 14. Prefer clear, sequential instructions, with one command or change per step when operator interaction is required.
 15. Keep human-readable project content in British English. Preserve exact third-party identifiers, Ansible module names, command names, configuration keys, protocols and API fields where changing them would break compatibility.
+16. Review every Terraform plan before applying it. Never run `terraform apply` or `terraform destroy` against existing lab resources without explicit approval. Protect state and saved plan files as sensitive data. Pin third-party providers and review upgrades.
 
 ## 1.2. Status conventions
 
@@ -134,6 +135,8 @@ Responsibilities:
 |---|---|---|
 | Frontend | React + TypeScript + Vite PWA | Active and published |
 | Frontend hosting | GitHub Pages | Active |
+| Infrastructure lifecycle | Terraform | Read-only Hyper-V discovery pilot; resource management pending |
+| Guest configuration | Ansible | Active |
 | Backend runtime | Node.js 26 Active LTS | Approved target; revalidate before implementation |
 | Backend language | TypeScript | Approved |
 | HTTP API | Fastify | Approved baseline |
@@ -260,6 +263,14 @@ These versions describe the lab at the time of recording. Before rebuilding or p
 ├── AGENTS.md
 ├── README.md
 ├── ansible.cfg
+├── infra/
+│   └── terraform/
+│       └── hyperv-lab/
+│           ├── versions.tf
+│           ├── providers.tf
+│           ├── variables.tf
+│           ├── data.tf
+│           └── outputs.tf
 ├── inventory/
 │   ├── hosts.ini.example
 │   └── group_vars/
@@ -985,7 +996,7 @@ The expected result in this lab is three environments with a value of `1`.
 
 ## 13.1. Existing infrastructure
 
-The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring platform. Existing infrastructure validation records are retained in the dossier and validation history.
+The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring platform. Terraform has a read-only Hyper-V discovery configuration. Existing VMs, virtual switches and disks have not been imported or placed under Terraform lifecycle management.
 
 ## 13.2. PWA
 
@@ -1032,7 +1043,7 @@ Do not add monitoring integrations, new exporters or new monitored resource type
 
 ## 14.1. Active repository structure
 
-The root remains the Ansible monitoring project and the active PWA lives under `web/ITNotifier.Web`. Do not move the Ansible inventory, roles or playbooks as part of backend implementation.
+The root remains the infrastructure automation project and the active PWA lives under `web/ITNotifier.Web`. Terraform configurations live under `infra/terraform/`. Ansible inventory, roles and playbooks remain at the repository root. Do not move them as part of backend implementation.
 
 The planned backend layout is documented in `docs/BACKEND.md`:
 
@@ -1093,6 +1104,7 @@ Perform these in order:
 10. [ ] Connect the PWA and validate on Windows, iPhone and Android.
 11. [ ] Implement push notifications and historical SQLite import only after the core API is stable.
 12. [ ] Validate backup, restore, host restart and network outage scenarios.
+13. [ ] Validate the read-only Terraform Hyper-V discovery pilot, then plan a separately reviewed import of existing resources.
 
 # 16. Official technical references
 
@@ -1108,6 +1120,8 @@ Consult current documentation before implementing or upgrading components:
 - Grafana Alloy: https://grafana.com/docs/alloy/latest/
 - Grafana Loki: https://grafana.com/docs/loki/latest/
 - Ansible documentation: https://docs.ansible.com/
+- Terraform documentation: https://developer.hashicorp.com/terraform/docs
+- Hyper-V Terraform provider: https://registry.terraform.io/providers/windsorcli/hyperv/latest/docs
 
 Additional current references:
 - Node.js release schedule: https://nodejs.org/en/about/previous-releases
@@ -1142,3 +1156,4 @@ The versions documented in the infrastructure sections were observed in the lab 
 | 0.8.0 | 29/11/2026 | Recorded the completed GitHub repository rename to IT-Notifier and synchronised repository/clone references with the canonical URL. |\n| 0.9.0 | 29/11/2026 | Redesigned the WPF status dashboard, added Windows-aware System/Light/Dark themes and a custom status tray emblem, introduced isolated SQLite unit tests, updated Windows CI to run tests and added a manual acceptance plan. |
 | 1.0.0 | 30/11/2026 | Consolidated the maintained Windows application structure, archived the separate webhook prototype, retained a single Windows CI workflow and aligned repository documentation with the supported architecture and observed validation. |
 | 1.1.0 | 04/12/2026 | Approved a PWA-only product direction with a TypeScript/Node.js backend on Linux, PostgreSQL, GitHub Pages and Cloudflare Tunnel. Superseded the .NET/Tauri proposals and defined the WPF archive policy. |
+| 1.2.0 | 06/12/2026 | Introduced Terraform as the infrastructure lifecycle tool, defined its boundary with Ansible, added a read-only Hyper-V discovery pilot, state protection rules and CI formatting/validation. Existing lab resources remain unmanaged pending a reviewed import plan. |
