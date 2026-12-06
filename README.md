@@ -351,7 +351,7 @@ The target is broad infrastructure coverage, not forcing Terraform to configure 
 - Terraform CLI 1.17.3 is installed in WSL 2.
 - `terraform fmt -check -recursive infra/terraform`, provider initialisation with `-backend=false` and `terraform validate` passed.
 - The pinned `windsorcli/hyperv` 0.6.0 provider completed a live read-only plan over SSH to the Windows 11 Hyper-V host.
-- The plan discovered host `DESKTOP-57G4OSM`, 8 logical processors, approximately 16.96 GB of memory, and the running `lab-ubuntu-srv01` VM at `192.168.250.10`.
+- The plan discovered Hyper-V host metadata, 8 logical processors, approximately 16.96 GB of memory, and the running `lab-ubuntu-srv01` VM with IP addresses reported by Hyper-V integration services. Actual host and network details remain in the private inventory.
 - The pilot contains data sources only. No managed resources, import, apply or destroy have been run.
 - PR #71 is open and not merged. Additional providers, including Docker, remain candidates until separately configured and validated.
 
