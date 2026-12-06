@@ -158,13 +158,25 @@ Use `ansible.windows.win_ping` to validate Windows connectivity. The generic Ans
 
 The project configuration in `ansible.cfg` enables host-key checking.
 
-## 6. Terraform connectivity boundary
+## 6. Terraform across the lab environments
 
-Terraform is proposed for Hyper-V host-level infrastructure management. PR [#69](https://github.com/DegsTerin/IT-Notifier/pull/69) uses the `windsorcli/hyperv` provider with an SSH backend.
+Terraform is the intended cross-platform Infrastructure as Code control plane. It is not a Hyper-V-only tool. Hyper-V is the first provider pilot because it manages the virtualisation layer that hosts the current Ubuntu Server VM.
 
-This provider has its own Windows OpenSSH shell and permission requirements. A successful Ansible SSH connection does not prove that the provider can run its PowerShell commands or access Hyper-V metadata.
+| Environment | Terraform target | Current status and boundary |
+|---|---|---|
+| Windows 11 Enterprise / Hyper-V | Hyper-V host metadata, VM lifecycle, virtual disks and virtual switches. | Read-only provider pilot. Windows configuration, OpenSSH, firewall and services remain outside this provider's scope. |
+| WSL 2 Ubuntu | Only external resources exposed by a suitable, validated provider. | No direct Terraform ownership of the WSL distribution or its internal services is adopted. Use Windows/WSL administration and Ansible. |
+| Ubuntu Server guest | VM and virtual hardware through the Hyper-V provider. | Guest OS, packages, users, services and databases are configured with Ansible/native tools. |
+| Cloudflare | Supported account resources, named tunnels, DNS and access policies. | Future provider integration. The temporary Quick Tunnel is not a named tunnel resource and does not need a domain. |
+| GitHub | Optional repository settings, environments and supported Actions configuration. | Future provider integration, subject to a defined need. |
+| Docker | Container infrastructure only if a clear ownership need is established. | Docker Compose remains the approved application deployment tool. |
+| PostgreSQL / MySQL | Optional logical resources if provider behaviour and ownership are validated. | Migration, backup, restore, data movement and schema migrations remain native database/Ansible workflows. SQL Server is monitoring-only. |
 
-Before Terraform can be adopted:
+### 6.1. Hyper-V provider connection
+
+The initial pilot uses the windsorcli/hyperv provider with an SSH backend. The provider has its own Windows OpenSSH shell and permission requirements. A successful Ansible SSH connection does not prove that the provider can run its PowerShell commands or access Hyper-V metadata.
+
+Before adding managed resources:
 1. Install the Terraform CLI from the official distribution source.
 2. Verify the exact provider version and lock file.
 3. Validate Windows OpenSSH default-shell requirements.
@@ -173,7 +185,18 @@ Before Terraform can be adopted:
 6. Inspect the complete plan.
 7. Confirm that no existing VM, disk, switch or other resource will be created, changed or destroyed unexpectedly.
 
-The PR's initial configuration is read-only and has no Terraform managed resources. It has not been live-validated on the Windows host.
+The current configuration is read-only and has no Terraform managed resources. It has not been live-validated on the Windows host.
+
+### 6.2. Provider adoption sequence
+
+Add providers in small, independent stages:
+1. Record the platform resources and the current system of record.
+2. Confirm provider maintenance, platform compatibility, authentication and permission requirements.
+3. Pin the provider version and commit .terraform.lock.hcl.
+4. Start with read-only data sources where available.
+5. Add resource definitions and import existing resources only after inventory and state-backup review.
+6. Require a reviewed plan with no unintended replacement or destruction.
+7. Keep Ansible and Terraform ownership separate for every resource.
 
 ## 7. Monitoring endpoints and ports
 
