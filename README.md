@@ -343,7 +343,7 @@ The intended boundary is:
 - Ansible: guest operating-system configuration, packages, services, databases and monitoring.
 - Docker Compose: future application process deployment.
 
-Do not run apply or destroy until provider access, state protection, resource adoption and the complete plan have been reviewed and explicitly approved. See [Terraform documentation](docs/TERRAFORM.md) after PR #69 is merged.
+Do not run apply or destroy until provider access, state protection, resource adoption and the complete plan have been reviewed and explicitly approved. The proposed Terraform configuration and provider documentation are available in [PR #69](https://github.com/DegsTerin/IT-Notifier/pull/69).
 
 ## 12. CI/CD and quality checks
 
