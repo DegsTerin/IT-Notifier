@@ -9,6 +9,11 @@ The backend owns monitoring, alert processing and persistent incident history. T
 **Canonical repository:** https://github.com/DegsTerin/IT-Notifier  
 **Published PWA:** https://degsterin.github.io/IT-Notifier/
 
+## Dashboard preview
+
+![IT-Notifier dashboard](docs/assets/IT-Notifier.png)
+
+
 ---
 
 ## 1. Product direction
