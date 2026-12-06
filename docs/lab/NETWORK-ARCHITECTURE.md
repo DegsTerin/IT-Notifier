@@ -200,6 +200,37 @@ Before implementation, replace logical endpoint names with local inventory varia
 
 Docker Desktop, WSL 2 and Hyper-V networking are separate layers. Validate every required path instead of assuming that shared use of the Windows host makes the networks directly routable.
 
+
+### 8.1. MongoDB test service
+
+MongoDB will run as a dedicated database container. It will not be installed inside the Ubuntu SSH/Ansible target.
+
+- Use an official MongoDB image with an explicit, tested version tag. Do not use `latest`.
+- Place MongoDB on a dedicated user-defined Docker network. Attach only client containers that require database access.
+- Do not publish the MongoDB port to the Windows host by default.
+- If host-side administration is required, use a temporary loopback-only port binding and remove it after the task.
+- Require authentication. Supply initial credentials through local secrets or protected environment files that are excluded from Git.
+- Persist the database directory with a named Docker volume.
+- Define resource limits appropriate to the 16 GB host and monitor actual memory use.
+- Keep MongoDB data volumes separate from the disposable Ubuntu SSH container lifecycle.
+- Back up test data before destructive experiments. Container recreation must not silently delete the volume.
+- Do not expose MongoDB through Cloudflare Quick Tunnel or the public Internet.
+
+The Ubuntu SSH container is an administration target. MongoDB is a separate service. Ansible may configure client tools or validate connectivity, but the MongoDB server lifecycle remains owned by the Docker service definition/Terraform boundary selected for the lab.
+
+### 8.2. MongoDB acceptance tests
+
+- [ ] MongoDB starts with the pinned image version.
+- [ ] The database process reports healthy status.
+- [ ] Authentication is required for application connections.
+- [ ] An authorised client container resolves the MongoDB service name and connects.
+- [ ] An unauthorised connection is rejected.
+- [ ] MongoDB is not listening on a LAN or public host interface.
+- [ ] A test database and collection can be created and queried.
+- [ ] Data survives container recreation because the named volume remains attached.
+- [ ] Backup and restore of a test database are verified.
+- [ ] Resource usage is acceptable on the host.
+
 ## 9. Network discovery before implementation
 
 Run and record read-only discovery before changing any network configuration.
