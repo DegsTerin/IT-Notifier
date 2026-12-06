@@ -62,3 +62,13 @@ inventory/group_vars/local.yml
 *:mshield
 **/bin/
 **/obj/
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+*.tfvars
+!*.tfvars.example

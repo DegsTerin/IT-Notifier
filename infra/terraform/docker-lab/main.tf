@@ -11,6 +11,10 @@ resource "docker_network" "mongodb" {
 
 resource "docker_volume" "mongodb_data" {
   name = var.mongo_volume_name
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "docker_image" "mongodb" {
@@ -23,10 +27,10 @@ resource "docker_container" "mongodb" {
   image   = docker_image.mongodb.image_id
   restart = "unless-stopped"
 
-  must_run     = true
-  memory       = var.mongo_memory_mb
+  must_run    = true
+  memory      = var.mongo_memory_mb
   memory_swap = var.mongo_memory_mb
-  cpus         = var.mongo_cpus
+  cpus        = var.mongo_cpus
 
   env = [
     "MONGO_INITDB_ROOT_USERNAME_FILE=/run/secrets/mongo_root_username",
@@ -59,7 +63,7 @@ resource "docker_container" "mongodb" {
     interval     = "10s"
     timeout      = "5s"
     retries      = 12
-    start_period  = "30s"
+    start_period = "30s"
   }
 
   wait         = true

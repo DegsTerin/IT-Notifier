@@ -101,9 +101,13 @@ The MongoDB service endpoint for containers attached to the network is `it-notif
 
 ## Destruction and data retention
 
-Terraform destruction removes the container, image resource reference and network. The named data volume is a separate resource and is managed by Terraform. Review the plan before any destroy operation.
+The MongoDB data volume uses Terraform's `prevent_destroy` lifecycle rule. Terraform must not destroy or replace this volume while the protection is active.
 
-Do not remove the named volume until the data is backed up or confirmed disposable. Never use broad Docker prune commands as a cleanup shortcut.
+Destroying the MongoDB container does not remove the named data volume. The image resource and Docker network have separate lifecycles.
+
+Do not remove the named volume until the data is backed up or confirmed disposable. Any intentional volume deletion requires a separate review, a verified backup or confirmation that the data is disposable, and explicit authorisation.
+
+Never use broad Docker prune commands as a cleanup shortcut.
 
 ## References
 
