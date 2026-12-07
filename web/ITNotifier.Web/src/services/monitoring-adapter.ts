@@ -61,8 +61,11 @@ export function buildEnvironmentCards(
     );
 
     const configuredServices = definition.services.map((service) =>
-      findServiceState(liveEnvironment, service.id, service.name) ??
-      makeUnknownService(service.id, service.name),
+      {
+        ...(findServiceState(liveEnvironment, service.id, service.name) ??
+          makeUnknownService(service.id, service.name)),
+        brandIcon: service.brandIcon,
+      },
     );
 
     const configuredIds = new Set(configuredServices.map((service) =>

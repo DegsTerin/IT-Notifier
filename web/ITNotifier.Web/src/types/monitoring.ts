@@ -45,6 +45,7 @@ export interface ConfiguredService {
   id: string;
   name: string;
   kind: MonitoringServiceKind;
+  brandIcon?: 'ubuntu' | 'mongodb';
 }
 
 export interface MonitoredEnvironmentDefinition {
@@ -60,8 +61,10 @@ export interface MonitoredEnvironmentDefinition {
   services: readonly ConfiguredService[];
 }
 
+export type EnvironmentCardService = MonitoringServiceState & { brandIcon?: 'ubuntu' | 'mongodb' };
+
 export interface EnvironmentCardModel extends Omit<MonitoredEnvironmentDefinition, 'services'> {
   status: MonitoringStatus;
   statusDetail: string;
-  services: MonitoringServiceState[];
+  services: EnvironmentCardService[];
 }

@@ -62,8 +62,8 @@ function EmptyState({ icon, title, description }: { icon: string; title: string;
 }
 
 function EnvironmentCard({ environment }: { environment: EnvironmentCardModel }) {
-  const systemIcon = environment.platformIcon === 'windows' ? 'windows' : environment.platformIcon === 'docker' ? 'docker' : 'ubuntu';
-  const systemIconClass = environment.platformIcon === 'windows' ? 'windows-symbol' : environment.platformIcon === 'docker' ? 'docker-symbol' : 'ubuntu-symbol';
+  const systemIcon = environment.platformIcon === 'windows' ? 'windows' : 'ubuntu';
+  const systemIconClass = environment.platformIcon === 'windows' ? 'windows-symbol' : 'ubuntu-symbol';
 
   return <article className="environment-card" data-environment-id={environment.id}>
     <div className="environment-main">
@@ -100,7 +100,10 @@ function EnvironmentCard({ environment }: { environment: EnvironmentCardModel })
       <div className="service-status-list">
         {environment.services.map(service => (
           <div className="service-status-row" key={service.id ?? service.name} data-service-id={service.id ?? service.name}>
-            <span title={service.detail ?? undefined}>{service.name}</span>
+            <span className="service-name" title={service.detail ?? undefined}>
+              {service.brandIcon && <img className="service-brand" src={`${import.meta.env.BASE_URL}brands/${service.brandIcon}.svg`} alt="" aria-hidden="true" />}
+              <span>{service.name}</span>
+            </span>
             <Status label={service.status} tone={statusTone(service.status)} />
           </div>
         ))}

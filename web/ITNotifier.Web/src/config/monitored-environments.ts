@@ -68,9 +68,9 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     tag: 'DOCKER DESKTOP',
     tagTone: 'docker-tag',
     services: [
-      { id: 'docker-engine', name: 'Docker Engine Metrics', kind: 'exporter' },
+      { id: 'docker-engine', name: 'Docker Engine Metrics', kind: 'exporter', brandIcon: 'ubuntu' },
       { id: 'mongodb-exporter', name: 'MongoDB Exporter', kind: 'exporter' },
-      { id: 'mongodb', name: 'MongoDB 8', kind: 'database' },
+      { id: 'mongodb', name: 'MongoDB 8', kind: 'database', brandIcon: 'mongodb' },
     ],
   },
 ];
