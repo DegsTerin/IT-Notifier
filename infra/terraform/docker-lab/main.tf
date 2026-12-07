@@ -10,6 +10,11 @@ resource "docker_network" "mongodb" {
   internal = true
 }
 
+resource "docker_network" "mongodb_exporter" {
+  name   = "${var.mongo_network_name}-exporter"
+  driver = "bridge"
+}
+
 resource "docker_volume" "mongodb_data" {
   name = var.mongo_volume_name
 
@@ -125,6 +130,13 @@ resource "docker_container" "mongodb_exporter" {
     protocol = "tcp"
   }
 
+  # Attach to the publishable bridge first. Docker Desktop does not publish
+  # ports for containers attached only to an internal network.
+  networks_advanced {
+    name = docker_network.mongodb_exporter.name
+  }
+
+  # Keep MongoDB reachable only through the dedicated internal network.
   networks_advanced {
     name = docker_network.mongodb.name
   }
