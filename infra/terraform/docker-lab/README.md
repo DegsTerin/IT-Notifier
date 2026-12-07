@@ -1,6 +1,6 @@
 # Docker Desktop MongoDB lab
 
-**Status:** Configuration created. Not initialised, planned, applied or runtime-validated.
+**Status:** Configuration created. Temporary MongoDB runtime and secret-isolation tests passed. No Terraform plan or apply has been performed. No persistent MongoDB Docker resources have been created.
 
 ## Purpose
 
@@ -8,20 +8,31 @@ Provision one isolated MongoDB service on the Docker Desktop Linux engine. The s
 
 Terraform manages the MongoDB image, container, internal Docker network and named data volume. Ansible does not manage the MongoDB container lifecycle.
 
-## Safety design
+## Architecture and security
 
 - Uses the official MongoDB image pinned to `mongo:8.0.38-noble`.
-- Uses a dedicated internal bridge network.
+- Runs the container as UID 999 with primary GID 2000.
+- Uses numeric GID 2000 only for access to the MongoDB bootstrap secret files.
+- Keeps the secret directory owned by `root:2000` with mode `750`.
+- Keeps both secret files owned by `root:2000` with mode `640`.
+- Prevents the local Prometheus identity (UID 999, GID 989) from reading the MongoDB secrets.
+- Uses the official `MONGO_INITDB_ROOT_USERNAME_FILE` and `MONGO_INITDB_ROOT_PASSWORD_FILE` variables.
+- Mounts the secret files read-only at `/run/secrets/`.
+- Uses a dedicated internal Docker bridge network.
 - Does not publish TCP port 27017 to the Windows host or LAN.
-- Requires bootstrap credentials through read-only local file mounts.
-- Keeps credentials out of Terraform variables and state values.
-- Persists database files in a Docker named volume.
+- Persists database files in a Docker-managed named volume.
 - Does not bind-mount MongoDB database files from the Windows filesystem.
 - Applies a 1 GB memory limit and a 1 CPU limit by default.
 - Keeps the named volume when the container is destroyed.
 - Does not configure a public route or Cloudflare Tunnel.
 
-The official MongoDB image supports the `MONGO_INITDB_ROOT_USERNAME_FILE` and `MONGO_INITDB_ROOT_PASSWORD_FILE` variables. It also recommends Docker-managed volumes for database files on Windows hosts because shared Windows filesystems are not suitable for MongoDB memory-mapped database files.
+The official MongoDB image normally starts with elevated privileges and then switches to the `mongodb` account. That switch can discard supplementary group access needed for the secret files. The container therefore runs directly as UID 999 and primary GID 2000. The pinned image stores its MongoDB data directories with UID 999 ownership, so the database process can write to the Docker volume.
+
+GID 2000 does not need a named group inside the container. It must remain unused by named groups in the WSL distribution and must be reserved for this purpose. The local Prometheus account uses UID 999 and GID 989. The different primary group prevents that account from reading the secret files.
+
+The secret file contents are not passed to Terraform. Terraform receives only the local file paths. The variables are marked sensitive to reduce accidental disclosure in Terraform output.
+
+Docker-managed volumes are used for database files. Shared Windows filesystems are not suitable for MongoDB memory-mapped database files.
 
 ## Prerequisites
 
@@ -30,30 +41,80 @@ The official MongoDB image supports the `MONGO_INITDB_ROOT_USERNAME_FILE` and `M
 3. The Docker CLI in WSL 2 can communicate with the intended Docker Engine.
 4. Terraform 1.5 or later is installed.
 5. The host has enough free memory for MongoDB and the existing monitoring stack.
-6. The secret files exist in the WSL 2 filesystem and are readable by the Docker daemon through Docker Desktop's WSL integration.
+6. Numeric GID 2000 is not assigned to a named group in WSL.
+7. The secret files exist in the WSL 2 filesystem with the ownership and permissions described below.
 
 Do not expose the Docker Engine API over an unauthenticated TCP endpoint.
 
 ## Create local bootstrap credentials
 
-Run these commands in WSL 2. They create files outside the repository.
+Run this setup once, before the first Terraform apply. It creates files outside the repository. Do not run it again against an already-initialised MongoDB deployment: changing the files does not rotate the password stored inside MongoDB.
+
+First, confirm that GID 2000 is not assigned:
 
 ```bash
-install -d -m 700 "$HOME/.config/it-notifier/mongodb"
-umask 077
-printf '%s\n' 'lab-root-admin' > "$HOME/.config/it-notifier/mongodb/root_username"
-openssl rand -base64 48 > "$HOME/.config/it-notifier/mongodb/root_password"
-chmod 600 "$HOME/.config/it-notifier/mongodb/root_username"
-chmod 600 "$HOME/.config/it-notifier/mongodb/root_password"
+if getent group 2000 >/dev/null; then
+  echo "GID 2000 is already assigned. Stop and choose another dedicated GID."
+  exit 1
+fi
 ```
+
+Create the protected directory:
+
+```bash
+sudo install -d -o root -g 2000 -m 750 \
+  /var/lib/it-notifier/mongodb-secrets
+```
+
+Generate and install the credentials:
+
+```bash
+set -euo pipefail
+
+STAGING_DIR="$(mktemp -d "$HOME/.mongodb-secrets.XXXXXX")"
+chmod 700 "$STAGING_DIR"
+
+cleanup() {
+  rm -rf -- "$STAGING_DIR"
+}
+trap cleanup EXIT
+
+printf '%s\n' 'lab-root-admin' > "$STAGING_DIR/root_username"
+openssl rand -base64 48 > "$STAGING_DIR/root_password"
+
+chmod 600 "$STAGING_DIR/root_username" "$STAGING_DIR/root_password"
+
+sudo install -o root -g 2000 -m 640 \
+  "$STAGING_DIR/root_username" \
+  /var/lib/it-notifier/mongodb-secrets/root_username
+
+sudo install -o root -g 2000 -m 640 \
+  "$STAGING_DIR/root_password" \
+  /var/lib/it-notifier/mongodb-secrets/root_password
+
+sudo stat -c '%A %a %u:%g %n' \
+  /var/lib/it-notifier/mongodb-secrets \
+  /var/lib/it-notifier/mongodb-secrets/root_username \
+  /var/lib/it-notifier/mongodb-secrets/root_password
+```
+
+Expected ownership and permissions:
+
+| Path | Owner and group | Mode |
+|---|---|---:|
+| `/var/lib/it-notifier/mongodb-secrets` | `root:2000` | `750` |
+| `root_username` | `root:2000` | `640` |
+| `root_password` | `root:2000` | `640` |
+
+Do not display, paste or commit the password. Do not place real credentials in `terraform.tfvars`, source control, command-line arguments or Terraform state.
 
 The bootstrap account receives the MongoDB `root` role in the `admin` authentication database. Use it only for administration. Create a separate least-privilege application user before connecting an application.
 
-Do not display, paste or commit the password.
+If GID 2000 is already assigned, stop. Select another dedicated GID and update the container's numeric user/group and the host secret ownership consistently before applying.
 
 ## Read-only preflight
 
-From WSL 2:
+Run from WSL 2:
 
 ```bash
 docker context show
@@ -62,9 +123,26 @@ docker info
 docker network ls
 docker volume ls
 docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+getent group 2000 || true
+sudo stat -c '%A %a %u:%g %n' \
+  /var/lib/it-notifier/mongodb-secrets \
+  /var/lib/it-notifier/mongodb-secrets/root_username \
+  /var/lib/it-notifier/mongodb-secrets/root_password
 ```
 
-Confirm that the selected Docker context points to Docker Desktop. Check existing container, network and volume names for conflicts. Confirm that the WSL 2 Docker socket is available.
+Confirm that the selected Docker context points to Docker Desktop. Check existing container, network and volume names for conflicts. Confirm that the WSL 2 Docker socket is available. Confirm that the secret directory and files have the expected ownership and permissions.
+
+## Configure Terraform
+
+Copy `terraform.tfvars.example` to `terraform.tfvars` in this directory. Keep the local file out of source control. The example file points to the protected secret files:
+
+```hcl
+mongo_root_username_file = "/var/lib/it-notifier/mongodb-secrets/root_username"
+mongo_root_password_file = "/var/lib/it-notifier/mongodb-secrets/root_password"
+docker_host = "unix:///var/run/docker.sock"
+```
+
+The Terraform module uses the Docker provider pinned to version `4.7.0`. Do not change the provider version as part of routine lab setup.
 
 ## Initialise and validate
 
@@ -74,11 +152,18 @@ Run from this directory:
 terraform init -input=false
 terraform fmt -check
 terraform validate
+```
+
+Review the validation output. Static validation does not create Docker resources.
+
+When ready for a separate review, create and inspect a plan:
+
+```bash
 terraform plan -input=false -out=tfplan
 terraform show tfplan
 ```
 
-Review the plan. It must create only the dedicated MongoDB network, named volume, image and container. It must not change existing Hyper-V, WSL 2, Windows networking or monitoring resources.
+The plan must create only the dedicated MongoDB network, named volume, image and container. It must not change existing Hyper-V, WSL 2, Windows networking or monitoring resources.
 
 Do not run `terraform apply` until the Docker preflight, plan and resource names have been reviewed and explicitly approved.
 
@@ -103,7 +188,7 @@ The MongoDB service endpoint for containers attached to the network is `it-notif
 
 The MongoDB data volume uses Terraform's `prevent_destroy` lifecycle rule. Terraform must not destroy or replace this volume while the protection is active.
 
-Destroying the MongoDB container does not remove the named data volume. The image resource and Docker network have separate lifecycles.
+Destroying the MongoDB container does not remove the named data volume. The container is configured with `remove_volumes = false`. The image resource and Docker network have separate lifecycles.
 
 Do not remove the named volume until the data is backed up or confirmed disposable. Any intentional volume deletion requires a separate review, a verified backup or confirmation that the data is disposable, and explicit authorisation.
 
