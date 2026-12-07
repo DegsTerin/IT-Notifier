@@ -1400,3 +1400,17 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
   object-fit: contain;
   overflow: visible;
 }
+
+
+/* Docker Desktop platform card accent. */
+.docker-tag {
+  border-color: rgba(36, 150, 237, .28);
+  background: rgba(36, 150, 237, .10);
+  color: #1675B9;
+}
+
+.platform-symbol.docker-symbol img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}

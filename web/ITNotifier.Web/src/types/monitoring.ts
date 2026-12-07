@@ -52,7 +52,7 @@ export interface MonitoredEnvironmentDefinition {
   monitorHost: string;
   platform: string;
   role: string;
-  platformIcon: 'hyperv' | 'wsl' | 'windows';
+  platformIcon: 'hyperv' | 'wsl' | 'windows' | 'docker';
   system: string;
   systemDetail: string;
   tag: string;

@@ -39,8 +39,9 @@ Each service contains:
 | Hyper-V | `Ubuntu Server - Hyper-V` | Node Exporter, PostgreSQL Exporter, PostgreSQL |
 | WSL 2 | `Ubuntu 24.04 - WSL2` | Node Exporter, MySQL Exporter, MySQL, Prometheus API, Grafana API |
 | Windows | `Windows 11 - Notebook` | Windows Exporter, Microsoft SQL Server |
+| Docker Desktop | `Docker Desktop` | Docker Engine Metrics, MongoDB Exporter, MongoDB 8 |
 
-The list is the current PWA catalogue. It is not approval to add additional monitoring integrations. The backend may return additional service rows only when they already exist in the current monitored environment and are part of the agreed WPF baseline.
+The list is the current PWA catalogue. Docker Desktop and MongoDB 8 are an explicitly approved lab-specific extension. The backend may return additional service rows only when they already exist in a configured monitored environment and are part of the approved monitoring scope.
 
 ## Behaviour before backend data arrives
 
@@ -62,5 +63,5 @@ This is an unknown state, not an indication that the service is down. When a sna
 4. Preserve exact `monitorHost` values.
 5. Keep service IDs stable across snapshots.
 6. Return `UNKNOWN` when data is missing, stale or cannot be evaluated. Do not convert missing data to `DOWN`.
-7. Do not expand the monitoring scope through the snapshot contract.
+7. Keep the snapshot within the approved monitoring scope. Docker Desktop and MongoDB are the only approved extension to the original WPF-aligned catalogue.
 8. Version breaking payload changes explicitly.

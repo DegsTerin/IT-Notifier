@@ -62,8 +62,8 @@ function EmptyState({ icon, title, description }: { icon: string; title: string;
 }
 
 function EnvironmentCard({ environment }: { environment: EnvironmentCardModel }) {
-  const ubuntuOrWindowsIcon = environment.platformIcon === 'windows' ? 'windows' : 'ubuntu';
-  const systemIconClass = environment.platformIcon === 'windows' ? 'windows-symbol' : 'ubuntu-symbol';
+  const systemIcon = environment.platformIcon === 'windows' ? 'windows' : environment.platformIcon === 'docker' ? 'docker' : 'ubuntu';
+  const systemIconClass = environment.platformIcon === 'windows' ? 'windows-symbol' : environment.platformIcon === 'docker' ? 'docker-symbol' : 'ubuntu-symbol';
 
   return <article className="environment-card" data-environment-id={environment.id}>
     <div className="environment-main">
@@ -80,8 +80,8 @@ function EnvironmentCard({ environment }: { environment: EnvironmentCardModel })
       <div className="platform-detail">
         <span className={`platform-symbol ${systemIconClass}`}>
           <img
-            src={`${import.meta.env.BASE_URL}brands/${ubuntuOrWindowsIcon}.svg`}
-            alt={environment.platformIcon === 'windows' ? 'Windows' : 'Ubuntu'}
+            src={`${import.meta.env.BASE_URL}brands/${systemIcon}.svg`}
+            alt={systemIcon === 'windows' ? 'Windows' : systemIcon === 'docker' ? 'Docker' : 'Ubuntu'}
             width="32"
             height="32"
           />
@@ -204,7 +204,7 @@ export default function App() {
           </section>
 
           <section className="footprint-section">
-            <div className="section-heading"><div><h2>Infrastructure footprint</h2><p>The three hosts that make up the current monitoring lab</p></div><span>LAB TOPOLOGY</span></div>
+            <div className="section-heading"><div><h2>Infrastructure footprint</h2><p>The hosts and platforms that make up the current monitoring lab</p></div><span>LAB TOPOLOGY</span></div>
             <div className="environment-grid">
               {environmentCards.map(environment => (
                 <EnvironmentCard key={environment.id} environment={environment} />

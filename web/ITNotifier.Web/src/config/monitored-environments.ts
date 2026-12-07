@@ -57,4 +57,20 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
       { id: 'windows-exporter', name: 'Windows Exporter', kind: 'exporter' },
     ],
   },
+  {
+    id: 'docker-desktop',
+    monitorHost: 'Docker Desktop',
+    platform: 'Docker Desktop',
+    role: 'Container platform',
+    platformIcon: 'docker',
+    system: 'Docker Engine (Linux)',
+    systemDetail: 'Container runtime · Docker daemon metrics',
+    tag: 'DOCKER DESKTOP',
+    tagTone: 'docker-tag',
+    services: [
+      { id: 'docker-engine', name: 'Docker Engine Metrics', kind: 'exporter' },
+      { id: 'mongodb-exporter', name: 'MongoDB Exporter', kind: 'exporter' },
+      { id: 'mongodb', name: 'MongoDB 8', kind: 'database' },
+    ],
+  },
 ];
