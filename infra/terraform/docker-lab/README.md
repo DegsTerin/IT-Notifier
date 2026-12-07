@@ -165,12 +165,10 @@ Copy `terraform.tfvars.example` to `terraform.tfvars` in this directory. Keep th
 mongo_root_username_file = "/var/lib/it-notifier/mongodb-secrets/root_username"
 mongo_root_password_file = "/var/lib/it-notifier/mongodb-secrets/root_password"
 docker_host = "unix:///var/run/docker.sock"
-
-The exporter password file is read by the exporter container from:
-`/var/lib/it-notifier/mongodb-secrets/exporter_password`
-
-Do not add the exporter password to Terraform variables or commit it to source control.
 ```
+
+The exporter password file is read by the exporter container from
+`/var/lib/it-notifier/mongodb-secrets/exporter_password`. Do not add the exporter password to Terraform variables or commit it to source control.
 
 The Terraform module uses the Docker provider pinned to version `4.7.0`. Do not change the provider version as part of routine lab setup.
 
