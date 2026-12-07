@@ -197,22 +197,23 @@ The control node is Ubuntu on WSL 2. The project prefers SSH for both Linux and 
 
 ### Terraform
 
-Terraform is proposed as the Hyper-V Infrastructure as Code layer.
+Terraform is the intended cross-platform Infrastructure as Code control plane. It will use platform-specific providers instead of treating Hyper-V as the only managed environment.
 
-PR [#69](https://github.com/DegsTerin/IT-Notifier/pull/69) proposes:
-- Terraform CLI.
-- `windsorcli/hyperv` provider pinned to `0.6.0`.
-- SSH backend.
-- Read-only Hyper-V host and VM data sources.
-- GitHub Actions formatting and validation.
+| Platform | Intended Terraform use | State |
+|---|---|---|
+| Windows 11 / Hyper-V | Host, VM, virtual disk and virtual switch lifecycle through windsorcli/hyperv. | Read-only pilot live-validated on 6 December 2026; provider pinned to 0.6.0; PR #71 open |
+| WSL 2 | External resources only when exposed by a suitable provider. | Direct distribution and guest-service lifecycle not adopted |
+| Ubuntu Server guest | VM and virtual hardware through Hyper-V. | Guest configuration remains Ansible/native tooling |
+| Cloudflare | Supported account resources, named tunnels, DNS and access policies through cloudflare/cloudflare. | Future; Quick Tunnel remains process-managed |
+| GitHub | Repository settings, environments and supported Actions resources through integrations/github. | Optional future scope |
+| Docker Desktop | A dedicated disposable Ubuntu SSH container, provisioned by a validated Docker provider and configured by Ansible. | Planned; provider selection, container lifecycle, network path and SSH access are not yet implemented. Docker Compose remains the application deployment baseline. |
+| PostgreSQL / MySQL | Logical resources only if a repeatable lifecycle need is demonstrated. | Data migration and schema migrations remain native/database workflows |
 
-As of the reference date, PR #69 is open and not merged. The local WSL 2 environment reported that the Terraform CLI was not installed. Live validation against Windows 11 Enterprise remains pending. The proposal defines no managed resources, does not import existing infrastructure and does not run apply or destroy.
+The current Hyper-V configuration contains read-only data sources only. It defines no managed resources and does not import existing infrastructure. Terraform 1.17.3 formatting, provider initialisation, static validation and a live read-only plan through the pinned provider passed in WSL 2 on 6 December 2026. PR #71 remains open and unmerged. Do not describe other providers as configured or operational until their configuration and validation evidence exist.
 
-Terraform and Ansible have separate responsibilities:
-- Terraform: Hyper-V host-level infrastructure lifecycle after reviewed resource adoption.
-- Ansible: guest OS, packages, services, databases, exporters and monitoring configuration.
+Terraform owns infrastructure lifecycle where a provider is suitable. Ansible owns guest operating-system configuration, packages, services, databases, exporters and monitoring. Docker Compose owns application container deployment. Database-native tools own backup, restore, migration and data validation. Do not assign the same resource lifecycle to multiple tools.
 
-Do not infer that Terraform is already the source of truth for existing infrastructure.
+Provider versions must be pinned. Review provider maintenance, permissions, authentication, state handling and import behaviour before adoption.
 
 ## 9. Networking and remote access
 
@@ -264,7 +265,7 @@ Cloudflare Tunnel is a transport path. It does not replace API authentication or
 | Playwright | Chromium/WebKit mobile visual audit. | Used by workflow |
 | Ansible syntax check | Playbook syntax validation. | In use |
 | Ansible read-only audit | Collect infrastructure and database baseline. | In use |
-| Terraform fmt/validate | Proposed CI checks. | In PR #69; pending merge and execution |
+| Terraform fmt/validate | CI formatting and static validation. | Workflow passed for the previously validated PR #71 commit; rerun after these documentation updates |
 
 Current workflows:
 - `.github/workflows/deploy-pwa.yml`

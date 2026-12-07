@@ -126,7 +126,7 @@ This is the approved target, not a statement that every component is deployed.
 | Node.js Worker | Poll sources and process incident transitions independently of clients. | Approved; not implemented |
 | PostgreSQL application store | Persist incidents, transitions, preferences and notification work. | Planned for application; database migration is separate |
 | Cloudflare Quick Tunnel | Publish only the protected local API during initial development. | Selected; setup pending |
-| Terraform Hyper-V provider | Discover and later manage approved Hyper-V resources. | Proposed in open PR #69; live validation pending |
+| Terraform Hyper-V provider | Discover and later manage approved Hyper-V resources. | Read-only pilot live-validated on 6 December 2026; PR #71 remains open |
 
 ### 3.3. Monitoring and application flow
 
@@ -155,7 +155,7 @@ The detailed inventory, version notes and implementation states are maintained i
 | Monitoring | Prometheus, PromQL, Grafana, Loki | Existing lab |
 | Exporters | Node Exporter, Windows Exporter, PostgreSQL Exporter, MySQL Exporter | Existing/configured in lab |
 | Automation | Ansible, Inventory, Playbooks, Roles, Jinja2 templates, handlers | Existing automation |
-| Infrastructure as Code | Terraform and `windsorcli/hyperv` provider | Proposed in PR #69; not merged or live-validated |
+| Infrastructure as Code | Terraform with platform-specific providers | Cross-platform target; read-only Hyper-V pilot first |
 | Virtualisation | Hyper-V, WSL 2, Ubuntu Server and Ubuntu | Existing lab |
 | Networking | SSH, OpenSSH, virtual switches, NAT, firewall rules, port forwarding and routing | Lab configuration; details kept out of public inventory |
 | Connectivity | Cloudflare Quick Tunnel / Cloudflare Tunnel | Quick Tunnel selected; not yet configured |
@@ -210,6 +210,7 @@ The current lab uses the following logical environments:
 | Dell G3 3500 notebook with Windows 11 Enterprise | Physical Windows host, PowerShell, OpenSSH and Windows monitoring |
 | Ubuntu 24.04 on WSL 2 | Ansible control node and existing Prometheus, Grafana, Loki and database services |
 | Ubuntu Server 24.04 on Hyper-V | Remote Linux VM and database/exporter environment |
+| Docker Desktop Linux container | Planned disposable Ubuntu test target with SSH access, provisioned by Terraform and configured by Ansible; not the Docker Desktop internal VM |
 | iPhone 12 | Mobile PWA installation and visual/functional validation device |
 
 The exact host addresses, private SSH details, keys and credentials belong in local configuration or secret stores. They must not be committed to this public repository.
@@ -328,22 +329,33 @@ The repository's `ansible.cfg` enables SSH host-key checking. Read [Ansible-firs
 
 ### 11.2. Terraform
 
-Terraform is being introduced as a separate Infrastructure as Code layer for Hyper-V.
+Terraform is the project's cross-platform Infrastructure as Code control plane. It is intended to manage supported infrastructure resources across the Windows/Hyper-V host, Linux virtualisation layer, supported cloud services and selected GitHub resources. Each platform must use a suitable provider. A provider is adopted only after its compatibility, permissions, state behaviour and operational risks have been validated.
 
-PR [#69](https://github.com/DegsTerin/IT-Notifier/pull/69) is open and proposes the pinned `windsorcli/hyperv` provider. Its initial configuration uses read-only data sources. It defines no managed resources and does not import existing VMs or disks.
+The initial implementation is a read-only Hyper-V discovery pilot in infra/terraform/hyperv-lab/. It uses the pinned windsorcli/hyperv provider and reads host metadata and the existing Ubuntu VM state. It does not create, update, import or destroy resources.
 
-As of 6 December 2026:
-- PR #69 has not been merged.
-- The local WSL 2 environment reported that the Terraform CLI was not installed.
-- Live provider validation against Windows 11 Enterprise remains pending.
-- No `terraform apply` or `terraform destroy` has been run as part of the proposal.
+**Target coverage and boundaries:**
 
-The intended boundary is:
-- Terraform: Hyper-V infrastructure lifecycle, after safe resource adoption/import.
-- Ansible: guest operating-system configuration, packages, services, databases and monitoring.
-- Docker Compose: future application process deployment.
+| Environment / platform | Terraform responsibility | Boundary |
+|---|---|---|
+| Windows 11 Enterprise / Hyper-V | Hyper-V host resources, virtual machines, virtual disks and virtual switches through a validated provider. | Windows guest configuration, OpenSSH, firewall and services remain Ansible/PowerShell tasks. |
+| WSL 2 Ubuntu | Manage only external Windows/virtualisation resources if a suitable provider exposes them. | Direct WSL distribution lifecycle and Linux service configuration are not currently adopted by Terraform. Use supported Windows/WSL commands and Ansible. |
+| Ubuntu Server on Hyper-V | Manage the VM and its virtual hardware through Hyper-V. | Configure Ubuntu, packages, users, PostgreSQL, MySQL, exporters and monitoring with Ansible and native tools. |
+| Cloudflare | Future management of supported account resources, named tunnels, DNS and access policies through the Cloudflare provider. | The current temporary Quick Tunnel is process-based and is not a Terraform-managed named tunnel. No domain purchase is assumed. |
+| GitHub | Optional management of repository settings, environments, variables and supported Actions resources through the GitHub provider. | Application source changes and workflow execution remain Git/GitHub Actions responsibilities. |
+| Docker / application containers | Evaluate only if infrastructure-level container resources need Terraform ownership. | Docker Compose remains the approved application deployment interface. Do not manage the same containers with both tools. |
+| PostgreSQL / MySQL | Consider provider-managed logical resources only when a repeatable lifecycle need is demonstrated. | Database migration, backup, restore, schema evolution and data validation remain database-native workflows, Ansible and versioned migrations. SQL Server remains monitoring-only. |
 
-Do not run apply or destroy until provider access, state protection, resource adoption and the complete plan have been reviewed and explicitly approved. The proposed Terraform configuration and provider documentation are available in [PR #69](https://github.com/DegsTerin/IT-Notifier/pull/69).
+The target is broad infrastructure coverage, not forcing Terraform to configure every operating system or service. Terraform owns only resources that a provider can manage reliably. Ansible owns configuration inside managed hosts. Native tools own specialised operations such as database migration.
+
+**Current status as of 6 December 2026:**
+- Terraform CLI 1.17.3 is installed in WSL 2.
+- `terraform fmt -check -recursive infra/terraform`, provider initialisation with `-backend=false` and `terraform validate` passed.
+- The pinned `windsorcli/hyperv` 0.6.0 provider completed a live read-only plan over SSH to the Windows 11 Hyper-V host.
+- The plan discovered Hyper-V host metadata, 8 logical processors, approximately 16.96 GB of memory, and the running `lab-ubuntu-srv01` VM with IP addresses reported by Hyper-V integration services. Actual host and network details remain in the private inventory.
+- The pilot contains data sources only. No managed resources, import, apply or destroy have been run.
+- PR #71 is open and not merged. Additional providers, including Docker, remain candidates until separately configured and validated.
+
+See [Terraform infrastructure management](docs/TERRAFORM.md) for the provider strategy, environment matrix, staged adoption and safety rules.
 
 ## 12. CI/CD and quality checks
 
@@ -470,18 +482,18 @@ The backend and deployment directories remain planned. Do not create placeholder
 | WebSocket | Planned | Must be tested end to end |
 | Web Push and sound notification workflow | Pending | Platform-specific support and delivery need validation |
 | PostgreSQL/MySQL relocation | Audit/preparation | No cutover; preserve source instances |
-| Terraform Hyper-V | Proposed | PR #69 open; read-only initial design and live validation pending |
+| Terraform Hyper-V | Read-only pilot validated | PR #71 open; no managed resources or apply |
 
 ### Next engineering milestones
 
-1. Complete safe Terraform CLI/provider validation and review PR #69 separately.
-2. Finish the read-only database baseline and resolve the MySQL administrative audit access without resetting credentials.
-3. Prepare and verify database backups before any migration.
-4. Implement the Node.js API and Worker with PostgreSQL migrations and tests.
-5. Configure Quick Tunnel to a protected test API only.
-6. Connect the PWA to authenticated API snapshots and real-time updates.
-7. Implement and test supported notification delivery.
-8. Complete backup/restore, outage, restart and end-to-end acceptance tests.
+1. Complete the documentation review and technical validation of PR #71. Keep the PR open until the changes are reviewed and explicitly approved for merge.
+2. Design and document a reproducible lab network for Windows, WSL 2, Hyper-V and Docker Desktop. Define management, services and isolated test traffic before changing network settings.
+3. Evaluate and pin a suitable Terraform Docker provider. Provision a disposable Ubuntu Linux container in Docker Desktop, then use Ansible over SSH to configure and validate it. Do not attempt to SSH into Docker Desktop's internal managed VM.
+4. Resume the PostgreSQL and MySQL migration. Preserve both source databases until backup, restore, validation and cutover are separately approved.
+5. Implement the Node.js API and Worker with PostgreSQL migrations and tests.
+6. Configure Quick Tunnel to a protected test API only.
+7. Connect the PWA to authenticated API snapshots and real-time updates.
+8. Implement and test supported notification delivery, then complete backup/restore, outage, restart and end-to-end acceptance tests.
 
 A milestone is complete only when implementation, validation evidence, operational documentation and security review agree.
 
