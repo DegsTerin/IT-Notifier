@@ -1,6 +1,6 @@
 # Docker Desktop MongoDB lab
 
-**Status:** MongoDB and MongoDB Exporter are deployed in the Docker Desktop environment. MongoDB uses an internal Docker network and does not publish port 27017. The exporter is configured for Prometheus access through the WSL host gateway on TCP port 9216. Runtime, administrative authentication, exporter authentication and data-persistence checks have passed. Application-user, unauthorised-access and backup/restore tests remain pending.
+**Status:** MongoDB and MongoDB Exporter are deployed in the Docker Desktop environment. MongoDB uses an internal Docker network and does not publish port 27017. Docker Desktop port-publishing tests confirmed that WSL loopback (`127.0.0.1`) is reachable, while the WSL host gateway binding is not. The exporter is being changed to use `127.0.0.1:9216`; runtime publication and Prometheus scrape validation are pending. Administrative authentication, exporter authentication and data-persistence checks have passed. Application-user, unauthorised-access and backup/restore tests remain pending.
 
 ## Purpose
 
@@ -8,7 +8,7 @@ Provision an isolated MongoDB service and its Prometheus exporter on the Docker 
 
 Terraform manages the MongoDB and exporter images and containers, the internal Docker network, and the named volumes for database and configuration files. Ansible does not manage this Docker workload.
 
-Prometheus and Grafana remain central services in the WSL 2 Ubuntu distribution. The MongoDB exporter runs beside MongoDB in the Docker Desktop environment. Prometheus scrapes the exporter through the WSL host gateway.
+Prometheus and Grafana remain central services in the WSL 2 Ubuntu distribution. The MongoDB exporter runs beside MongoDB in the Docker Desktop environment. Prometheus scrapes the exporter through WSL loopback.
 
 ## Architecture and security
 
@@ -33,10 +33,10 @@ Prometheus and Grafana remain central services in the WSL 2 Ubuntu distribution.
 - Runs the exporter as UID 65535 with primary GID 2000.
 - Mounts the exporter password file read-only at /run/secrets/exporter_password.
 - Connects the exporter to MongoDB over the dedicated internal Docker network.
-- Publishes only exporter TCP port 9216, bound to the WSL host gateway address 172.24.112.1.
+- Publishes only exporter TCP port 9216, bound to WSL loopback address 127.0.0.1.
 - Does not publish MongoDB TCP port 27017.
 - Keeps the Docker network internal. The exporter port binding is the deliberate monitoring ingress from the WSL 2 Prometheus host.
-- Configures the Prometheus mongodb scrape job to use 172.24.112.1:9216 and the label monitor_host: "MongoDB - Docker Desktop".
+- Configures the Prometheus mongodb scrape job to use 127.0.0.1:9216 and the label monitor_host: "MongoDB - Docker Desktop".
 
 The official MongoDB image normally starts with elevated privileges and then switches to the `mongodb` account. That switch can discard supplementary group access needed for the secret files. The container therefore runs directly as UID 999 and primary GID 2000. The pinned image stores its MongoDB data directories with UID 999 ownership, so the database process can write to both Docker volumes.
 
@@ -226,8 +226,9 @@ The deployed environment passed the following checks:
 - The previous anonymous `/data/configdb` volume was retained and not removed.
 - The MongoDB exporter authenticated successfully and exposed `mongodb_up{cluster_role="mongod"} 1`.
 - The exporter container ran as UID 65535 and primary GID 2000.
-- A temporary Node Exporter test confirmed that publishing a container port specifically on `172.24.112.1` makes that service reachable from WSL 2.
-- The intended exporter endpoint is `172.24.112.1:9216`. The Terraform and Prometheus configuration changes for this endpoint have been validated locally, but have not yet been applied or reloaded.
+- A temporary Nginx test confirmed that Docker Desktop publishes container ports on WSL loopback (`127.0.0.1`).
+- Docker Desktop normalised an explicit bind to `172.24.112.1` to `127.0.0.1`; requests to `172.24.112.1` timed out.
+- The selected exporter endpoint is `127.0.0.1:9216`. The Terraform change and Prometheus scrape update are pending application.
 
 The new configuration volume was empty at the time of inspection, apart from its MongoDB-owned root directory. This is not treated as a failure.
 
@@ -235,7 +236,7 @@ Application-user permissions, unauthorised-access behaviour, and backup/restore 
 
 The MongoDB service endpoint for containers attached to the network is `it-notifier-mongodb-lab:27017` by default.
 
-The MongoDB exporter listens on TCP port `9216` inside the Docker network. Prometheus uses the WSL host gateway endpoint `172.24.112.1:9216`. Publish this port on that specific address, not on all host interfaces. Do not publish MongoDB port `27017`.
+The MongoDB exporter listens on TCP port `9216` inside the Docker network. Prometheus uses the WSL loopback endpoint `127.0.0.1:9216`. Bind the published port to loopback, not to all host interfaces. Do not publish MongoDB port `27017`.
 
 The Prometheus scrape job is:
 
@@ -243,7 +244,7 @@ The Prometheus scrape job is:
 - job_name: mongodb
   static_configs:
     - targets:
-        - "172.24.112.1:9216"
+        - "127.0.0.1:9216"
       labels:
         monitor_host: "MongoDB - Docker Desktop"
 ```
