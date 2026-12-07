@@ -21,7 +21,7 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     services: [
       { id: 'node-exporter', name: 'Node Exporter', kind: 'exporter', brandIcon: 'prometheus' },
       { id: 'postgresql', name: 'PostgreSQL', kind: 'database', brandIcon: 'postgresql' },
-      { id: 'postgresql-exporter', name: 'PostgreSQL Exporter', kind: 'exporter', brandIcon: 'postgresql' },
+      { id: 'postgresql-exporter', name: 'PostgreSQL Exporter', kind: 'exporter', brandIcon: 'prometheus' },
     ],
   },
   {
@@ -37,7 +37,7 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     services: [
       { id: 'grafana-api', name: 'Grafana API', kind: 'api', brandIcon: 'grafana' },
       { id: 'mysql', name: 'MySQL', kind: 'database', brandIcon: 'mysql' },
-      { id: 'mysql-exporter', name: 'MySQL Exporter', kind: 'exporter', brandIcon: 'mysql' },
+      { id: 'mysql-exporter', name: 'MySQL Exporter', kind: 'exporter', brandIcon: 'prometheus' },
       { id: 'node-exporter', name: 'Node Exporter', kind: 'exporter', brandIcon: 'prometheus' },
       { id: 'prometheus-api', name: 'Prometheus API', kind: 'api', brandIcon: 'prometheus' },
     ],
@@ -54,7 +54,7 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     tagTone: 'windows-tag',
     services: [
       { id: 'mssql-server', name: 'Microsoft SQL Server', kind: 'database', brandIcon: 'sqlserver' },
-      { id: 'windows-exporter', name: 'Windows Exporter', kind: 'exporter', brandIcon: 'windows' },
+      { id: 'windows-exporter', name: 'Windows Exporter', kind: 'exporter', brandIcon: 'prometheus' },
     ],
   },
   {
@@ -68,9 +68,9 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     tag: 'DOCKER ENGINE',
     tagTone: 'docker-tag',
     services: [
-      { id: 'docker-engine', name: 'Docker Engine Metrics', kind: 'exporter', brandIcon: 'docker' },
-      { id: 'mongodb-exporter', name: 'MongoDB Exporter', kind: 'exporter', brandIcon: 'mongodb' },
-      { id: 'mongodb', name: 'MongoDB 8', kind: 'database', brandIcon: 'mongodb' },
+      { id: 'docker-engine', name: 'Docker Engine Metrics', kind: 'exporter', brandIcon: 'prometheus' },
+      { id: 'mongodb-exporter', name: 'MongoDB Exporter', kind: 'exporter', brandIcon: 'prometheus' },
+      { id: 'mongodb', name: 'MongoDB', kind: 'database', brandIcon: 'mongodb' },
     ],
   },
 ];
