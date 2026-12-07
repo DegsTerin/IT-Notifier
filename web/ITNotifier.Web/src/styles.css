@@ -112,7 +112,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .section-heading p{margin:4px 0 0;color:var(--secondary);font-size:11px}
 .section-heading>span{color:var(--muted);font-size:9px;font-weight:800;white-space:nowrap}
 .environment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px;align-items:stretch}
-.environment-card{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(88px,.9fr);min-width:0;padding:17px;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
+.environment-card{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);min-width:0;padding:17px;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
 .environment-main{display:flex;min-width:0;flex-direction:column;align-items:flex-start}
 .environment-title{display:flex;align-items:center;gap:11px;min-width:0}
 .environment-title>span:last-child,.platform-detail>span:last-child{display:flex;min-width:0;flex-direction:column}
@@ -191,8 +191,6 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
   .application-toolbar{grid-template-columns:210px minmax(350px,1fr) auto;gap:12px;padding:0 16px}
   .sidebar{flex-basis:244px;width:244px}
   .main-content{padding-right:24px;padding-left:24px}
-  .environment-card{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px}
-  .service-list{margin:0;padding:10px 0 0;border-top:1px solid var(--border);border-left:0}
 }
 @media(max-width:1120px){
   .application-shell{grid-template-rows:auto minmax(0,1fr) 42px}
