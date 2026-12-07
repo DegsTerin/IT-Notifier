@@ -1,12 +1,14 @@
 # Docker Desktop MongoDB lab
 
-**Status:** MongoDB lab deployed and operational. Terraform manages the container, image, internal network and two protected named volumes. Runtime, authentication and data-persistence checks passed. Application-user, unauthorised-access and backup/restore tests remain pending.
+**Status:** MongoDB and MongoDB Exporter are deployed in the Docker Desktop environment. MongoDB uses an internal Docker network and does not publish port 27017. The exporter is configured for Prometheus access through the WSL host gateway on TCP port 9216. Runtime, administrative authentication, exporter authentication and data-persistence checks have passed. Application-user, unauthorised-access and backup/restore tests remain pending.
 
 ## Purpose
 
-Provision one isolated MongoDB service on the Docker Desktop Linux engine. The service is separate from the disposable Ubuntu SSH/Ansible target.
+Provision an isolated MongoDB service and its Prometheus exporter on the Docker Desktop Linux engine. The service is separate from the disposable Ubuntu SSH/Ansible target.
 
-Terraform manages the MongoDB image, container, internal Docker network and named volumes for database and configuration files. Ansible does not manage the MongoDB container lifecycle.
+Terraform manages the MongoDB and exporter images and containers, the internal Docker network, and the named volumes for database and configuration files. Ansible does not manage this Docker workload.
+
+Prometheus and Grafana remain central services in the WSL 2 Ubuntu distribution. The MongoDB exporter runs beside MongoDB in the Docker Desktop environment. Prometheus scrapes the exporter through the WSL host gateway.
 
 ## Architecture and security
 
@@ -27,6 +29,14 @@ Terraform manages the MongoDB image, container, internal Docker network and name
 - Protects both named volumes with Terraform `prevent_destroy`.
 - Keeps both named volumes when the container is destroyed.
 - Does not configure a public route or Cloudflare Tunnel.
+- Builds the MongoDB exporter image locally from the version-pinned Percona MongoDB exporter binary (0.55.0) and the repository's exporter/ build context.
+- Runs the exporter as UID 65535 with primary GID 2000.
+- Mounts the exporter password file read-only at /run/secrets/exporter_password.
+- Connects the exporter to MongoDB over the dedicated internal Docker network.
+- Publishes only exporter TCP port 9216, bound to the WSL host gateway address 172.24.112.1.
+- Does not publish MongoDB TCP port 27017.
+- Keeps the Docker network internal. The exporter port binding is the deliberate monitoring ingress from the WSL 2 Prometheus host.
+- Configures the Prometheus mongodb scrape job to use 172.24.112.1:9216 and the label monitor_host: "MongoDB - Docker Desktop".
 
 The official MongoDB image normally starts with elevated privileges and then switches to the `mongodb` account. That switch can discard supplementary group access needed for the secret files. The container therefore runs directly as UID 999 and primary GID 2000. The pinned image stores its MongoDB data directories with UID 999 ownership, so the database process can write to both Docker volumes.
 
@@ -94,10 +104,22 @@ sudo install -o root -g 2000 -m 640 \
   "$STAGING_DIR/root_password" \
   /var/lib/it-notifier/mongodb-secrets/root_password
 
+# Install the exporter credential separately.
+# It must match the password of the dedicated MongoDB monitoring user.
+read -rsp "MongoDB exporter user password: " EXPORTER_PASSWORD
+printf '\n'
+printf '%s' "$EXPORTER_PASSWORD" > "$STAGING_DIR/exporter_password"
+unset EXPORTER_PASSWORD
+
+sudo install -o root -g 2000 -m 640 \
+  "$STAGING_DIR/exporter_password" \
+  /var/lib/it-notifier/mongodb-secrets/exporter_password
+
 sudo stat -c '%A %a %u:%g %n' \
   /var/lib/it-notifier/mongodb-secrets \
   /var/lib/it-notifier/mongodb-secrets/root_username \
-  /var/lib/it-notifier/mongodb-secrets/root_password
+  /var/lib/it-notifier/mongodb-secrets/root_password \
+  /var/lib/it-notifier/mongodb-secrets/exporter_password
 ```
 
 Expected ownership and permissions:
@@ -107,6 +129,7 @@ Expected ownership and permissions:
 | `/var/lib/it-notifier/mongodb-secrets` | `root:2000` | `750` |
 | `root_username` | `root:2000` | `640` |
 | `root_password` | `root:2000` | `640` |
+| `exporter_password` | `root:2000` | `640` |
 
 Do not display, paste or commit the password. Do not place real credentials in `terraform.tfvars`, source control, command-line arguments or Terraform state.
 
@@ -142,6 +165,11 @@ Copy `terraform.tfvars.example` to `terraform.tfvars` in this directory. Keep th
 mongo_root_username_file = "/var/lib/it-notifier/mongodb-secrets/root_username"
 mongo_root_password_file = "/var/lib/it-notifier/mongodb-secrets/root_password"
 docker_host = "unix:///var/run/docker.sock"
+
+The exporter password file is read by the exporter container from:
+`/var/lib/it-notifier/mongodb-secrets/exporter_password`
+
+Do not add the exporter password to Terraform variables or commit it to source control.
 ```
 
 The Terraform module uses the Docker provider pinned to version `4.7.0`. Do not change the provider version as part of routine lab setup.
@@ -198,12 +226,31 @@ The deployed environment passed the following checks:
 - Both named volumes are managed by Terraform and protected by `prevent_destroy`.
 - A test document remained available after both a container restart and container recreation.
 - The previous anonymous `/data/configdb` volume was retained and not removed.
+- The MongoDB exporter authenticated successfully and exposed `mongodb_up{cluster_role="mongod"} 1`.
+- The exporter container ran as UID 65535 and primary GID 2000.
+- A temporary Node Exporter test confirmed that publishing a container port specifically on `172.24.112.1` makes that service reachable from WSL 2.
+- The intended exporter endpoint is `172.24.112.1:9216`. The Terraform and Prometheus configuration changes for this endpoint have been validated locally, but have not yet been applied or reloaded.
 
 The new configuration volume was empty at the time of inspection, apart from its MongoDB-owned root directory. This is not treated as a failure.
 
 Application-user permissions, unauthorised-access behaviour, and backup/restore have not yet been validated. Complete those checks before using the service for useful data.
 
 The MongoDB service endpoint for containers attached to the network is `it-notifier-mongodb-lab:27017` by default.
+
+The MongoDB exporter listens on TCP port `9216` inside the Docker network. Prometheus uses the WSL host gateway endpoint `172.24.112.1:9216`. Publish this port on that specific address, not on all host interfaces. Do not publish MongoDB port `27017`.
+
+The Prometheus scrape job is:
+
+```yaml
+- job_name: mongodb
+  static_configs:
+    - targets:
+        - "172.24.112.1:9216"
+      labels:
+        monitor_host: "MongoDB - Docker Desktop"
+```
+
+After the Terraform change is applied and the Prometheus configuration is reloaded, verify the target in Prometheus. A valid configuration file alone does not prove that the scrape target is active.
 
 ## Destruction and data retention
 
