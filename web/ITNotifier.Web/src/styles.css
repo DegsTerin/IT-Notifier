@@ -111,8 +111,8 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .section-heading h2{margin:0;color:var(--text);font-size:16px;font-weight:650}
 .section-heading p{margin:4px 0 0;color:var(--secondary);font-size:11px}
 .section-heading>span{color:var(--muted);font-size:9px;font-weight:800;white-space:nowrap}
-.environment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:8px;align-items:stretch}
-.environment-card{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;padding:17px;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
+.environment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px;align-items:stretch}
+.environment-card{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(88px,.9fr);min-width:0;padding:17px;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
 .environment-main{display:flex;min-width:0;flex-direction:column;align-items:flex-start}
 .environment-title{display:flex;align-items:center;gap:11px;min-width:0}
 .environment-title>span:last-child,.platform-detail>span:last-child{display:flex;min-width:0;flex-direction:column}
@@ -134,7 +134,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .windows-tag{background:#183754;color:#A7D8FF}
 .environment-main>.status-badge{margin-top:8px;padding:5px 8px;border-radius:6px;font-size:8px}
 .environment-detail{margin:5px 0 0 1px;color:var(--muted);font-size:9px;line-height:1.45}
-.service-list{display:flex;min-width:0;flex-direction:column;justify-content:center;margin:0;padding:10px 0 0;border-top:1px solid var(--border)}
+.service-list{display:flex;min-width:0;flex-direction:column;justify-content:center;margin:0 0 0 12px;padding:0 0 0 12px;border-left:1px solid var(--border)}
 .service-list strong{margin-bottom:5px;color:var(--muted);font-size:8px;font-weight:800}
 .service-status-list{display:grid;gap:7px}
 .service-status-row{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--secondary);font-size:9px;line-height:1.4}
