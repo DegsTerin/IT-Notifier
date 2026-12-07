@@ -60,13 +60,11 @@ export function buildEnvironmentCards(
       definition.monitorHost,
     );
 
-    const configuredServices = definition.services.map((service) =>
-      {
-        ...(findServiceState(liveEnvironment, service.id, service.name) ??
-          makeUnknownService(service.id, service.name)),
-        brandIcon: service.brandIcon,
-      },
-    );
+    const configuredServices = definition.services.map((service) => ({
+      ...(findServiceState(liveEnvironment, service.id, service.name) ??
+        makeUnknownService(service.id, service.name)),
+      brandIcon: service.brandIcon,
+    }));
 
     const configuredIds = new Set(configuredServices.map((service) =>
       service.id ?? normaliseKey(service.name),

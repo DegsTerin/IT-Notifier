@@ -81,7 +81,7 @@ function EnvironmentCard({ environment }: { environment: EnvironmentCardModel })
         <span className={`platform-symbol ${systemIconClass}`}>
           <img
             src={`${import.meta.env.BASE_URL}brands/${systemIcon}.svg`}
-            alt={systemIcon === 'windows' ? 'Windows' : systemIcon === 'docker' ? 'Docker' : 'Ubuntu'}
+            alt={systemIcon === 'windows' ? 'Windows' : 'Ubuntu'}
             width="32"
             height="32"
           />
