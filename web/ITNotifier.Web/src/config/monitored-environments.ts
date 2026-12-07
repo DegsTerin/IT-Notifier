@@ -38,7 +38,7 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
       { id: 'grafana-api', name: 'Grafana API', kind: 'api', brandIcon: 'grafana' },
       { id: 'mysql', name: 'MySQL', kind: 'database', brandIcon: 'mysql' },
       { id: 'mysql-exporter', name: 'MySQL Exporter', kind: 'exporter', brandIcon: 'mysql' },
-      { id: 'node-exporter', name: 'Node Exporter', kind: 'exporter' },
+      { id: 'node-exporter', name: 'Node Exporter', kind: 'exporter', brandIcon: 'prometheus' },
       { id: 'prometheus-api', name: 'Prometheus API', kind: 'api', brandIcon: 'prometheus' },
     ],
   },
