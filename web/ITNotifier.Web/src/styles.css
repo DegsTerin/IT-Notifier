@@ -112,7 +112,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .section-heading p{margin:4px 0 0;color:var(--secondary);font-size:11px}
 .section-heading>span{color:var(--muted);font-size:9px;font-weight:800;white-space:nowrap}
 .environment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px;align-items:stretch}
-.environment-card{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);min-width:0;padding:17px;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
+.environment-card{display:grid;grid-template-columns:minmax(0,1fr) fit-content(58%);min-width:0;padding:17px;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
 .environment-main{display:flex;min-width:0;flex-direction:column;align-items:flex-start}
 .environment-title{display:flex;align-items:center;gap:11px;min-width:0}
 .environment-title>span:last-child,.platform-detail>span:last-child{display:flex;min-width:0;flex-direction:column}
