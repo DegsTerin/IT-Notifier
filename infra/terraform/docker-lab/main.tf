@@ -40,6 +40,13 @@ resource "docker_image" "mongodb_exporter" {
   name         = "it-notifier/mongodb-exporter:0.55.0"
   keep_locally = true
 
+  triggers = {
+    exporter_context_sha256 = sha256(join("", [
+      for file in sort(fileset(path.module, "exporter/**")) :
+      filesha256("${path.module}/${file}")
+    ]))
+  }
+
   build {
     context    = "${path.module}/exporter"
     dockerfile = "Dockerfile"
