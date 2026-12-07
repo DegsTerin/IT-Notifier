@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Container platform">
+  <rect x="8" y="12" width="48" height="40" rx="7" fill="#2496ED"/>
+  <g fill="#fff">
+    <rect x="16" y="20" width="9" height="9" rx="1"/>
+    <rect x="28" y="20" width="9" height="9" rx="1"/>
+    <rect x="40" y="20" width="9" height="9" rx="1"/>
+    <rect x="16" y="32" width="9" height="9" rx="1"/>
+    <rect x="28" y="32" width="9" height="9" rx="1"/>
+    <rect x="40" y="32" width="9" height="9" rx="1"/>
+  </g>
+</svg>
