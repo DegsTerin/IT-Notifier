@@ -121,6 +121,43 @@
           "detail": "Waiting for backend configuration."
         }
       ]
+    },
+    {
+      "id": "docker-desktop",
+      "monitorHost": "Docker Desktop",
+      "status": "UNKNOWN",
+      "targetCount": 0,
+      "healthyTargetCount": 0,
+      "detail": "Waiting for backend configuration.",
+      "services": [
+        {
+          "id": "docker-engine",
+          "name": "Docker Engine Metrics",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        },
+        {
+          "id": "mongodb-exporter",
+          "name": "MongoDB Exporter",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        },
+        {
+          "id": "mongodb",
+          "name": "MongoDB 8",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        }
+      ]
     }
   ]
 }

@@ -55,7 +55,7 @@ The goal is to provide one PWA-based IT-Notifier experience across Windows, iOS,
 
 The project is also a full-stack learning project. TypeScript is the primary language across the frontend and backend. Python is optional and must only be added when a specific task demonstrates a need.
 
-The monitoring scope is fixed to the functionality already present in the maintained WPF MVP. Do not add new monitoring sources, exporters, databases, network devices or alert classes as part of this migration.
+The monitoring scope is based on the maintained WPF MVP plus explicitly approved lab additions. The Docker Desktop Linux engine and its MongoDB 8 service are approved additions to the PWA Infrastructure footprint. Do not add further monitoring sources, exporters, databases, network devices or alert classes without separate approval.
 
 The WPF application, shared C# core, tests, Windows CI workflow and validation evidence are archived under `archive/wpf/`. The archived source is for historical reference only. No new WPF or Tauri client is planned.
 
@@ -76,7 +76,7 @@ Do not claim native Windows tray, hide-to-tray or arbitrary background audio par
 
 ## 2.2. Scope boundary
 
-The migration changes the client and backend architecture. It does not expand monitoring coverage. Prometheus, Grafana, Loki, exporters, Ansible roles and current scrape jobs remain the existing monitoring platform unless a separate approved task requires a change.
+The migration changes the client and backend architecture. The approved Docker Desktop Linux engine and MongoDB 8 lab are an explicit extension of the PWA footprint. Other monitoring coverage remains unchanged. Prometheus, Grafana, Loki, exporters, Ansible roles and current scrape jobs remain the existing monitoring platform unless a separate approved task requires a change.
 
 # 3. Current and target architecture
 
