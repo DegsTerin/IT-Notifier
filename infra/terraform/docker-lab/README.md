@@ -1,12 +1,12 @@
 # Docker Desktop MongoDB lab
 
-**Status:** Configuration created. Temporary MongoDB runtime and secret-isolation tests passed. No Terraform plan or apply has been performed. No persistent MongoDB Docker resources have been created.
+**Status:** MongoDB lab deployed and operational. Terraform manages the container, image, internal network and two protected named volumes. Runtime, authentication and data-persistence checks passed. Application-user, unauthorised-access and backup/restore tests remain pending.
 
 ## Purpose
 
 Provision one isolated MongoDB service on the Docker Desktop Linux engine. The service is separate from the disposable Ubuntu SSH/Ansible target.
 
-Terraform manages the MongoDB image, container, internal Docker network and named data volume. Ansible does not manage the MongoDB container lifecycle.
+Terraform manages the MongoDB image, container, internal Docker network and named volumes for database and configuration files. Ansible does not manage the MongoDB container lifecycle.
 
 ## Architecture and security
 
@@ -20,13 +20,15 @@ Terraform manages the MongoDB image, container, internal Docker network and name
 - Mounts the secret files read-only at `/run/secrets/`.
 - Uses a dedicated internal Docker bridge network.
 - Does not publish TCP port 27017 to the Windows host or LAN.
-- Persists database files in a Docker-managed named volume.
+- Persists database files in a dedicated named volume mounted at `/data/db`.
+- Persists configuration files in a dedicated named volume mounted at `/data/configdb`.
 - Does not bind-mount MongoDB database files from the Windows filesystem.
 - Applies a 1 GB memory limit and a 1 CPU limit by default.
-- Keeps the named volume when the container is destroyed.
+- Protects both named volumes with Terraform `prevent_destroy`.
+- Keeps both named volumes when the container is destroyed.
 - Does not configure a public route or Cloudflare Tunnel.
 
-The official MongoDB image normally starts with elevated privileges and then switches to the `mongodb` account. That switch can discard supplementary group access needed for the secret files. The container therefore runs directly as UID 999 and primary GID 2000. The pinned image stores its MongoDB data directories with UID 999 ownership, so the database process can write to the Docker volume.
+The official MongoDB image normally starts with elevated privileges and then switches to the `mongodb` account. That switch can discard supplementary group access needed for the secret files. The container therefore runs directly as UID 999 and primary GID 2000. The pinned image stores its MongoDB data directories with UID 999 ownership, so the database process can write to both Docker volumes.
 
 GID 2000 does not need a named group inside the container. It must remain unused by named groups in the WSL distribution and must be reserved for this purpose. The local Prometheus account uses UID 999 and GID 989. The different primary group prevents that account from reading the secret files.
 
@@ -163,7 +165,7 @@ terraform plan -input=false -out=tfplan
 terraform show tfplan
 ```
 
-The plan must create only the dedicated MongoDB network, named volume, image and container. It must not change existing Hyper-V, WSL 2, Windows networking or monitoring resources.
+The plan must create only the dedicated MongoDB network, two named volumes, image and container. It must preserve the existing database volume and must not change existing Hyper-V, WSL 2, Windows networking or monitoring resources.
 
 Do not run `terraform apply` until the Docker preflight, plan and resource names have been reviewed and explicitly approved.
 
@@ -182,15 +184,34 @@ After an approved apply:
 9. Confirm the test data remains available.
 10. Test a backup and restore before storing useful data.
 
+### Validation completed
+
+The deployed environment passed the following checks:
+
+- Terraform created the MongoDB container, image, internal network and two named volumes.
+- The container reached the `healthy` state after creation and recreation.
+- MongoDB administrative authentication and the `ping` command succeeded.
+- TCP port 27017 was not published on the host.
+- The container ran as UID 999 and primary GID 2000.
+- The configured memory and CPU limits were 1 GiB and 1 CPU.
+- The database volume at `/data/db` and configuration volume at `/data/configdb` were mounted read-write.
+- Both named volumes are managed by Terraform and protected by `prevent_destroy`.
+- A test document remained available after both a container restart and container recreation.
+- The previous anonymous `/data/configdb` volume was retained and not removed.
+
+The new configuration volume was empty at the time of inspection, apart from its MongoDB-owned root directory. This is not treated as a failure.
+
+Application-user permissions, unauthorised-access behaviour, and backup/restore have not yet been validated. Complete those checks before using the service for useful data.
+
 The MongoDB service endpoint for containers attached to the network is `it-notifier-mongodb-lab:27017` by default.
 
 ## Destruction and data retention
 
-The MongoDB data volume uses Terraform's `prevent_destroy` lifecycle rule. Terraform must not destroy or replace this volume while the protection is active.
+Both MongoDB volumes use Terraform's `prevent_destroy` lifecycle rule. Terraform must not destroy or replace either volume while the protection is active.
 
-Destroying the MongoDB container does not remove the named data volume. The container is configured with `remove_volumes = false`. The image resource and Docker network have separate lifecycles.
+Destroying the MongoDB container does not remove the named volumes. The container is configured with `remove_volumes = false`. The image resource and Docker network have separate lifecycles.
 
-Do not remove the named volume until the data is backed up or confirmed disposable. Any intentional volume deletion requires a separate review, a verified backup or confirmation that the data is disposable, and explicit authorisation.
+An anonymous `/data/configdb` volume created by an earlier container instance is not managed by Terraform. It must be retained until its status and any need for manual cleanup have been reviewed. Do not remove either named volume until the data is backed up or confirmed disposable. Any intentional volume deletion requires a separate review, a verified backup or confirmation that the data is disposable, and explicit authorisation.
 
 Never use broad Docker prune commands as a cleanup shortcut.
 

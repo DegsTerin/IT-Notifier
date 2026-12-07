@@ -18,6 +18,11 @@ output "mongodb_volume_name" {
   value       = docker_volume.mongodb_data.name
 }
 
+output "mongodb_config_volume_name" {
+  description = "Named Docker volume containing MongoDB configuration files."
+  value       = docker_volume.mongodb_config.name
+}
+
 output "mongodb_connection_endpoint" {
   description = "Internal endpoint for clients attached to the MongoDB Docker network."
   value       = "${docker_container.mongodb.name}:27017"

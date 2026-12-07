@@ -17,6 +17,14 @@ resource "docker_volume" "mongodb_data" {
   }
 }
 
+resource "docker_volume" "mongodb_config" {
+  name = "${var.mongo_volume_name}-config"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 resource "docker_image" "mongodb" {
   name         = var.mongo_image
   keep_locally = true
@@ -45,6 +53,11 @@ resource "docker_container" "mongodb" {
   volumes {
     volume_name    = docker_volume.mongodb_data.name
     container_path = "/data/db"
+  }
+
+  volumes {
+    volume_name    = docker_volume.mongodb_config.name
+    container_path = "/data/configdb"
   }
 
   volumes {
