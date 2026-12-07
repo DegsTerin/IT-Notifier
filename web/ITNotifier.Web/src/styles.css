@@ -111,7 +111,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .section-heading h2{margin:0;color:var(--text);font-size:16px;font-weight:650}
 .section-heading p{margin:4px 0 0;color:var(--secondary);font-size:11px}
 .section-heading>span{color:var(--muted);font-size:9px;font-weight:800;white-space:nowrap}
-.environment-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.environment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px;align-items:stretch}
 .environment-card{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(88px,.9fr);min-width:0;padding:17px;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
 .environment-main{display:flex;min-width:0;flex-direction:column;align-items:flex-start}
 .environment-title{display:flex;align-items:center;gap:11px;min-width:0}
@@ -187,11 +187,12 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .toast svg{flex:0 0 auto;color:var(--warning)}
 .toast button{margin-left:8px;border:0;background:transparent;color:var(--muted);font-size:18px}
 @media(max-width:1380px){
-  .environment-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .environment-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
   .application-toolbar{grid-template-columns:210px minmax(350px,1fr) auto;gap:12px;padding:0 16px}
   .sidebar{flex-basis:244px;width:244px}
   .main-content{padding-right:24px;padding-left:24px}
-  .environment-card{grid-template-columns:minmax(0,1fr) minmax(78px,.75fr);padding:14px}
+  .environment-card{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px}
+  .service-list{margin:0;padding:10px 0 0;border-top:1px solid var(--border);border-left:0}
 }
 @media(max-width:1120px){
   .application-shell{grid-template-rows:auto minmax(0,1fr) 42px}
@@ -200,8 +201,9 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
   .health-copy strong{font-size:13px}
   .health-copy small{max-width:220px}
   .sidebar{flex-basis:220px;width:220px;padding-right:14px;padding-left:14px}
-  .environment-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .environment-card{grid-template-columns:minmax(0,1.1fr) minmax(140px,.9fr)}
+  .environment-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+  .environment-card{grid-template-columns:minmax(0,1fr);gap:12px}
+  .service-list{margin:0;padding:10px 0 0;border-top:1px solid var(--border);border-left:0}
 }
 @media(max-width:820px){
   .application-toolbar{grid-template-columns:1fr auto;gap:10px;padding:10px 14px}
