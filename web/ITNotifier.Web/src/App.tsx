@@ -128,9 +128,7 @@ export default function App() {
   const [notice, setNotice] = useState('');
   // Backend integration point: supply the latest MonitoringSnapshot here when the API is available.
   const monitoringSnapshot: MonitoringSnapshot | null = null;
-  const environmentCards = [...buildEnvironmentCards(monitoringSnapshot)].sort((left, right) =>
-    left.platform.localeCompare(right.platform, 'en-GB', { sensitivity: 'base' }),
-  );
+  const environmentCards = buildEnvironmentCards(monitoringSnapshot);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
