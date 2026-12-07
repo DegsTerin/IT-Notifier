@@ -6,7 +6,7 @@
 
 Provision an isolated MongoDB service and its Prometheus exporter on the Docker Desktop Linux engine. The service is separate from the disposable Ubuntu SSH/Ansible target.
 
-Terraform manages the MongoDB and exporter images and containers, the internal Docker network, and the named volumes for database and configuration files. Ansible does not manage this Docker workload.
+Terraform manages the MongoDB and exporter images and containers, the dedicated internal MongoDB network, the exporter-only bridge network, and the named volumes for database and configuration files. Ansible does not manage this Docker workload.
 
 Prometheus and Grafana remain central services in the WSL 2 Ubuntu distribution. The MongoDB exporter runs beside MongoDB in the Docker Desktop environment. Prometheus scrapes the exporter through WSL loopback.
 
@@ -32,10 +32,11 @@ Prometheus and Grafana remain central services in the WSL 2 Ubuntu distribution.
 - Builds the MongoDB exporter image locally from the version-pinned Percona MongoDB exporter binary (0.55.0) and the repository's exporter/ build context.
 - Runs the exporter as UID 65535 with primary GID 2000.
 - Mounts the exporter password file read-only at /run/secrets/exporter_password.
-- Connects the exporter to MongoDB over the dedicated internal Docker network.
+- Connects the exporter to the dedicated internal MongoDB network and to a separate, non-internal bridge network used only for port publication.
+- Attaches the exporter to the publishable bridge before the internal network. Docker Desktop does not publish ports for containers attached only to an internal network.
 - Publishes only exporter TCP port 9216, bound to WSL loopback address 127.0.0.1.
-- Does not publish MongoDB TCP port 27017.
-- Keeps the Docker network internal. The exporter port binding is the deliberate monitoring ingress from the WSL 2 Prometheus host.
+- Does not publish MongoDB TCP port 27017. MongoDB remains attached only to the internal network.
+- Keeps the exporter-only bridge network separate from MongoDB. The loopback-only exporter port is the deliberate monitoring ingress from the WSL 2 Prometheus host.
 - Configures the Prometheus mongodb scrape job to use 127.0.0.1:9216 and the label monitor_host: "MongoDB - Docker Desktop".
 
 The official MongoDB image normally starts with elevated privileges and then switches to the `mongodb` account. That switch can discard supplementary group access needed for the secret files. The container therefore runs directly as UID 999 and primary GID 2000. The pinned image stores its MongoDB data directories with UID 999 ownership, so the database process can write to both Docker volumes.
@@ -226,9 +227,10 @@ The deployed environment passed the following checks:
 - The previous anonymous `/data/configdb` volume was retained and not removed.
 - The MongoDB exporter authenticated successfully and exposed `mongodb_up{cluster_role="mongod"} 1`.
 - The exporter container ran as UID 65535 and primary GID 2000.
-- A temporary Nginx test confirmed that Docker Desktop publishes container ports on WSL loopback (`127.0.0.1`).
-- Docker Desktop normalised an explicit bind to `172.24.112.1` to `127.0.0.1`; requests to `172.24.112.1` timed out.
-- The selected exporter endpoint is `127.0.0.1:9216`. The Terraform change and Prometheus scrape update are pending application.
+- A temporary Nginx test confirmed that Docker Desktop publishes container ports on WSL loopback (`127.0.0.1`) when attached to the default bridge network.
+- Docker Desktop did not publish ports for containers attached only to an internal network, even when the configured host binding was correct.
+- A second temporary Nginx test confirmed that port publication remains active when a container is created on the default bridge and then connected to the internal network.
+- The exporter Terraform configuration now uses a dedicated exporter-only bridge network and the internal MongoDB network. Runtime publication and Prometheus scrape validation remain pending.
 
 The new configuration volume was empty at the time of inspection, apart from its MongoDB-owned root directory. This is not treated as a failure.
 
