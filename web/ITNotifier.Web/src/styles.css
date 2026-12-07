@@ -1447,19 +1447,23 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 }
 
 
-/* Keep service status below its name at every viewport width. */
+/* Keep service names and status badges together when space allows.
+   Move the badge to the next line only when both items cannot fit. */
 .service-status-row {
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  align-items: start;
-  gap: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
 }
 
 .service-status-row > .service-name {
-  width: 100%;
+  width: auto;
+  min-width: 0;
+  flex: 1 1 max-content;
 }
 
 .service-status-row > .status-badge {
-  grid-column: 1;
-  justify-self: start;
+  flex: 0 0 auto;
+  margin-left: auto;
 }
