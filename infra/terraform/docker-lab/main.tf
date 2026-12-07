@@ -26,6 +26,7 @@ resource "docker_container" "mongodb" {
   name    = var.mongo_container_name
   image   = docker_image.mongodb.image_id
   restart = "unless-stopped"
+  user    = "999:2000"
 
   must_run    = true
   memory      = var.mongo_memory_mb

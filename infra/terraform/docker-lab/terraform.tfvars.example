@@ -1,6 +1,6 @@
 # Configure these paths to local files. Do not commit the actual secret files.
-mongo_root_username_file = "~/.config/it-notifier/mongodb/root_username"
-mongo_root_password_file = "~/.config/it-notifier/mongodb/root_password"
+mongo_root_username_file = "/var/lib/it-notifier/mongodb-secrets/root_username"
+mongo_root_password_file = "/var/lib/it-notifier/mongodb-secrets/root_password"
 
 # Use the Docker Desktop socket exposed to the WSL 2 distribution.
 docker_host = "unix:///var/run/docker.sock"
