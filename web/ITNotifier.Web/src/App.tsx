@@ -62,7 +62,7 @@ function EmptyState({ icon, title, description }: { icon: string; title: string;
 }
 
 function EnvironmentCard({ environment }: { environment: EnvironmentCardModel }) {
-  const ubuntuOrWindowsIcon = environment.platformIcon === 'windows' ? 'windows' : 'ubuntu';
+  const systemIcon = environment.platformIcon === 'windows' ? 'windows' : 'ubuntu';
   const systemIconClass = environment.platformIcon === 'windows' ? 'windows-symbol' : 'ubuntu-symbol';
 
   return <article className="environment-card" data-environment-id={environment.id}>
@@ -80,8 +80,8 @@ function EnvironmentCard({ environment }: { environment: EnvironmentCardModel })
       <div className="platform-detail">
         <span className={`platform-symbol ${systemIconClass}`}>
           <img
-            src={`${import.meta.env.BASE_URL}brands/${ubuntuOrWindowsIcon}.svg`}
-            alt={environment.platformIcon === 'windows' ? 'Windows' : 'Ubuntu'}
+            src={`${import.meta.env.BASE_URL}brands/${systemIcon}.svg`}
+            alt={systemIcon === 'windows' ? 'Windows' : 'Ubuntu'}
             width="32"
             height="32"
           />
@@ -100,7 +100,10 @@ function EnvironmentCard({ environment }: { environment: EnvironmentCardModel })
       <div className="service-status-list">
         {environment.services.map(service => (
           <div className="service-status-row" key={service.id ?? service.name} data-service-id={service.id ?? service.name}>
-            <span title={service.detail ?? undefined}>{service.name}</span>
+            <span className="service-name" title={service.detail ?? undefined}>
+              {service.brandIcon && <img className="service-brand" src={`${import.meta.env.BASE_URL}brands/${service.brandIcon}.svg`} alt="" aria-hidden="true" />}
+              <span>{service.name}</span>
+            </span>
             <Status label={service.status} tone={statusTone(service.status)} />
           </div>
         ))}
@@ -204,7 +207,7 @@ export default function App() {
           </section>
 
           <section className="footprint-section">
-            <div className="section-heading"><div><h2>Infrastructure footprint</h2><p>The three hosts that make up the current monitoring lab</p></div><span>LAB TOPOLOGY</span></div>
+            <div className="section-heading"><div><h2>Infrastructure footprint</h2><p>The hosts and platforms that make up the current monitoring lab</p></div><span>LAB TOPOLOGY</span></div>
             <div className="environment-grid">
               {environmentCards.map(environment => (
                 <EnvironmentCard key={environment.id} environment={environment} />
