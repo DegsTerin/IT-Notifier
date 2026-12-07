@@ -121,7 +121,7 @@ resource "docker_container" "mongodb_exporter" {
   ports {
     internal = 9216
     external = 9216
-    ip       = "172.24.112.1"
+    ip       = "127.0.0.1"
     protocol = "tcp"
   }
 
