@@ -36,6 +36,7 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     tagTone: 'wsl-tag',
     services: [
       { id: 'grafana-api', name: 'Grafana API', kind: 'api', brandIcon: 'grafana' },
+      { id: 'node-exporter', name: 'Node Exporter', kind: 'exporter', brandIcon: 'prometheus' },
       { id: 'postgresql', name: 'PostgreSQL', kind: 'database', brandIcon: 'postgresql' },
       { id: 'postgresql-exporter', name: 'PostgreSQL Exporter', kind: 'exporter', brandIcon: 'prometheus' },
       { id: 'prometheus-api', name: 'Prometheus API', kind: 'api', brandIcon: 'prometheus' },
