@@ -36,6 +36,7 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     tagTone: 'wsl-tag',
     services: [
       { id: 'grafana-api', name: 'Grafana API', kind: 'api', brandIcon: 'grafana' },
+      // Keep the WSL2 exporter visible even before the backend reports its live state.
       { id: 'node-exporter', name: 'Linux Exporter', kind: 'exporter', brandIcon: 'prometheus' },
       { id: 'postgresql', name: 'PostgreSQL', kind: 'database', brandIcon: 'postgresql' },
       { id: 'postgresql-exporter', name: 'PostgreSQL Exporter', kind: 'exporter', brandIcon: 'prometheus' },
