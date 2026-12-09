@@ -45,7 +45,6 @@ flowchart TB
       MONGO["MongoDB 8<br/>Monitoring-only database"]
       MONGOEXP["MongoDB Exporter<br/>MongoDB database metrics; pending validation"]
       MONGOEXP -.->|"Metrics integration pending"| MONGO
-      DOCKERTARGETS -.->|"Individual health checks"| MONGO
     end
 
     WIN --- WINEXP
@@ -69,9 +68,6 @@ flowchart TB
     GRAF -->|"Existing alert-state history integration"| LOKI
     PG --- PGEXP
     PROM --> NODEWSL
-    WSLTARGETS --- PROM
-    WSLTARGETS --- GRAF
-    WSLTARGETS --- LOKI
   end
 
   subgraph FUTURE["Approved application target: not deployed"]
