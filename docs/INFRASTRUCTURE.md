@@ -28,27 +28,31 @@ The PWA is hosted separately by GitHub Pages. The planned API and Worker will ru
 
 ```mermaid
 flowchart TB
-  subgraph PHYSICAL[Physical Windows notebook]
+  subgraph PHYSICAL[Physical Windows 11 notebook]
     WIN[Windows 11 Enterprise]
     HYPERV[Hyper-V]
     WSL[WSL 2 Ubuntu]
     WINEXP[Windows Exporter]
-    SQL[Microsoft SQL Server]
+    SQL[Microsoft SQL Server<br/>Monitoring only]
+    DOCKER[Docker]
+    MONGO[MongoDB container<br/>Monitoring only]
     WIN --- HYPERV
     WIN --- WSL
     WIN --- WINEXP
     WIN --- SQL
+    WIN --- DOCKER
+    DOCKER --- MONGO
     HYPERV --> VM
   end
 
   subgraph GUEST[Hyper-V virtual machine]
     VM[Ubuntu Server]
     NODEVM[Node Exporter]
-    PG[PostgreSQL]
-    PGEXP[PostgreSQL Exporter]
+    MYSQL[MySQL 8.4<br/>Monitoring only]
+    MYEXP[MySQL Exporter]
     VM --- NODEVM
-    VM --- PG
-    VM --- PGEXP
+    VM --- MYSQL
+    VM --- MYEXP
   end
 
   subgraph WSLENV[WSL 2 services]
@@ -57,21 +61,26 @@ flowchart TB
     GRAF[Grafana]
     LOKI[Loki]
     NODEWSL[Node Exporter]
-    MYSQL[MySQL]
-    MYEXP[MySQL Exporter]
+    PG[PostgreSQL 18<br/>Only application database]
+    PGEXP[PostgreSQL Exporter]
     ANSIBLE --- PROM
     PROM --- GRAF
     GRAF --- LOKI
     PROM --- NODEWSL
-    PROM --- MYEXP
-    MYSQL --- MYEXP
+    PROM --- PGEXP
+    PG --- PGEXP
   end
 
   ANSIBLE -->|SSH| VM
   ANSIBLE -->|SSH / PowerShell| WIN
-  PROM -->|Scrape metrics| VM
-  PROM -->|Scrape metrics| WIN
+  PROM -->|Scrape configured metrics| VM
+  PROM -->|Scrape configured metrics| WIN
+  PROM -.->|MongoDB exporter path to validate| MONGO
 ```
+
+PostgreSQL on WSL 2 is the only IT-Notifier application database. MySQL, MongoDB and SQL Server are monitoring-only targets. Prometheus collects metrics through exporters/collectors; the future backend Worker reads Prometheus and Grafana APIs and does not connect directly to the monitoring-only databases.
+
+The dotted MongoDB path is not evidence of a working exporter. Validate the MongoDB exporter and Prometheus target before marking that integration operational.
 
 This is a logical view. It does not specify every interface, route or firewall rule. The actual network addressing belongs in the private Ansible inventory.
 
