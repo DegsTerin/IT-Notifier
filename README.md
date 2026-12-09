@@ -459,6 +459,7 @@ The backend and deployment directories remain planned. Do not create placeholder
 |---|---|
 | [Technology stack](docs/TECHNOLOGY-STACK.md) | Complete technology/tool inventory with status and version notes |
 | [Infrastructure](docs/INFRASTRUCTURE.md) | Physical/virtual lab, network boundaries, SSH paths and management responsibilities |
+| [Host and virtualised environment memory management](docs/RESOURCE-MEMORY-MANAGEMENT.md) | Generic memory sizing and validation guidance for Windows, WSL 2, Docker Desktop and Hyper-V |
 | [Complete infrastructure diagram](docs/INFRASTRUCTURE-DIAGRAM.md) | End-to-end view of Windows 11, WSL 2, Hyper-V, Docker, databases, exporters and future application components |
 | [Monitoring platform](docs/MONITORING-PLATFORM.md) | Prometheus, Grafana, Loki, exporters, metrics and alert semantics |
 | [Operations](docs/OPERATIONS.md) | Safe change workflow, validation, database migration controls and recovery |
