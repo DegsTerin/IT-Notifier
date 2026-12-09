@@ -23,27 +23,33 @@ flowchart TB
   subgraph WINHOST["Physical host: Dell G3 3500 / Windows 11 Enterprise"]
     WIN["Windows 11"]
     WINEXP["Windows Exporter<br/>Windows OS metrics"]
+    WINTARGETS["Registered Windows services,<br/>systems, applications and APIs"]
     SQL["Microsoft SQL Server<br/>Monitoring-only database"]
 
     subgraph HYPERV["Hyper-V virtual machine"]
       UBUNTUVM["Ubuntu Server 24.04"]
       NODEVM["Node Exporter<br/>Hyper-V Ubuntu OS metrics"]
+      VMTARGETS["Registered systemd services,<br/>systems, applications and APIs"]
       MYSQL["MySQL 8.4.13<br/>Monitoring-only database"]
       MYEXP["MySQL Exporter<br/>MySQL database metrics"]
       OLD_PG[("Legacy PostgreSQL source<br/>Stopped and retained")]
       UBUNTUVM --- NODEVM
+      UBUNTUVM --- VMTARGETS
       UBUNTUVM --- MYSQL
       MYSQL --- MYEXP
       UBUNTUVM --- OLD_PG
     end
 
     subgraph DOCKER["Docker Desktop"]
+      DOCKERTARGETS["Registered containerised services,<br/>systems and APIs"]
       MONGO["MongoDB 8<br/>Monitoring-only database"]
       MONGOEXP["MongoDB Exporter<br/>MongoDB database metrics; pending validation"]
       MONGOEXP -.->|"Metrics integration pending"| MONGO
+      DOCKERTARGETS -.->|"Individual health checks"| MONGO
     end
 
     WIN --- WINEXP
+    WIN --- WINTARGETS
     WIN --- SQL
   end
 
@@ -53,6 +59,7 @@ flowchart TB
     GRAF["Grafana<br/>Dashboards and alert API"]
     LOKI["Loki<br/>Existing alert-state history"]
     NODEWSL["Node Exporter<br/>WSL 2 Ubuntu OS metrics"]
+    WSLTARGETS["Registered systemd services,<br/>systems, applications and APIs<br/>including monitoring-stack services when configured"]
     PG[("PostgreSQL 18.7<br/>Only application database")]
     PGEXP["PostgreSQL Exporter<br/>PostgreSQL database metrics"]
     OLD_MYSQL[("Legacy MySQL source<br/>Stopped and retained")]
@@ -62,6 +69,9 @@ flowchart TB
     GRAF -->|"Existing alert-state history integration"| LOKI
     PG --- PGEXP
     PROM --> NODEWSL
+    WSLTARGETS --- PROM
+    WSLTARGETS --- GRAF
+    WSLTARGETS --- LOKI
   end
 
   subgraph FUTURE["Approved application target: not deployed"]
@@ -96,40 +106,40 @@ flowchart TB
 - **MySQL 8.4.13 on Hyper-V, MongoDB in Docker Desktop and SQL Server on Windows 11** are monitoring-only targets.
 - The backend API and Worker must not connect directly to MySQL, MongoDB or SQL Server. The Worker reads Prometheus and Grafana APIs.
 - PostgreSQL Exporter belongs with PostgreSQL on WSL 2. MySQL Exporter belongs with MySQL on Hyper-V.
-- Node Exporter provides operating-system metrics for Ubuntu on WSL 2 and Ubuntu Server on Hyper-V. Windows Exporter provides Windows operating-system metrics.
+- Node Exporter provides operating-system metrics for Ubuntu on WSL 2 and Ubuntu Server on Hyper-V. Windows Exporter provides Windows operating-system metrics. Registered Windows services, Linux systemd units, hosted applications and APIs are separate monitored targets.
 - Database metrics are collected separately from operating-system metrics. PostgreSQL Exporter and MySQL Exporter are mapped to their destination databases. MongoDB Exporter and the Windows Exporter MSSQL collector still require validation. Dashed paths must not be interpreted as operational Prometheus targets.
 - The SSH forwarding path is a private management/database-access path. The temporary tunnel process is active; its persistent systemd service is enabled but inactive and has not yet taken over. It is not the application database path and does not make MySQL an application dependency.
 - The API, Worker and Cloudflare Quick Tunnel are approved target components. They are not deployed.
 
 ## 2. Environment inventory
 
-| Environment | Database placement | Supporting services | Role and state |
+| Environment | Database placement | Operating-system and component targets | Role and state |
 |---|---|---|---|
-| Windows 11 Enterprise | Microsoft SQL Server | Windows Exporter, Hyper-V, Docker Desktop | Physical host and monitoring target. MSSQL collector status requires validation. |
-| WSL 2 Ubuntu 24.04 | PostgreSQL 18.7 | Prometheus, Grafana, Loki, Node Exporter, PostgreSQL Exporter, Ansible | Active monitoring platform and sole application database. |
-| Hyper-V Ubuntu Server 24.04 | MySQL 8.4.13 | Node Exporter, MySQL Exporter, OpenSSH | Active Linux guest and monitoring-only database target. |
-| Docker Desktop | MongoDB 8 | MongoDB Exporter integration pending | MongoDB container is part of the lab. Monitoring integration is not yet validated. |
+| Windows 11 Enterprise | Microsoft SQL Server | Windows OS; registered Windows services, applications and APIs; Docker Desktop service where configured | Physical host. MSSQL collector status requires validation. |
+| WSL 2 Ubuntu 24.04 | PostgreSQL 18.7 | Ubuntu OS; registered systemd services, monitoring-stack services/APIs and hosted applications | Active monitoring platform and sole application database. |
+| Hyper-V Ubuntu Server 24.04 | MySQL 8.4.13 | Ubuntu Server OS; registered systemd services, SSH/exporter services and hosted applications/APIs | Active Linux guest and monitoring-only database target. |
+| Docker Desktop | MongoDB 8 | Registered containerised services/APIs; Docker Desktop/Engine service if configured. No automatic internal Linux OS target. | MongoDB container is part of the lab. Monitoring integration is not yet validated. |
 | GitHub Pages | No database | Published React PWA | Static frontend hosting. The live backend integration is pending. |
 | Future Linux application runtime | Uses PostgreSQL on WSL 2 | Fastify API and independent Worker | Approved target. Runtime placement and deployment are pending. |
 
 ## 3. Status monitoring scope
 
-IT-Notifier monitors only the health status of two target types: operating systems and database engines. Prometheus collects technical signals for both. A host exporter does not replace a database exporter, and a database exporter does not replace operating-system monitoring.
+IT-Notifier monitors the health status of five target categories: operating systems, operating-system services, systems/applications, APIs hosted on managed environments, and database engines. Each registered target has its own status and history. Prometheus and other approved check methods provide the evidence required for evaluation.
 
-The raw metrics are internal inputs to status evaluation. The IT-Notifier product presents `UP`, `DEGRADED`, `DOWN` or `UNKNOWN`, along with status changes and related notifications. It does not provide raw time-series views, detailed performance analysis, log analysis, tracing or a general-purpose observability dashboard.
+The raw metrics and detailed health-check responses are internal inputs to status evaluation. The IT-Notifier product presents `UP`, `DEGRADED`, `DOWN` or `UNKNOWN`, along with status changes and related notifications. It does not provide raw time-series views, detailed performance analysis, log analysis, tracing or a general-purpose observability dashboard.
 
-| Environment | Operating-system metrics | Database metrics |
-|---|---|---|
-| WSL 2 Ubuntu 24.04 | Node Exporter | PostgreSQL Exporter |
-| Hyper-V Ubuntu Server 24.04 | Node Exporter | MySQL Exporter |
-| Windows 11 | Windows Exporter | Windows Exporter MSSQL collector, pending validation |
-| Docker Desktop | Windows Exporter covers the Windows host operating system. It does not imply metrics for Docker's internal Linux engine or container runtime. | MongoDB Exporter, pending validation |
+| Environment | Operating-system target | Service, system and API targets | Database target |
+|---|---|---|---|
+| WSL 2 Ubuntu 24.04 | Ubuntu OS, using Node Exporter | Registered systemd services, Prometheus/Grafana/Loki services and APIs, and other hosted applications/APIs when configured | PostgreSQL 18.7, using PostgreSQL Exporter |
+| Hyper-V Ubuntu Server 24.04 | Ubuntu Server OS, using Node Exporter | Registered systemd services, MySQL/SSH/exporter services and other hosted applications/APIs when configured | MySQL 8.4.13, using MySQL Exporter |
+| Windows 11 | Windows OS, using Windows Exporter | Registered Windows services, applications, Docker Desktop service and hosted APIs when configured | Microsoft SQL Server, MSSQL collector pending validation |
+| Docker Desktop | No separate internal Linux OS target by default | Registered containerised services and APIs; Docker Desktop/Engine may be registered as a service target when its health check is configured | MongoDB 8, MongoDB Exporter pending validation |
 
-Host and database exporters may expose CPU, memory, disk, network, connection and engine-specific signals. These are used only where required to determine target health. They are not individual telemetry features displayed by IT-Notifier.
+A service, system, application or API is monitored independently from its parent operating system. A child target failure does not automatically mean that the host OS is down. Exporter status and the health of the system/database it measures are separate states.
 
-The Docker Desktop row distinguishes the Windows host from the MongoDB database inside Docker. Monitoring the Windows host does not automatically provide operating-system or container-runtime metrics from Docker's internal Linux environment. Those would require a separately selected and validated collector and are not represented as implemented here.
+The Docker Desktop row distinguishes the Windows host, Docker Desktop/Engine, containerised workloads and MongoDB. Monitoring a containerised application or Docker service does not automatically create an operating-system target for Docker's internal Linux environment.
 
-Prometheus scrapes the host and database exporters as separate targets. Grafana remains an external operator tool for the infrastructure. The future Worker reads the Prometheus and Grafana APIs, determines target status and persists status changes; it does not connect directly to monitoring-only databases.
+Prometheus scrapes the host and database exporters as separate collection targets. Configured service-state and application/API checks provide additional target evidence. Grafana remains an external operator tool for the infrastructure and a source API. The future Worker reads the Prometheus and Grafana APIs, determines each registered target's status and persists status changes; it does not connect directly to monitoring-only databases.
 
 ## 4. Database ownership
 
@@ -173,9 +183,9 @@ The exporters left on the former source environments are intentionally excluded 
 ## 6. Security and diagram boundaries
 
 - The diagram intentionally omits private IP addresses, actual hostnames, SSH usernames, keys, credentials, port-proxy mappings and firewall details.
-- Database listeners, exporters, Prometheus, Grafana, Loki and SSH must remain on private or loopback-scoped paths.
+- Database listeners, exporters, Prometheus, Grafana, Loki, health-check endpoints and SSH must remain on private or loopback-scoped paths.
 - Do not expose database or monitoring ports through the public Cloudflare route.
-- Keep exporter credentials separate from application credentials and apply least privilege.
+- Keep exporter credentials separate from application credentials and apply least privilege. Health checks for services and APIs must use dedicated least-privilege access and avoid exposing secrets or response bodies in the PWA.
 - Do not infer that a dashed integration is deployed or healthy.
 - Do not infer that a retained legacy package or data directory has been removed.
 
