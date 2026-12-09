@@ -56,12 +56,12 @@ This log records the approved product and architecture decisions. A planned comp
 - **Decision:** Use PostgreSQL 18 on WSL 2 as the sole application database for incident records, state transitions, source health, preferences, push subscriptions and notification delivery state.
 - **Consequences:** The PWA does not access the database directly. API and Worker are the only application components that access PostgreSQL for application persistence. MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are monitoring-only targets. The backend must not connect directly to those three engines. Existing WPF SQLite history may be imported after a tested mapping and reconciliation plan is approved.
 
-## ADR-008: Preserve the existing monitoring scope
+## ADR-008: Preserve the existing monitoring behaviour and source platform
 
 - **Date:** 4 December 2026
-- **Status:** Accepted
-- **Decision:** The new backend must reproduce the monitoring and alert functionality already present in the maintained WPF MVP. Do not add monitoring sources, exporters, devices, databases, network probes or new alert categories as part of this migration.
-- **Consequences:** Prometheus and Grafana remain the existing sources. Loki retains its current role for Grafana alert-state history. The migration is an architectural and client change, not a monitoring-platform expansion.
+- **Status:** Accepted; target coverage clarified by ADR-012
+- **Decision:** The new backend must preserve the monitoring and alert behaviour already present in the maintained WPF MVP and continue using the existing Prometheus/Grafana/Loki platform as the initial source infrastructure. The product target inventory includes operating systems, services and system components, hosted applications and APIs, and database engines, as clarified by ADR-012.
+- **Consequences:** Prometheus and Grafana remain the existing source APIs. Loki retains its current role for Grafana alert-state history. Supporting the additional service, application and API target categories does not authorise a second monitoring platform, generic observability features or arbitrary external endpoint monitoring.
 
 ## ADR-009: WebSocket is the real-time transport
 
@@ -88,16 +88,37 @@ This log records the approved product and architecture decisions. A planned comp
 ## ADR-011: IT-Notifier reports operating-system and database status only
 
 - **Date:** 9 December 2026
-- **Status:** Accepted
+- **Status:** Superseded by ADR-012
 - **Context:** The lab contains a full Prometheus/Grafana/Loki toolchain. Those tools can collect and display more telemetry than the IT-Notifier application needs.
-- **Decision:** The IT-Notifier product scope is limited to the health status of supported operating systems and database engines. The application presents current status, status changes, history and related notifications.
-- **Consequences:**
+- **Decision:** The initial scope was recorded as health status for supported operating systems and database engines only. This decision is retained as historical context and is superseded by ADR-012, which clarifies the full target scope.
+- **Historical consequences:**
   - Operating-system exporters and database exporters remain separate collection inputs.
   - Prometheus metrics and existing alert rules may be used internally to determine target status.
   - The PWA and API expose status information, not raw time series, detailed performance dashboards, log analysis, tracing or capacity-planning features.
   - Grafana and Loki remain supporting infrastructure and external operator tools. They are not expanded into detailed telemetry features in IT-Notifier.
   - The supported status values remain `UP`, `DEGRADED`, `DOWN` and `UNKNOWN`.
-  - Status-change history and notifications must refer to the approved operating-system and database targets only.
+
+## ADR-012: Monitor operating systems, hosted components, APIs and databases
+
+- **Date:** 9 December 2026
+- **Status:** Accepted
+- **Context:** The status-only scope in ADR-011 was too narrow. IT-Notifier must cover not only operating systems and database engines, but also the services, systems, applications and APIs running on the monitored environments.
+- **Decision:** IT-Notifier monitors the health status of these target categories:
+  1. Operating-system instances.
+  2. Services and system components running on those operating systems, including Windows services and Linux systemd units.
+  3. Applications and systems hosted on the managed environments.
+  4. APIs hosted on the managed environments.
+  5. Database engines and instances.
+
+  Each registered target has its own identity, type, status and status-change history. The application presents `UP`, `DEGRADED`, `DOWN` or `UNKNOWN`. A service, application, API or database failure does not automatically mark its parent operating system as down. A monitoring source failure remains separate from the status of the targets it observes.
+- **Consequences:**
+  - The product remains status monitoring and notification, not general-purpose observability.
+  - Raw metrics, time-series exploration, detailed performance analysis, logs, tracing and capacity planning remain outside the product scope.
+  - Targeted checks for registered services, applications and APIs are in scope. Arbitrary external endpoints, unrelated network devices, generic port scanning and unrestricted endpoint discovery are not.
+  - Exporters and monitoring APIs are supporting components, but they may also be monitored as service/API targets when explicitly registered. Their own health must be evaluated separately from the target or data source they support.
+  - Containerised applications and APIs may be monitored as individual targets. Docker's internal Linux operating system is not an automatic target; Docker Desktop/Engine may be monitored as a service when explicitly configured.
+  - Existing Prometheus, Grafana, Loki and exporter infrastructure remains the initial collection platform.
+  - Status-change history and notifications may refer to any registered target category.
 
 ## Superseded proposals
 
