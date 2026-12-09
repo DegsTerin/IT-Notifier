@@ -73,6 +73,8 @@ The former WPF implementation is retained under `archive/wpf/` as historical ref
 
 ## 3. Architecture
 
+For the physical and virtual laboratory layout, database placement, exporter locations, monitoring flows and management paths, see the [complete infrastructure diagram](docs/INFRASTRUCTURE-DIAGRAM.md).
+
 ### 3.1. Target architecture
 
 ```mermaid
@@ -450,6 +452,7 @@ The backend and deployment directories remain planned. Do not create placeholder
 |---|---|
 | [Technology stack](docs/TECHNOLOGY-STACK.md) | Complete technology/tool inventory with status and version notes |
 | [Infrastructure](docs/INFRASTRUCTURE.md) | Physical/virtual lab, network boundaries, SSH paths and management responsibilities |
+| [Complete infrastructure diagram](docs/INFRASTRUCTURE-DIAGRAM.md) | End-to-end view of Windows 11, WSL 2, Hyper-V, Docker, databases, exporters and future application components |
 | [Monitoring platform](docs/MONITORING-PLATFORM.md) | Prometheus, Grafana, Loki, exporters, metrics and alert semantics |
 | [Operations](docs/OPERATIONS.md) | Safe change workflow, validation, database migration controls and recovery |
 | [Architecture](docs/ARCHITECTURE.md) | System boundaries, data flows, security and target deployment |
