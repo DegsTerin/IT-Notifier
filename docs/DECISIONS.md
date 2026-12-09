@@ -1,6 +1,6 @@
 # IT-Notifier architecture decision log
 
-**Last updated:** 4 December 2026.
+**Last updated:** 9 December 2026.
 
 This log records the approved product and architecture decisions. A planned component is not considered implemented until code, tests and deployment evidence exist.
 
@@ -53,8 +53,8 @@ This log records the approved product and architecture decisions. A planned comp
 
 - **Date:** 4 December 2026
 - **Status:** Accepted
-- **Decision:** Use PostgreSQL for incident records, state transitions, source health, preferences, push subscriptions and notification delivery state.
-- **Consequences:** The PWA does not access the database directly. API and Worker are the only application components that access PostgreSQL. Existing WPF SQLite history may be imported after a tested mapping and reconciliation plan is approved.
+- **Decision:** Use PostgreSQL 18 on WSL 2 as the sole application database for incident records, state transitions, source health, preferences, push subscriptions and notification delivery state.
+- **Consequences:** The PWA does not access the database directly. API and Worker are the only application components that access PostgreSQL for application persistence. MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are monitoring-only targets. The backend must not connect directly to those three engines. Existing WPF SQLite history may be imported after a tested mapping and reconciliation plan is approved.
 
 ## ADR-008: Preserve the existing monitoring scope
 
@@ -69,6 +69,21 @@ This log records the approved product and architecture decisions. A planned comp
 - **Status:** Accepted as the target transport
 - **Decision:** Use WebSocket for live PWA updates, with REST snapshots/history as the authoritative recovery path.
 - **Consequences:** The PWA must fetch a fresh snapshot after reconnecting. WebSocket delivery must not be the only place an incident is stored. Cloudflare supports WebSockets, but the route must be tested through Quick Tunnel. Quick Tunnel does not support SSE.
+
+## ADR-010: PostgreSQL is the only application database; other database engines are monitoring targets
+
+- **Date:** 9 December 2026
+- **Status:** Accepted
+- **Context:** The lab contains PostgreSQL on WSL 2, MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11. These engines have different operational roles.
+- **Decision:** PostgreSQL 18 on WSL 2 is the only database used by the IT-Notifier API and Worker for application persistence. MySQL, MongoDB and SQL Server are independent monitoring-only targets.
+- **Consequences:**
+  - The API and Worker persist all IT-Notifier application data in PostgreSQL.
+  - The PWA accesses application data only through the backend API.
+  - Prometheus exporters/collectors expose metrics from monitored databases.
+  - The Worker reads Prometheus and Grafana APIs. It does not connect directly to MySQL, MongoDB or SQL Server.
+  - Monitoring credentials remain separate and least-privileged.
+  - MongoDB exporter and Windows Exporter MSSQL collector paths must be validated before being described as operational.
+  - See [Database topology and responsibilities](DATABASE-TOPOLOGY.md).
 
 ## Superseded proposals
 
