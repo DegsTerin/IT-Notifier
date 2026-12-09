@@ -51,7 +51,7 @@ The maintained WPF implementation has been moved to `archive/wpf/`. Its code and
 | Status-aware environment/service cards | [IMPLEMENTED] | [PLANNED] Preserve existing environments, services and status semantics. |
 | Native Windows system tray | [IMPLEMENTED] | [NOT REQUIRED] The new product is PWA-only. |
 | Native Windows notifications and sounds | [PARTIAL/VALIDATED] | [NOT REQUIRED AS NATIVE] Use supported browser/PWA notification behaviour. Do not claim system-tray parity. |
-| Grafana navigation | [IMPLEMENTED] | [PLANNED] Keep configured dashboard links. |
+| External Grafana navigation | [IMPLEMENTED] | Optional link to the separate operator tool. Grafana dashboards and raw telemetry are not IT-Notifier product features. |
 
 Historical validation records are retained under `archive/wpf/docs/validation/`.
 
