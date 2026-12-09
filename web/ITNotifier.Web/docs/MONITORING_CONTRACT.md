@@ -16,9 +16,12 @@ The approved target categories are:
 |---|---|
 | `operating_system` | Windows or Linux operating-system instance. |
 | `system_service` | Windows service, Linux systemd unit or equivalent managed service. |
-| `application` | Application or system hosted on a managed environment. |
+| `system` | System component hosted on a managed environment. |
+| `application` | Application hosted on a managed environment. |
 | `api` | API hosted on a managed environment and checked through a health endpoint or equivalent method. |
 | `database` | Database engine or instance. |
+
+The inventory must cover all relevant services, systems, applications and APIs expected to run in each managed environment. Each must have a stable target identifier, declared target type and appropriate health check. This decision does not imply automatic discovery of every process.
 
 The initial environment inventory is:
 
@@ -52,7 +55,7 @@ Each target entry contains:
 
 - `id`: stable identifier. The PWA can also match by the exact target `name`.
 - `name`: operating-system, service, system, application, API or database target label. Keep the approved spelling.
-- `targetType`: one of `operating_system`, `system_service`, `application`, `api` or `database`.
+- `targetType`: one of `operating_system`, `system_service`, `system`, `application`, `api` or `database`.
 - `status`: `UP`, `DEGRADED`, `DOWN` or `UNKNOWN`.
 - `targetCount` and `healthyTargetCount`.
 - `isAvailable`: whether service health could be evaluated.
