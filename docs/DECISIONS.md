@@ -85,6 +85,20 @@ This log records the approved product and architecture decisions. A planned comp
   - MongoDB exporter and Windows Exporter MSSQL collector paths must be validated before being described as operational.
   - See [Database topology and responsibilities](DATABASE-TOPOLOGY.md).
 
+## ADR-011: IT-Notifier reports operating-system and database status only
+
+- **Date:** 9 December 2026
+- **Status:** Accepted
+- **Context:** The lab contains a full Prometheus/Grafana/Loki toolchain. Those tools can collect and display more telemetry than the IT-Notifier application needs.
+- **Decision:** The IT-Notifier product scope is limited to the health status of supported operating systems and database engines. The application presents current status, status changes, history and related notifications.
+- **Consequences:**
+  - Operating-system exporters and database exporters remain separate collection inputs.
+  - Prometheus metrics and existing alert rules may be used internally to determine target status.
+  - The PWA and API expose status information, not raw time series, detailed performance dashboards, log analysis, tracing or capacity-planning features.
+  - Grafana and Loki remain supporting infrastructure and external operator tools. They are not expanded into detailed telemetry features in IT-Notifier.
+  - The supported status values remain `UP`, `DEGRADED`, `DOWN` and `UNKNOWN`.
+  - Status-change history and notifications must refer to the approved operating-system and database targets only.
+
 ## Superseded proposals
 
 The following earlier proposals are no longer the approved target:
