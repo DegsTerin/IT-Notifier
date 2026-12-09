@@ -1,6 +1,6 @@
 # IT-Notifier infrastructure and network topology
 
-**Reference date:** 6 December 2026  
+**Reference date:** 9 December 2026  
 **Scope:** Physical host, WSL 2, Hyper-V, Linux guests, remote management and network boundaries.  
 **Security:** Real host addresses, account names, SSH keys and private firewall rules are intentionally excluded.
 
@@ -18,71 +18,22 @@ The Windows host is also a monitored environment. It runs Windows services and t
 | Environment | Operating system | Main responsibilities | State |
 |---|---|---|---|
 | Physical notebook | Windows 11 Enterprise on Dell G3 3500 | Hyper-V host, Windows administration, OpenSSH Server, Windows Exporter, SQL Server monitoring target and Docker host for the MongoDB lab container | In use |
-| WSL 2 distribution | Ubuntu 24.04 | Ansible control node, PostgreSQL 18.7 application database, Prometheus, Grafana, Loki, Node Exporter and monitoring exporters | In use |
-| Hyper-V guest | Ubuntu Server 24.04 | Remote Linux host, MySQL 8.4 monitoring target, Node Exporter, MySQL Exporter and PostgreSQL source retained but stopped | In use |
+| WSL 2 distribution | Ubuntu 24.04 | Ansible control node, PostgreSQL 18.7 application database, Prometheus, Grafana, Loki, Node Exporter and PostgreSQL Exporter; temporary SSH tunnel to Hyper-V MySQL | In use |
+| Hyper-V guest | Ubuntu Server 24.04 | MySQL 8.4 monitoring target, Node Exporter and MySQL Exporter; legacy PostgreSQL source stopped and retained | In use |
+| Docker Desktop | Windows 11 host | MongoDB 8 monitoring-only container; MongoDB exporter integration pending | Container lab active |
 | Mobile validation device | iPhone 12 | PWA Home Screen installation and mobile UI validation | Manually tested |
 
 The PWA is hosted separately by GitHub Pages. The planned API and Worker will run on an always-on Linux host. The exact final Linux placement must be confirmed before deployment.
 
 ## 3. Logical topology
 
-```mermaid
-flowchart TB
-  subgraph PHYSICAL[Physical Windows 11 notebook]
-    WIN[Windows 11 Enterprise]
-    HYPERV[Hyper-V]
-    WSL[WSL 2 Ubuntu]
-    WINEXP[Windows Exporter]
-    SQL[Microsoft SQL Server<br/>Monitoring only]
-    DOCKER[Docker]
-    MONGO[MongoDB container<br/>Monitoring only]
-    WIN --- HYPERV
-    WIN --- WSL
-    WIN --- WINEXP
-    WIN --- SQL
-    WIN --- DOCKER
-    DOCKER --- MONGO
-    HYPERV --> VM
-  end
+The canonical end-to-end view is maintained in [Complete infrastructure diagram](INFRASTRUCTURE-DIAGRAM.md). It shows the physical Windows host, WSL 2, the Hyper-V guest, Docker Desktop, all four database roles, the current exporter placement, management paths and future application components.
 
-  subgraph GUEST[Hyper-V virtual machine]
-    VM[Ubuntu Server]
-    NODEVM[Node Exporter]
-    MYSQL[MySQL 8.4<br/>Monitoring only]
-    MYEXP[MySQL Exporter]
-    VM --- NODEVM
-    VM --- MYSQL
-    VM --- MYEXP
-  end
+The diagram intentionally separates the active destination topology from retained migration sources. It does not include the obsolete MySQL Exporter on WSL 2 or PostgreSQL Exporter on Hyper-V as active components. Their removal is outside the scope of this documentation change.
 
-  subgraph WSLENV[WSL 2 services]
-    ANSIBLE[Ansible control node]
-    PROM[Prometheus]
-    GRAF[Grafana]
-    LOKI[Loki]
-    NODEWSL[Node Exporter]
-    PG[PostgreSQL 18<br/>Only application database]
-    PGEXP[PostgreSQL Exporter]
-    ANSIBLE --- PROM
-    PROM --- GRAF
-    GRAF --- LOKI
-    PROM --- NODEWSL
-    PROM --- PGEXP
-    PG --- PGEXP
-  end
+The MongoDB exporter integration and the Windows Exporter MSSQL collector remain subject to configuration and validation. Dashed paths in the diagram identify planned or unverified integrations. They do not prove that a Prometheus target is operational.
 
-  ANSIBLE -->|SSH| VM
-  ANSIBLE -->|SSH / PowerShell| WIN
-  PROM -->|Scrape configured metrics| VM
-  PROM -->|Scrape configured metrics| WIN
-  PROM -.->|MongoDB exporter path to validate| MONGO
-```
-
-PostgreSQL on WSL 2 is the only IT-Notifier application database. MySQL, MongoDB and SQL Server are monitoring-only targets. Prometheus collects metrics through exporters/collectors; the future backend Worker reads Prometheus and Grafana APIs and does not connect directly to the monitoring-only databases.
-
-The dotted MongoDB path is not evidence of a working exporter. Validate the MongoDB exporter and Prometheus target before marking that integration operational.
-
-This is a logical view. It does not specify every interface, route or firewall rule. The actual network addressing belongs in the private Ansible inventory.
+The actual network addressing belongs in the private Ansible inventory. Do not add private IP addresses, port-proxy mappings, credentials or key paths to the public repository.
 
 ## 4. WSL 2 and Hyper-V networking
 
@@ -300,6 +251,7 @@ See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) and [Database
 ## 12. Related documentation
 
 - [Technology stack](TECHNOLOGY-STACK.md)
+- [Complete infrastructure diagram](INFRASTRUCTURE-DIAGRAM.md)
 - [Ansible-first workflow](ansible-first.md)
 - [Operations](OPERATIONS.md)
 - [Architecture](ARCHITECTURE.md)
