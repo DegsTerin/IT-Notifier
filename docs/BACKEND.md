@@ -6,9 +6,11 @@
 
 ## 1. Purpose
 
-The backend moves all monitoring responsibilities out of the client. It must continue polling the existing Prometheus and Grafana sources when the PWA is closed or no device is connected.
+The backend moves status monitoring out of the client. It must continue polling the existing Prometheus and Grafana sources when the PWA is closed or no device is connected.
 
-The backend must reproduce the current monitoring and alert behaviour. It must not introduce new monitoring integrations or expand the product scope.
+**Product scope:** the backend determines and provides only the health status of approved operating systems and database engines. It records status changes and triggers the related notifications. It does not provide raw metric series, detailed performance analytics, log analysis, tracing or general-purpose observability features.
+
+The backend must reproduce the current status and notification behaviour. It must not introduce new monitoring integrations or expand the product scope.
 
 **PostgreSQL 18 on WSL 2 is the only database used for IT-Notifier application persistence.** MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are monitoring-only targets. The API and Worker must not connect directly to those three databases. They obtain monitored state through Prometheus and Grafana APIs.
 
@@ -107,7 +109,7 @@ The Domain package must not import Fastify, PostgreSQL, Prometheus clients or br
 Responsibilities:
 - Expose authenticated REST endpoints.
 - Validate and authorise every request.
-- Return monitoring snapshots, active alerts and incident history.
+- Return current operating-system and database status snapshots, status-change history and related notifications.
 - Manage user/device preferences and push subscriptions.
 - Provide WebSocket connections and publish persisted state changes.
 - Expose liveness and readiness endpoints.
@@ -120,12 +122,13 @@ The API does not poll monitoring sources.
 Responsibilities:
 - Poll Prometheus and Grafana independently.
 - Use the existing 15-second default polling interval as the initial compatibility target.
-- Track source availability and last successful poll time.
+- Track source availability and last successful poll time separately from target status.
 - Establish an initial baseline per source.
-- Normalise alert payloads into the common domain model.
-- Deduplicate alerts across sources.
-- Detect firing, severity escalation, resolution and source-health transitions.
-- Persist transitions and outbox events.
+- Interpret the existing alert and metric signals for the approved operating-system and database targets.
+- Consolidate equivalent signals across sources.
+- Determine `UP`, `DEGRADED`, `DOWN` or `UNKNOWN` for each target.
+- Detect status changes and source-health transitions.
+- Persist current status, status-change history and outbox events.
 - Dispatch notification work with retries.
 - Recover safely after process or host restart.
 
@@ -135,18 +138,20 @@ The Worker must operate when the API has no connected clients. The API and Worke
 
 The following rules are inherited from the existing Notifier behaviour and must be covered by tests:
 
-1. A Prometheus outage is not the same as every monitored resource being down.
-2. A Grafana outage is tracked separately from a Prometheus outage.
-3. A successful empty alert response means that the source is healthy and has no active alerts.
+1. IT-Notifier monitors only the status of approved operating-system and database targets.
+2. Raw metrics and source alerts are inputs to status evaluation. They are not exposed as detailed telemetry features in the PWA.
+3. A Prometheus outage is not the same as every monitored target being down.
+4. A Grafana outage is tracked separately from a Prometheus outage.
+5. A successful empty alert response means that the source is healthy and has no active alerts.
 4. The first successful snapshot for each source establishes a baseline. Existing alerts must not generate a notification storm.
 5. Equivalent alerts from Prometheus and Grafana must be deduplicated.
 6. A new firing alert creates one incident transition.
 7. A severity escalation creates one explicit event.
 8. A recovery creates one explicit resolution event.
 9. Source unavailability must preserve the last known alert state.
-10. Missing or stale values become `UNKNOWN`, not `DOWN`.
-11. Client connectivity must not determine incident detection or persistence.
-12. Notification delivery must not decide whether an incident is active or resolved.
+12. Missing or stale values become `UNKNOWN`, not `DOWN`.
+13. Client connectivity must not determine target status evaluation or persistence.
+14. Notification delivery must not decide whether a target is healthy or unhealthy.
 
 Keep current environment identifiers, service names and Prometheus `monitor_host` labels stable. See [the PWA monitoring contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
 
