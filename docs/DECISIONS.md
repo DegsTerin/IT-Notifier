@@ -102,19 +102,21 @@ This log records the approved product and architecture decisions. A planned comp
 
 - **Date:** 9 December 2026
 - **Status:** Accepted
-- **Context:** The status-only scope in ADR-011 was too narrow. IT-Notifier must cover not only operating systems and database engines, but also the services, systems, applications and APIs running on the monitored environments.
+- **Context:** The status-only scope in ADR-011 was too narrow. IT-Notifier must cover operating systems and database engines plus all relevant services, systems, applications and APIs expected to run on the managed environments.
 - **Decision:** IT-Notifier monitors the health status of these target categories:
   1. Operating-system instances.
   2. Services and system components running on those operating systems, including Windows services and Linux systemd units.
-  3. Applications and systems hosted on the managed environments.
-  4. APIs hosted on the managed environments.
-  5. Database engines and instances.
+  3. Systems hosted on the managed environments.
+  4. Applications hosted on the managed environments.
+  5. APIs hosted on the managed environments.
+  6. Database engines and instances.
 
-  Each registered target has its own identity, type, status and status-change history. The application presents `UP`, `DEGRADED`, `DOWN` or `UNKNOWN`. A service, application, API or database failure does not automatically mark its parent operating system as down. A monitoring source failure remains separate from the status of the targets it observes.
+  The inventory must cover all relevant services, systems, applications and APIs expected to run in each managed environment. Each target has its own identity, type, status, health-check method and status-change history. Services intentionally stopped or disabled require an explicit expected-state rule. The application presents `UP`, `DEGRADED`, `DOWN` or `UNKNOWN`. A service, application, API or database failure does not automatically mark its parent operating system as down. A monitoring source failure remains separate from the status of the targets it observes.
 - **Consequences:**
   - The product remains status monitoring and notification, not general-purpose observability.
   - Raw metrics, time-series exploration, detailed performance analysis, logs, tracing and capacity planning remain outside the product scope.
-  - Targeted checks for registered services, applications and APIs are in scope. Arbitrary external endpoints, unrelated network devices, generic port scanning and unrestricted endpoint discovery are not.
+  - Health checks for all relevant services, systems, applications and APIs hosted on managed environments are in scope. Arbitrary external endpoints, unrelated network devices, generic port scanning and unrestricted endpoint discovery are not.
+  - This decision defines product coverage, not automatic discovery. The implementation must build and maintain a complete target inventory and associate an appropriate check with each target.
   - Exporters and monitoring APIs are supporting components, but they may also be monitored as service/API targets when explicitly registered. Their own health must be evaluated separately from the target or data source they support.
   - Containerised applications and APIs may be monitored as individual targets. Docker's internal Linux operating system is not an automatic target; Docker Desktop/Engine may be monitored as a service when explicitly configured.
   - Existing Prometheus, Grafana, Loki and exporter infrastructure remains the initial collection platform.
