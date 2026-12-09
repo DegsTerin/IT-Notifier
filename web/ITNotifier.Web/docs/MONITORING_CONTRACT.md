@@ -48,7 +48,7 @@ Each environment contains:
 - `monitorHost`: the exact Prometheus `monitor_host` label used by the existing monitoring setup.
 - `status`: `UP`, `DEGRADED`, `DOWN` or `UNKNOWN`.
 - `targetCount` and `healthyTargetCount`: counts used by the availability model.
-- `services`: operating-system and database target states shown in the card.
+- `services`: registered operating-system, service, system, application, API and database target states shown in the card.
 - Optional `detail` and `checkedAt` fields.
 
 Each target entry contains:
@@ -58,7 +58,7 @@ Each target entry contains:
 - `targetType`: one of `operating_system`, `system_service`, `system`, `application`, `api` or `database`.
 - `status`: `UP`, `DEGRADED`, `DOWN` or `UNKNOWN`.
 - `targetCount` and `healthyTargetCount`.
-- `isAvailable`: whether service health could be evaluated.
+- `isAvailable`: whether the target health could be evaluated.
 - Optional `detail` and `checkedAt` fields.
 
 ## Existing static catalogue mapping
