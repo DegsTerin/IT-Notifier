@@ -110,7 +110,7 @@ The API and Worker must be separate processes. The Worker must continue monitori
 
 The backend must not be described as deployed until its code, tests, service deployment and end-to-end validation exist.
 
-## 5. Monitoring and observability
+## 5. Monitoring and status-evaluation infrastructure
 
 | Technology | Project role | State |
 |---|---|---|
@@ -122,7 +122,7 @@ The backend must not be described as deployed until its code, tests, service dep
 | Windows Exporter | Windows host metrics, including SQL Server metrics when its MSSQL collector is enabled. | Existing/configured lab |
 | PostgreSQL Exporter | PostgreSQL metrics. | Existing/configured lab |
 | MySQL Exporter | MySQL metrics. | Existing/configured lab |
-| MongoDB Exporter | MongoDB metrics from the Docker lab container. | Monitoring integration to configure and validate |
+| MongoDB Exporter | Technical health signals from the MongoDB lab database. | Monitoring integration to configure and validate |
 
 ### Monitoring environment mapping
 
@@ -132,6 +132,8 @@ The backend must not be described as deployed until its code, tests, service dep
 - Docker: MongoDB container. The MongoDB exporter and Prometheus target must be configured and validated.
 
 The catalogue is a compatibility boundary. A database or exporter entry does not prove that a target is healthy or that the collector is active.
+
+The exporter and Prometheus metric pipeline is supporting infrastructure. IT-Notifier uses the required signals to determine operating-system and database status. The product does not provide raw metric exploration, detailed performance dashboards, log analysis or general-purpose observability.
 
 ### Monitoring data rules
 

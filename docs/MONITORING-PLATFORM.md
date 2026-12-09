@@ -5,7 +5,7 @@
 
 ## 1. Purpose
 
-The monitoring platform collects infrastructure metrics and exposes monitoring/alert state. IT-Notifier is a client and future incident-orchestration layer. It does not replace Prometheus, Grafana or Loki.
+The monitoring platform is supporting infrastructure. It collects technical signals and exposes the source state needed to determine the health of operating systems and databases. IT-Notifier has a narrower product scope: it presents only the status of those operating-system and database targets, their status changes and related notifications. It does not replace Prometheus, Grafana or Loki.
 
 The current lab uses:
 - Prometheus for metric scraping, time-series storage and alert-rule evaluation.
@@ -13,7 +13,7 @@ The current lab uses:
 - Loki for the existing Grafana alert-state history.
 - Exporters to expose host and database metrics.
 
-The future IT-Notifier Worker will consume the existing source APIs. The PWA must not connect directly to monitoring systems.
+The future IT-Notifier Worker will consume the existing source APIs. It will use the required technical signals to evaluate target status. The PWA must not connect directly to monitoring systems.
 
 ## 2. Monitoring components
 
@@ -35,7 +35,7 @@ IT-Notifier monitors two distinct layers:
 1. **Operating system:** host CPU, memory, disk, network and other metrics exposed by the operating-system exporter.
 2. **Database engine:** database-specific availability and performance metrics exposed by its exporter or collector.
 
-Neither layer replaces the other. Prometheus scrapes the host and database exporters independently.
+Neither layer replaces the other. Prometheus scrapes the host and database exporters independently. These metrics are collection inputs only. IT-Notifier does not display raw time series, detailed performance statistics or metric dashboards.
 
 | Environment | Operating-system monitoring | Database | Database monitoring | Current status |
 |---|---|---|---|---|
@@ -44,7 +44,7 @@ Neither layer replaces the other. Prometheus scrapes the host and database expor
 | Windows 11 host | Windows Exporter | Microsoft SQL Server | Windows Exporter MSSQL collector | Windows OS monitoring configured; MSSQL collector requires validation |
 | Docker Desktop | Windows Exporter covers the Windows host OS only | MongoDB | MongoDB Exporter | Exporter and Prometheus target require configuration and validation |
 
-The Docker Desktop row does not claim operating-system or container-runtime metrics from Docker's internal Linux environment. That would require a separate collector and validation. The scope represented here is Windows host operating-system monitoring and MongoDB database monitoring.
+The Docker Desktop row does not claim operating-system or container-runtime metrics from Docker's internal Linux environment. That would require a separate collector and validation. The status scope represented here is Windows host operating-system status and MongoDB database status. It does not include a separate Docker Engine status target.
 
 Prometheus scrapes configured exporters. The future Worker reads Prometheus and Grafana APIs. It must not connect directly to MySQL, MongoDB or SQL Server.
 
@@ -67,7 +67,7 @@ See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) for the datab
 
 The backend does not open database connections to monitoring-only MySQL, MongoDB or SQL Server targets. It reads the monitoring APIs. PostgreSQL is the only application database.
 
-Prometheus and Grafana remain the monitoring sources. The new application database is not a replacement for Prometheus time-series storage or Loki log storage.
+Prometheus and Grafana remain the technical status sources. Their time-series and log storage continue to serve the existing infrastructure tooling. IT-Notifier stores only the application state and history required to report operating-system and database status; it is not a raw telemetry viewer.
 
 ## 5. Existing source API contract
 
@@ -89,9 +89,9 @@ The backend adapters must:
 
 These adapters are target work. The live Node.js backend is not implemented yet.
 
-## 6. Source health and service status
+## 6. Source health and target status
 
-Keep source health separate from monitored service health.
+Keep monitoring-source health separate from the status of operating-system and database targets.
 
 | Condition | Interpretation |
 |---|---|
@@ -99,9 +99,9 @@ Keep source health separate from monitored service health.
 | Valid response containing firing alerts | Source is healthy; process returned alerts |
 | HTTP error, timeout or connection failure | Source is unavailable |
 | Missing or stale metric data | Status cannot be evaluated; use `UNKNOWN` |
-| Confirmed failed target/service | May be `DOWN`, according to the agreed health rules |
+| Confirmed failed operating-system/database target | May be `DOWN`, according to the agreed health rules |
 
-Do not convert a Prometheus or Grafana API outage into a false recovery or mark every monitored service as down.
+Do not convert a Prometheus or Grafana API outage into a false recovery or mark every monitored operating system or database as down.
 
 The PWA snapshot status values are:
 - `UP`
@@ -109,9 +109,9 @@ The PWA snapshot status values are:
 - `DOWN`
 - `UNKNOWN`
 
-The meaning of `UNKNOWN` is important. It indicates that the system lacks sufficient fresh evidence to classify service health.
+The meaning of `UNKNOWN` is important. It indicates that the system lacks sufficient fresh evidence to classify operating-system or database health.
 
-## 7. Alert lifecycle target
+## 7. Status-change lifecycle
 
 The future Worker is expected to implement:
 
@@ -132,7 +132,9 @@ A source outage must preserve last-known active incidents. A recovery must be ba
 
 The target polling interval begins at 15 seconds, matching the archived WPF MVP default. Confirm this value against the accepted feature baseline before implementation.
 
-## 8. Dashboards and alert rules
+## 8. Existing operator dashboards and alert rules
+
+Grafana dashboards and Prometheus alert rules remain part of the separate infrastructure-management platform. They are not a detailed telemetry feature of the IT-Notifier PWA. IT-Notifier uses only the signals required to evaluate the status of the approved operating-system and database targets.
 
 Ansible roles and playbooks in the repository manage monitoring configuration and dashboards. Relevant repository areas include:
 - `roles/monitoring_stack/`

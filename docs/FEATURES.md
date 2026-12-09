@@ -6,6 +6,11 @@
 
 This document records existing behaviour to preserve. Status labels describe evidence, not promises.
 
+## Product scope
+
+IT-Notifier monitors only the health status of supported operating systems and database engines. It presents the current state, changes in state, history and related notifications. Prometheus metrics and exporter data are supporting inputs to status evaluation. Raw metrics, performance dashboards, log analysis, tracing, capacity planning and general-purpose observability are outside the product scope.
+
+
 - **[IMPLEMENTED]**: present in the existing infrastructure or archived WPF code.
 - **[VALIDATED]**: exercised with recorded evidence.
 - **[PARTIAL]**: exists but has known gaps or incomplete validation.
@@ -46,7 +51,7 @@ The maintained WPF implementation has been moved to `archive/wpf/`. Its code and
 | Status-aware environment/service cards | [IMPLEMENTED] | [PLANNED] Preserve existing environments, services and status semantics. |
 | Native Windows system tray | [IMPLEMENTED] | [NOT REQUIRED] The new product is PWA-only. |
 | Native Windows notifications and sounds | [PARTIAL/VALIDATED] | [NOT REQUIRED AS NATIVE] Use supported browser/PWA notification behaviour. Do not claim system-tray parity. |
-| Grafana navigation | [IMPLEMENTED] | [PLANNED] Keep configured dashboard links. |
+| External Grafana navigation | [IMPLEMENTED] | Optional link to the separate operator tool. Grafana dashboards and raw telemetry are not IT-Notifier product features. |
 
 Historical validation records are retained under `archive/wpf/docs/validation/`.
 

@@ -1,6 +1,6 @@
 # IT-Notifier
 
-**IT-Notifier is a PWA-first infrastructure monitoring and alert-notification project.** It combines an existing Prometheus, Grafana and Loki monitoring lab with an installable React PWA and a planned TypeScript/Node.js backend.
+**IT-Notifier is a PWA-first status-monitoring and notification project.** Its scope is limited to the health status of operating systems and database engines. It uses the existing Prometheus, Grafana and Loki lab as supporting infrastructure, with an installable React PWA and a planned TypeScript/Node.js backend.
 
 The project also serves as a practical infrastructure automation and full-stack engineering lab. It documents Linux and Windows administration, Hyper-V and WSL 2 networking, Ansible automation, database operations, monitoring, GitHub workflows and the proposed Terraform layer.
 
@@ -38,27 +38,27 @@ The project also serves as a practical infrastructure automation and full-stack 
 
 The project has three connected areas:
 
-1. **Monitoring platform:** collect infrastructure metrics, evaluate alert rules, visualise operational state and retain monitoring history.
-2. **IT-Notifier application:** provide one responsive PWA for Windows, iOS, Android and desktop browsers. The PWA will consume a central API and present service status, active incidents and history.
+1. **Supporting monitoring infrastructure:** collect technical signals and evaluate existing rules through Prometheus, Grafana, Loki and exporters.
+2. **IT-Notifier application:** monitor and present only the health status of the supported operating systems and database engines. The PWA will consume a central API and show current status, status changes and related notifications.
 3. **Infrastructure engineering lab:** automate Linux and Windows configuration, manage Hyper-V infrastructure, validate network connectivity and plan safe database migrations.
 
-The PWA is the intended product interface. The monitoring platform remains responsible for metric collection and alert evaluation. The future backend will coordinate source polling, incident lifecycle, persistence and notification delivery.
+The monitoring infrastructure may collect detailed metrics to determine health. Those raw metrics, time-series data, logs and performance dashboards are not IT-Notifier product features. The application presents the resulting status of each supported operating system and database.
 
 ## 2. Product scope
 
 ### Included
 
-- Infrastructure monitoring for the existing Windows and Linux lab.
-- Prometheus metrics and alert-state collection.
-- Grafana dashboards and alert integration.
-- Loki for the existing Grafana alert-state history.
-- Linux and Windows exporters already represented by the monitoring configuration.
+- Health-status monitoring of the approved Windows and Linux operating-system targets.
+- Health-status monitoring of PostgreSQL, MySQL, MongoDB and Microsoft SQL Server.
+- Status classification using the existing monitoring signals and rules.
+- Status-change history and notifications related to monitored operating systems and databases.
 - Responsive, installable PWA for desktop and mobile.
-- Active alert presentation and incident-history experience in the target product.
-- Sound and browser/device notification capabilities, subject to implementation and platform support.
-- An independent backend Worker so monitoring does not depend on an open browser.
+- An independent backend Worker so status monitoring does not depend on an open browser.
+- Existing Prometheus, Grafana, Loki and exporters as supporting collection and status-source infrastructure.
 - Ansible-based configuration and operational automation.
 - A documented database migration between WSL 2 and Hyper-V Linux environments.
+
+The product output is the status of each approved operating-system and database target. Raw metrics, time-series exploration, detailed performance analysis, log analysis and general-purpose observability dashboards are outside the IT-Notifier application scope.
 
 ### Out of scope for the approved target
 
@@ -121,25 +121,25 @@ This is the approved target, not a statement that every component is deployed.
 | Component | Responsibility | State |
 |---|---|---|
 | GitHub Pages | Host the static PWA build. | Implemented |
-| React PWA | User interface, service catalogue and monitoring contract. | Shell published; live backend integration pending |
-| Prometheus | Scrape metrics and evaluate existing alert rules. | Existing lab |
-| Grafana | Dashboards, alerting and monitoring API. | Existing lab |
-| Loki | Existing Grafana alert-state history. | Existing lab |
+| React PWA | Display current operating-system and database status, status changes and related notifications. | Shell published; live backend integration pending |
+| Prometheus | Collect supporting health signals and evaluate existing status rules. | Existing lab |
+| Grafana | Existing monitoring source and separate operator dashboard platform. | Existing lab |
+| Loki | Existing Grafana alert-state history source. | Existing lab |
 | Ansible | Configure Linux and Windows hosts, services, exporters and monitoring. | Existing automation |
 | Fastify API | Authenticated REST API and real-time client connections. | Approved; not implemented |
-| Node.js Worker | Poll sources and process incident transitions independently of clients. | Approved; not implemented |
+| Node.js Worker | Evaluate operating-system and database status, and process status changes independently of clients. | Approved; not implemented |
 | PostgreSQL application store | Persist incidents, transitions, preferences and notification work. | Planned for application; database migration is separate |
 | Cloudflare Quick Tunnel | Publish only the protected local API during initial development. | Selected; setup pending |
 | Terraform Hyper-V provider | Discover and later manage approved Hyper-V resources. | Proposed in open PR #69; live validation pending |
 
 ### 3.3. Monitoring and application flow
 
-1. Prometheus collects metrics from configured exporters.
-2. Prometheus evaluates its existing rules. Grafana provides dashboards and its alert API.
-3. Loki retains the existing Grafana alert-state history.
-4. The future Worker polls Prometheus and Grafana independently.
-5. The Worker normalises source alerts, tracks source health, deduplicates incidents and detects transitions.
-6. The Worker persists incident state and notification work in PostgreSQL.
+1. Prometheus collects technical health signals from the configured operating-system and database exporters.
+2. Prometheus evaluates its existing rules. Grafana exposes the existing alert API.
+3. Loki retains its existing Grafana alert-state history.
+4. The future Worker polls the approved Prometheus and Grafana sources independently.
+5. The Worker uses the source results to determine the status of supported operating systems and databases, and detects status changes.
+6. The Worker persists current status, status-change history and related notification work in PostgreSQL.
 7. The API serves authenticated snapshots and history to the PWA.
 8. The PWA renders the same central state on supported devices.
 9. The notification dispatcher attempts supported notification channels. The database remains the authoritative incident history.
@@ -173,16 +173,18 @@ A tool appearing in this table does not automatically mean that every planned fe
 
 ### 5.1. Core services
 
-- **Prometheus:** metric collection, time-series storage and alert-rule evaluation.
-- **PromQL:** query language for Prometheus metrics.
-- **Grafana:** dashboards, alerting and API access to current alert state.
-- **Loki:** log and alert-state history in the existing Grafana integration.
+- **Prometheus:** supporting collection of health signals and evaluation of the existing rules.
+- **PromQL:** internal query language used by the monitoring configuration.
+- **Grafana:** existing monitoring source and operational dashboard platform.
+- **Loki:** existing Grafana alert-state history source.
+
+These tools may retain or display detailed telemetry for infrastructure administration. IT-Notifier consumes the required status signals and presents only operating-system and database health status. It is not a Prometheus, Grafana or Loki replacement.
 - **Node Exporter:** Linux operating-system metrics on WSL 2 and Hyper-V.
 - **Windows Exporter:** Windows operating-system metrics, plus SQL Server metrics when its MSSQL collector is enabled and validated.
 - **PostgreSQL Exporter:** PostgreSQL database metrics.
 - **MySQL Exporter:** MySQL database metrics.
 
-The monitoring scope has two independent layers: operating-system metrics and database-engine metrics. Prometheus scrapes both. A database exporter does not replace the operating-system exporter, and the reverse also applies.
+The collection infrastructure has two independent input layers: operating-system signals and database-engine signals. Prometheus scrapes the relevant exporters. IT-Notifier uses these signals only to determine the status of each operating system and database. It does not expose raw metrics or detailed performance analysis.
 
 ### 5.2. Current monitoring catalogue
 
@@ -203,12 +205,12 @@ MongoDB and SQL Server monitoring paths must not be described as operational unt
 
 The application contract uses:
 
-- `UP`: the service is healthy.
-- `DEGRADED`: the service is available but has a degraded condition.
-- `DOWN`: a monitored service is confirmed unavailable.
-- `UNKNOWN`: data is missing, stale or cannot be evaluated.
+- `UP`: the operating system or database is healthy.
+- `DEGRADED`: the target is available but has a degraded condition.
+- `DOWN`: the operating system or database is confirmed unavailable.
+- `UNKNOWN`: fresh evidence is missing or the status cannot be evaluated.
 
-A failed monitoring-source connection must not be interpreted as proof that every monitored service is down. Preserve last-known incidents until a valid recovery is observed.
+A failed monitoring-source connection must not be interpreted as proof that every monitored operating system or database is down. Preserve the last-known target status until a valid observation confirms a change.
 
 ## 6. Laboratory environments
 

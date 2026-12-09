@@ -10,8 +10,10 @@ The project will provide one installable PWA for Windows, iOS, Android and deskt
 
 The migration has two goals:
 
-1. Move monitoring, alert processing, persistence and notification orchestration out of the Windows desktop process and into an independent backend.
-2. Preserve the monitoring and notification behaviour already delivered by the maintained WPF MVP, without expanding the monitoring scope.
+1. Move operating-system and database status evaluation, status-change processing, persistence and notification orchestration out of the Windows desktop process and into an independent backend.
+2. Preserve the monitoring and notification behaviour already delivered by the maintained WPF MVP, without expanding the monitored targets or turning IT-Notifier into a general-purpose observability platform.
+
+**Product scope:** IT-Notifier reports only the health status of supported operating systems and database engines. Status changes, history and notifications are related to those targets. Raw time-series metrics, detailed performance dashboards, log analysis, tracing and capacity planning are not product features.
 
 This is also a learning project. TypeScript is the main language across the frontend and backend. Python is optional and is not required by the initial architecture.
 
@@ -26,17 +28,20 @@ The following are not part of the approved target:
 - Implementing a new agent or exporter platform.
 - Making the PWA responsible for continuous monitoring.
 - Publishing PostgreSQL, Prometheus, Grafana or Loki to the public Internet.
+- Exposing raw Prometheus metrics, time-series charts, detailed performance analytics, logs or tracing in the IT-Notifier PWA.
 - Requiring a paid Cloudflare plan for the basic tunnel.
 
 ## 3. Existing monitoring platform
 
-The current lab is retained:
+The current lab is retained as supporting infrastructure:
 
 - Ansible provisions and configures the existing infrastructure.
-- Prometheus collects metrics from the existing Linux and Windows exporters and evaluates the current rules.
-- Grafana provides dashboards, alerting and the existing alert API.
+- Prometheus collects technical health signals from the existing Linux, Windows and database exporters and evaluates the current rules.
+- Grafana provides its existing operator dashboards, alerting and alert API.
 - Loki stores Grafana alert-state history.
-- The IT-Notifier backend reads the existing Prometheus and Grafana APIs.
+- The IT-Notifier backend reads the existing Prometheus and Grafana APIs to determine the status of approved operating-system and database targets.
+
+The collection platform may contain more detail than the product needs. IT-Notifier presents status only. It does not expose raw metrics, time-series exploration, detailed performance analysis or logs.
 
 The current source API baseline is:
 
@@ -102,11 +107,11 @@ Node.js + TypeScript]
 | Component | Responsibility |
 |---|---|
 | GitHub Pages | Host the static PWA build. |
-| PWA | Display dashboard, sources, environments, services, active alerts and history. Manage user preferences and request supported notifications. |
+| PWA | Display the current status of supported operating systems and databases, status changes and related notifications. Manage user preferences. Do not display raw metrics or performance dashboards. |
 | Cloudflare Tunnel | Initially use a temporary Quick Tunnel URL; a named tunnel is a future option if a domain becomes available. |
-| Fastify API | Validate requests, authenticate users/devices, expose REST endpoints and manage real-time connections. |
-| Monitoring Worker | Poll Prometheus and Grafana independently, establish baselines, normalise alerts, deduplicate events and persist transitions. |
-| PostgreSQL | Store authoritative incidents, events, source health, preferences, push subscriptions and outbox records. |
+| Fastify API | Validate requests, authenticate users/devices, expose status snapshots and status history, and manage real-time connections. |
+| Monitoring Worker | Poll Prometheus and Grafana independently, evaluate the approved operating-system and database status, detect status changes and persist them. |
+| PostgreSQL | Store authoritative operating-system/database status, status changes, source health, preferences, push subscriptions and outbox records. |
 | Prometheus and Grafana | Remain the existing monitoring sources and alert producers. |
 | Loki | Retain its existing role as Grafana alert-state history. |
 
@@ -118,7 +123,7 @@ The API and Worker are separate processes. Restarting the PWA or disconnecting e
 
 MySQL 8.4 on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are monitoring-only database targets. They do not store IT-Notifier application data. The backend must not connect directly to these three engines.
 
-Prometheus collects their metrics through configured exporters or host collectors. The Worker reads Prometheus and Grafana APIs, then persists normalised incident state in PostgreSQL. MongoDB exporter and Windows Exporter MSSQL collector availability must be verified before their monitoring paths are called operational.
+Prometheus collects technical signals through configured exporters or host collectors. The Worker reads Prometheus and Grafana APIs, uses the relevant signals to determine each target's status, and persists status and status-change history in PostgreSQL. These underlying metrics are inputs to status evaluation, not detailed telemetry shown by IT-Notifier. MongoDB exporter and Windows Exporter MSSQL collector availability must be verified before their monitoring paths are called operational.
 
 See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) for the ownership matrix and complete data flow.
 
@@ -168,10 +173,10 @@ See [Cloudflare Tunnel setup](CLOUDFLARE-TUNNEL.md) for both setup procedures.
 2. It polls Prometheus and Grafana on the configured interval. The initial target is 15 seconds, matching the WPF MVP default.
 3. Each source has an independent connection state and last-success timestamp.
 4. The first successful snapshot from each source establishes a baseline. Existing alerts are not replayed as new incidents.
-5. The Worker normalises the source payloads into the common domain model.
-6. The Worker deduplicates logically equivalent alerts across sources.
-7. It detects new firing incidents, severity escalation, recovery and source-health transitions.
-8. It writes state and event records in PostgreSQL in a transaction.
+5. The Worker interprets the source payloads for the approved operating-system and database targets.
+6. The Worker consolidates equivalent status signals from the configured sources.
+7. It determines `UP`, `DEGRADED`, `DOWN` or `UNKNOWN` and detects status changes. Monitoring-source failure remains separate from target status.
+8. It writes current status and status-change records in PostgreSQL in a transaction.
 9. Notification work is recorded in the same transaction through an Outbox record.
 10. The API publishes persisted events to connected clients and the notification dispatcher processes eligible deliveries.
 
