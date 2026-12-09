@@ -17,9 +17,9 @@ The Windows host is also a monitored environment. It runs Windows services and t
 
 | Environment | Operating system | Main responsibilities | State |
 |---|---|---|---|
-| Physical notebook | Windows 11 Enterprise on Dell G3 3500 | Hyper-V host, Windows administration, OpenSSH Server, Windows Exporter and SQL Server monitoring target | In use |
-| WSL 2 distribution | Ubuntu 24.04 | Ansible control node, Prometheus, Grafana, Loki, Node Exporter, MySQL/MySQL Exporter and the installed PostgreSQL 18.7 destination service | In use; PostgreSQL destination preparation pending |
-| Hyper-V guest | Ubuntu Server 24.04 | Remote Linux host, Node Exporter, PostgreSQL 18.7 source and PostgreSQL Exporter | In use |
+| Physical notebook | Windows 11 Enterprise on Dell G3 3500 | Hyper-V host, Windows administration, OpenSSH Server, Windows Exporter, SQL Server monitoring target and Docker host for the MongoDB lab container | In use |
+| WSL 2 distribution | Ubuntu 24.04 | Ansible control node, PostgreSQL 18.7 application database, Prometheus, Grafana, Loki, Node Exporter and monitoring exporters | In use |
+| Hyper-V guest | Ubuntu Server 24.04 | Remote Linux host, MySQL 8.4 monitoring target, Node Exporter, MySQL Exporter and PostgreSQL source retained but stopped | In use |
 | Mobile validation device | iPhone 12 | PWA Home Screen installation and mobile UI validation | Manually tested |
 
 The PWA is hosted separately by GitHub Pages. The planned API and Worker will run on an always-on Linux host. The exact final Linux placement must be confirmed before deployment.
@@ -28,27 +28,31 @@ The PWA is hosted separately by GitHub Pages. The planned API and Worker will ru
 
 ```mermaid
 flowchart TB
-  subgraph PHYSICAL[Physical Windows notebook]
+  subgraph PHYSICAL[Physical Windows 11 notebook]
     WIN[Windows 11 Enterprise]
     HYPERV[Hyper-V]
     WSL[WSL 2 Ubuntu]
     WINEXP[Windows Exporter]
-    SQL[Microsoft SQL Server]
+    SQL[Microsoft SQL Server<br/>Monitoring only]
+    DOCKER[Docker]
+    MONGO[MongoDB container<br/>Monitoring only]
     WIN --- HYPERV
     WIN --- WSL
     WIN --- WINEXP
     WIN --- SQL
+    WIN --- DOCKER
+    DOCKER --- MONGO
     HYPERV --> VM
   end
 
   subgraph GUEST[Hyper-V virtual machine]
     VM[Ubuntu Server]
     NODEVM[Node Exporter]
-    PG[PostgreSQL]
-    PGEXP[PostgreSQL Exporter]
+    MYSQL[MySQL 8.4<br/>Monitoring only]
+    MYEXP[MySQL Exporter]
     VM --- NODEVM
-    VM --- PG
-    VM --- PGEXP
+    VM --- MYSQL
+    VM --- MYEXP
   end
 
   subgraph WSLENV[WSL 2 services]
@@ -57,21 +61,26 @@ flowchart TB
     GRAF[Grafana]
     LOKI[Loki]
     NODEWSL[Node Exporter]
-    MYSQL[MySQL]
-    MYEXP[MySQL Exporter]
+    PG[PostgreSQL 18<br/>Only application database]
+    PGEXP[PostgreSQL Exporter]
     ANSIBLE --- PROM
     PROM --- GRAF
     GRAF --- LOKI
     PROM --- NODEWSL
-    PROM --- MYEXP
-    MYSQL --- MYEXP
+    PROM --- PGEXP
+    PG --- PGEXP
   end
 
   ANSIBLE -->|SSH| VM
   ANSIBLE -->|SSH / PowerShell| WIN
-  PROM -->|Scrape metrics| VM
-  PROM -->|Scrape metrics| WIN
+  PROM -->|Scrape configured metrics| VM
+  PROM -->|Scrape configured metrics| WIN
+  PROM -.->|MongoDB exporter path to validate| MONGO
 ```
+
+PostgreSQL on WSL 2 is the only IT-Notifier application database. MySQL, MongoDB and SQL Server are monitoring-only targets. Prometheus collects metrics through exporters/collectors; the future backend Worker reads Prometheus and Grafana APIs and does not connect directly to the monitoring-only databases.
+
+The dotted MongoDB path is not evidence of a working exporter. Validate the MongoDB exporter and Prometheus target before marking that integration operational.
 
 This is a logical view. It does not specify every interface, route or firewall rule. The actual network addressing belongs in the private Ansible inventory.
 
@@ -250,30 +259,31 @@ Rules:
 
 A named Tunnel is a future option only if a domain becomes available. It is not required for the initial workflow.
 
-## 10. Database placement and planned relocation
+## 10. Database placement and final responsibilities
 
-Current source and destination preparation:
+| Engine | Final environment | IT-Notifier role | Application data |
+|---|---|---|---|
+| PostgreSQL 18.7 | Ubuntu 24.04 on WSL 2 | Sole application database and monitored service | Yes |
+| MySQL 8.4.13 | Ubuntu Server 24.04 on Hyper-V | Monitoring-only target | No |
+| MongoDB | Docker container in the Windows 11 lab | Monitoring-only target | No |
+| Microsoft SQL Server | Windows 11 host | Monitoring-only target | No |
 
-| Engine | Current source | Planned destination |
-|---|---|---|
-| PostgreSQL 18.7 | Hyper-V Ubuntu Server | WSL 2 Ubuntu |
-| MySQL 8.4.13 | WSL 2 Ubuntu | Hyper-V Ubuntu Server |
-| Microsoft SQL Server | Windows 11 host | Remains on Windows as a monitored workload |
+PostgreSQL on WSL 2 is the only database that the future API and Worker may use for IT-Notifier application persistence. The PWA accesses it only through the backend API.
 
-The PostgreSQL/MySQL relocation is a separate database-engine migration. SQL Server is not part of it.
+MySQL, MongoDB and SQL Server are independent monitoring targets. The backend must not connect directly to them. Prometheus collects metrics through exporters/collectors, and the future Worker consumes Prometheus and Grafana APIs.
 
-The PostgreSQL 18.7 service is installed and active in WSL 2 as the destination, but destination preparation and restore are not complete. The MySQL destination on Hyper-V has not yet been installed. The Hyper-V PostgreSQL source and WSL 2 MySQL source remain in place.
+The PostgreSQL/MySQL relocation completed on 9 December 2026:
+- PostgreSQL 18.7 was restored and validated on WSL 2.
+- MySQL 8.4.13 was restored and validated on Hyper-V.
+- The old WSL 2 MySQL service is stopped and disabled.
+- The old Hyper-V PostgreSQL cluster is stopped and configured for manual start.
+- Original packages and data directories remain in place for rollback. They were not uninstalled or deleted.
 
-No source database may be retired until:
-- backup readability is verified;
-- destination restore is complete;
-- roles, privileges and schema metadata are compared;
-- application/exporter connectivity is tested;
-- monitoring targets are updated and validated;
-- rollback is available;
-- cutover is explicitly approved.
+The audited source and destination application databases contained no application tables, views, routines or triggers to transfer. PostgreSQL also had no application sequences. The relocation validated database setup, roles/grants, encoding/locale and connectivity. It did not migrate existing IT-Notifier business records.
 
-See [Database migration runbook](lab/database-migration-runbook.md).
+The application schema, backend integration and application cutover remain pending. MongoDB exporter and Windows Exporter MSSQL collector configuration must be validated before claiming those monitoring integrations are operational.
+
+See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) and [Database migration runbook](lab/database-migration-runbook.md).
 
 ## 11. Change safety and recovery
 

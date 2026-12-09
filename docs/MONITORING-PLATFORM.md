@@ -30,17 +30,22 @@ The future IT-Notifier Worker will consume the existing source APIs. The PWA mus
 
 ## 3. Environment and exporter mapping
 
-The PWA's current monitoring catalogue is:
+The database roles are intentionally different. PostgreSQL on WSL 2 is the only IT-Notifier application database. MySQL, MongoDB and SQL Server are monitoring-only targets.
 
-| Environment | Expected services |
-|---|---|
-| Hyper-V Ubuntu Server | Node Exporter, PostgreSQL Exporter, PostgreSQL |
-| WSL 2 Ubuntu | Node Exporter, MySQL Exporter, MySQL, Prometheus API, Grafana API |
-| Windows notebook | Windows Exporter, Microsoft SQL Server |
+| Environment | Database | Application data | Monitoring path |
+|---|---|---|---|
+| WSL 2 Ubuntu | PostgreSQL 18.7 | **Yes. Sole application database.** | PostgreSQL Exporter and Node Exporter |
+| Hyper-V Ubuntu Server | MySQL 8.4.13 | No. Monitoring only. | MySQL Exporter and Node Exporter |
+| Windows 11 host | Microsoft SQL Server | No. Monitoring only. | Windows Exporter; MSSQL collector must be enabled and validated |
+| Docker container | MongoDB | No. Monitoring only. | MongoDB exporter integration must be configured and validated |
 
-This catalogue preserves the current project identifiers and monitored scope. It is not approval to add new exporters, databases or integrations.
+Prometheus scrapes configured exporters. The future Worker reads Prometheus and Grafana APIs. It must not connect directly to MySQL, MongoDB or SQL Server.
 
-The Windows Exporter MSSQL collector must be considered enabled only when confirmed in the actual Windows Exporter configuration. A catalogue entry does not prove that the collector is active or that SQL Server metrics are being scraped.
+The PostgreSQL application database is also monitored. Use a separate read-only exporter account. Do not reuse the API/Worker database credentials.
+
+A catalogue entry is not proof that a collector is enabled or that a Prometheus target is healthy. The MongoDB exporter and Windows Exporter MSSQL collector remain subject to explicit configuration and target validation.
+
+See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) for the full ownership and connection matrix.
 
 ## 4. Data collection path
 
@@ -52,6 +57,8 @@ The Windows Exporter MSSQL collector must be considered enabled only when confir
 6. The future Worker reads Prometheus and Grafana alert APIs independently.
 7. The Worker stores normalised incidents and transitions in the application database.
 8. The PWA retrieves the backend snapshot and incident history.
+
+The backend does not open database connections to monitoring-only MySQL, MongoDB or SQL Server targets. It reads the monitoring APIs. PostgreSQL is the only application database.
 
 Prometheus and Grafana remain the monitoring sources. The new application database is not a replacement for Prometheus time-series storage or Loki log storage.
 
@@ -151,6 +158,8 @@ Standard ports used in the lab:
 Database service ports:
 - PostgreSQL: 5432.
 - MySQL: 3306.
+- MongoDB: commonly 27017 when configured with the default listener; verify the actual container mapping.
+- Microsoft SQL Server: commonly 1433 for a default TCP instance; verify the actual instance configuration.
 
 Confirm the actual listener and firewall configuration on each host. These services must remain on private/local interfaces and must not be published through the public Quick Tunnel.
 
@@ -174,6 +183,7 @@ Use read-only checks first. Do not restart services or change firewall rules unl
 ## 11. Related documentation
 
 - [Architecture](ARCHITECTURE.md)
+- [Database topology and responsibilities](DATABASE-TOPOLOGY.md)
 - [Technology stack](TECHNOLOGY-STACK.md)
 - [Monitoring snapshot contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md)
 - [Feature inventory](FEATURES.md)

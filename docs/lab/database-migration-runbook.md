@@ -1,41 +1,64 @@
 # Database migration runbook
 
-**Status:** Preparation and read-only baseline audit  
-**Reference date:** 5 December 2026  
-**Scope:** Move the existing PostgreSQL and MySQL installations between the WSL2 and Hyper-V Ubuntu environments.  
-**Change policy:** No source database or service is changed during the audit phase.
+**Status:** PostgreSQL/MySQL restore and structural validation complete; application cutover pending  
+**Reference date:** 9 December 2026  
+**Scope:** Relocate PostgreSQL and MySQL between WSL2 and Hyper-V Ubuntu environments.  
+**Change policy:** Original source packages and data are retained. Their services are stopped. Do not uninstall or delete source data without separate approval.
 
-## 1. Confirmed current layout
+## 1. Final database layout
 
-This layout is based on the operator's confirmation on 5 December 2026.
+The operator-confirmed final layout on 9 December 2026 is:
 
-| Environment | Current services relevant to this migration |
+| Environment | Final services relevant to the project |
 |---|---|
-| Ubuntu 24.04 on WSL2 | MySQL, Prometheus, Grafana, Loki and Node Exporter |
-| Ubuntu Server 24.04 on Hyper-V | PostgreSQL and Node Exporter |
+| Ubuntu 24.04 on WSL2 | PostgreSQL 18.7 destination, Prometheus, Grafana, Loki, Node Exporter and PostgreSQL Exporter |
+| Ubuntu Server 24.04 on Hyper-V | MySQL 8.4.13 destination, Node Exporter, MySQL Exporter and PostgreSQL Exporter |
+| Windows 11 | Microsoft SQL Server monitoring target |
+| Docker environment | MongoDB monitoring target |
 
-The repository's earlier test-environment proposal described the opposite database placement. This runbook records the actual source locations for the migration.
+The original WSL2 MySQL service is stopped and disabled. The original Hyper-V PostgreSQL 18-main cluster is stopped and configured for manual start. Original packages and data directories remain available for rollback.
 
-## 2. Approved target layout
+## 2. Approved relocation and outcome
 
-| Environment | Target services |
-|---|---|
-| Ubuntu 24.04 on WSL2 | PostgreSQL, Prometheus, Grafana, Loki and Node Exporter |
-| Ubuntu Server 24.04 on Hyper-V | MySQL and Node Exporter |
+| Engine | Original source | Final destination | Outcome |
+|---|---|---|---|
+| PostgreSQL 18.7 | Hyper-V Ubuntu Server | WSL2 Ubuntu | Restored and structurally validated |
+| MySQL 8.4.13 | WSL2 Ubuntu | Hyper-V Ubuntu Server | Restored and structurally validated |
 
-The migration moves each database engine to the other Linux environment. It does not convert PostgreSQL data to MySQL or MySQL data to PostgreSQL.
+This was an engine-preserving relocation. It did not convert PostgreSQL data to MySQL or MySQL data to PostgreSQL.
 
-## 3. Migration stages
+The source and destination application databases were audited. They contained no application tables, views, routines or triggers to transfer. PostgreSQL also had no application sequences. The work therefore validated database setup, roles, grants, encoding/locale and connectivity, but did not migrate existing IT-Notifier business records.
 
-1. **Read-only audit:** collect OS, kernel, virtualisation, resources, packages, database versions, clusters, services, listening sockets, storage capacity and database metadata.
-2. **Review the baseline:** confirm database sizes, versions, encodings, collations, owners, roles, role memberships, extensions, tablespaces, engines, routines, triggers, events and accounts.
-3. **Plan compatible destination versions:** keep the same major database versions unless a separate, explicitly reviewed upgrade is required.
-4. **Prepare and verify backups:** back up PostgreSQL globals and each database. Back up MySQL schemas, users and grants, routines, triggers, events and required system metadata. Verify backup readability before any cutover.
-5. **Prepare destination services:** install and configure the destination engines with Ansible. Do not stop or remove the source engines.
-6. **Restore and validate:** restore the backups and compare object inventories, counts, sizes, roles, grants, extensions and application connectivity.
-7. **Update integrations:** update exporter connection details, Prometheus scrape targets and any local application connection settings.
-8. **Cut over:** change clients only after the destination is validated. Keep the source installation and verified backups available for rollback.
-9. **Retire old instances:** remove old packages or data only in a separate, approved change after a stable observation period.
+The PostgreSQL destination on WSL2 is the approved sole application database for the future IT-Notifier backend. Its application schema and backend integration have not yet been implemented.
+
+The other database engines have separate monitoring roles:
+- MySQL on Hyper-V: monitoring-only target.
+- MongoDB in Docker: monitoring-only target.
+- Microsoft SQL Server on Windows 11: monitoring-only target.
+
+See [Database topology and responsibilities](../DATABASE-TOPOLOGY.md).
+
+## 3. Completed migration stages and remaining work
+
+Completed on 9 December 2026:
+1. Audited both source environments and database metadata.
+2. Created and verified protected PostgreSQL and MySQL backups.
+3. Installed compatible destination engine versions.
+4. Restored database definitions, roles and grants.
+5. Validated database properties, object inventories and connectivity.
+6. Updated and validated monitoring targets for the relocated PostgreSQL and MySQL environments.
+7. Stopped the original WSL2 MySQL service and disabled its automatic start.
+8. Stopped the original Hyper-V PostgreSQL cluster and set its cluster start mode to manual.
+9. Preserved original packages, data directories and verified backups.
+
+Remaining work:
+1. Implement the IT-Notifier PostgreSQL application schema and migrations.
+2. Implement the Node.js API and Worker.
+3. Configure the backend to use only the WSL2 PostgreSQL database for application persistence.
+4. Validate MongoDB exporter and Windows Exporter MSSQL collector monitoring paths.
+5. Complete application-level backup/restore and end-to-end acceptance tests.
+
+Do not uninstall the original database packages or delete retained source data as part of this completed relocation. That requires a separate approved change.
 
 ## 4. Read-only audit playbook
 
@@ -98,9 +121,9 @@ ansible-playbook playbooks/audit_database_migration.yml --limit hyperv --ask-bec
 
 If a host is unreachable, stop and correct the inventory or SSH connectivity. Do not bypass host-key verification.
 
-## 6. Review checklist
+## 6. Original pre-migration review checklist (historical)
 
-Do not begin backup or migration playbooks until the audit output answers all applicable questions:
+This checklist records the baseline questions used before the relocation. It is retained as audit history, not as a pending migration gate:
 
 - [ ] Both hosts are reachable from the WSL2 Ansible control node.
 - [ ] Both OS releases and kernel/virtualisation details are confirmed.
@@ -131,4 +154,4 @@ The existing `playbooks/audit_postgresql.yml` uses the `postgresql_audit` role. 
 - If validation fails, redirect clients to the unchanged source instance and investigate the destination separately.
 - Delete the source database only after an explicit approval and a verified recovery point.
 
-**The audit is the only executable change in this stage. Backup, installation, restore, cutover and cleanup automation will be added only after the baseline has been reviewed.**
+**Current state:** the PostgreSQL/MySQL relocation, restore and structural validation are complete. The audit commands above are retained as historical operational documentation. Application schema creation, backend integration and application cutover remain separate future work. Source package removal and data deletion are not authorised by this runbook.

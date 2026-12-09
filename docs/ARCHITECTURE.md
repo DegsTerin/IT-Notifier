@@ -112,6 +112,16 @@ Node.js + TypeScript]
 
 The API and Worker are separate processes. Restarting the PWA or disconnecting every client must not stop monitoring.
 
+### Database ownership boundary
+
+**PostgreSQL 18 on WSL 2 is the only application database.** The API and Worker use it for all IT-Notifier persistence. The PWA never connects to it directly.
+
+MySQL 8.4 on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are monitoring-only database targets. They do not store IT-Notifier application data. The backend must not connect directly to these three engines.
+
+Prometheus collects their metrics through configured exporters or host collectors. The Worker reads Prometheus and Grafana APIs, then persists normalised incident state in PostgreSQL. MongoDB exporter and Windows Exporter MSSQL collector availability must be verified before their monitoring paths are called operational.
+
+See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) for the ownership matrix and complete data flow.
+
 ## 5. Client hosting and API routing
 
 ### 5.1. Frontend

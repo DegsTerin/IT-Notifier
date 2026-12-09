@@ -10,6 +10,8 @@ The backend moves all monitoring responsibilities out of the client. It must con
 
 The backend must reproduce the current monitoring and alert behaviour. It must not introduce new monitoring integrations or expand the product scope.
 
+**PostgreSQL 18 on WSL 2 is the only database used for IT-Notifier application persistence.** MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are monitoring-only targets. The API and Worker must not connect directly to those three databases. They obtain monitored state through Prometheus and Grafana APIs.
+
 ## 2. Technology baseline
 
 | Concern | Choice | Reason |
