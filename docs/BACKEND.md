@@ -8,7 +8,7 @@
 
 The backend moves status monitoring out of the client. It must continue polling the existing Prometheus and Grafana sources when the PWA is closed or no device is connected.
 
-**Product scope:** the backend determines and provides health status for registered operating systems, services and system components, applications and APIs hosted on those environments, and database engines. It records each target's status changes and triggers related notifications. It does not provide raw metric series, detailed performance analytics, log analysis, tracing or general-purpose observability features.
+**Product scope:** the backend determines and provides health status for managed operating systems, all relevant services and system components expected to run on them, hosted systems, applications and APIs, and database engines. It records each target's status changes and triggers related notifications. The environment inventory must identify each relevant target and its health-check method. It does not provide raw metric series, detailed performance analytics, log analysis, tracing or general-purpose observability features.
 
 The backend must reproduce the existing status and notification behaviour while supporting these target categories. Monitoring a registered service, application or API is in scope; arbitrary external endpoints, unrelated network devices and general-purpose telemetry integrations are not.
 
@@ -152,7 +152,7 @@ The following rules are inherited from the existing Notifier behaviour and must 
 11. Client connectivity must not determine target status evaluation or persistence.
 12. Notification delivery must not decide whether a target is healthy or unhealthy.
 
-Keep current environment identifiers, target identifiers and Prometheus `monitor_host` labels stable. Each target must declare its type and parent environment. Keep service/application/API status independent from the parent operating-system status. See [the PWA monitoring contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
+Keep current environment identifiers, target identifiers and Prometheus `monitor_host` labels stable. Each target must declare its type, parent environment and health-check method. The inventory must cover all relevant services, systems, applications and APIs expected to run in each managed environment. Keep child target status independent from the parent operating-system status. See [the PWA monitoring contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
 
 ## 6. PostgreSQL model
 
@@ -162,7 +162,7 @@ The exact schema is subject to migration design and tests. The initial model sho
 |---|---|
 | `monitoring_sources` | Prometheus/Grafana endpoint identity, enabled state and last-success state. Never store plaintext credentials in this table. |
 | `environments` | Existing monitored environments and their stable identifiers. |
-| `services` | Registered monitored targets displayed by the PWA. Keep the current table name initially for compatibility; records may represent an operating system, OS service, system component, application, API or database. Include a stable target type and its parent environment. |
+| `services` | Monitored targets displayed by the PWA. Keep the current table name initially for compatibility; records may represent an operating system, OS service, system, application, API or database. Include a stable target type, parent environment and configured health-check definition. The inventory must cover all relevant services, systems and APIs in each managed environment. |
 | `alerts` | Latest known alert instances and deduplication identity. |
 | `incidents` | Authoritative current incident records. |
 | `incident_events` | Firing, escalation, resolution and source-health transitions. |
