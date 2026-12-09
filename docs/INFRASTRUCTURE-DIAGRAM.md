@@ -97,7 +97,7 @@ flowchart TB
 - PostgreSQL Exporter belongs with PostgreSQL on WSL 2. MySQL Exporter belongs with MySQL on Hyper-V.
 - Node Exporter provides Linux host metrics on WSL 2 and the Hyper-V guest. Windows Exporter provides Windows host metrics.
 - The MongoDB exporter integration and the Windows Exporter MSSQL collector still require validation. Their dashed monitoring path must not be interpreted as an operational Prometheus target.
-- The SSH forwarding path is a private management/database-access path. The temporary tunnel process is active; its persistent systemd service is enabled but has not yet taken over. It is not the application database path and does not make MySQL an application dependency.
+- The SSH forwarding path is a private management/database-access path. The temporary tunnel process is active; its persistent systemd service is enabled but inactive and has not yet taken over. It is not the application database path and does not make MySQL an application dependency.
 - The API, Worker and Cloudflare Quick Tunnel are approved target components. They are not deployed.
 
 ## 2. Environment inventory
