@@ -111,7 +111,7 @@ Node.js + TypeScript]
 | Cloudflare Tunnel | Initially use a temporary Quick Tunnel URL; a named tunnel is a future option if a domain becomes available. |
 | Fastify API | Validate requests, authenticate users/devices, expose status snapshots and status history, and manage real-time connections. |
 | Monitoring Worker | Poll Prometheus and Grafana independently, evaluate the approved operating-system and database status, detect status changes and persist them. |
-| PostgreSQL | Store authoritative incidents, events, source health, preferences, push subscriptions and outbox records. |
+| PostgreSQL | Store authoritative operating-system/database status, status changes, source health, preferences, push subscriptions and outbox records. |
 | Prometheus and Grafana | Remain the existing monitoring sources and alert producers. |
 | Loki | Retain its existing role as Grafana alert-state history. |
 
