@@ -6,6 +6,11 @@
 
 This document records existing behaviour to preserve. Status labels describe evidence, not promises.
 
+## Product scope
+
+IT-Notifier monitors only the health status of supported operating systems and database engines. It presents the current state, changes in state, history and related notifications. Prometheus metrics and exporter data are supporting inputs to status evaluation. Raw metrics, performance dashboards, log analysis, tracing, capacity planning and general-purpose observability are outside the product scope.
+
+
 - **[IMPLEMENTED]**: present in the existing infrastructure or archived WPF code.
 - **[VALIDATED]**: exercised with recorded evidence.
 - **[PARTIAL]**: exists but has known gaps or incomplete validation.
