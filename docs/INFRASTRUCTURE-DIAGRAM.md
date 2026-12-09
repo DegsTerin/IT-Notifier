@@ -15,9 +15,9 @@ flowchart TB
     PWA["React + TypeScript PWA"]
     PAGES["GitHub Pages<br/>Published static frontend"]
     REPO["GitHub repository<br/>Source and CI/CD"]
-    USERS --> PWA
+    USERS -->|"HTTPS"| PAGES
     REPO -->|"Pages deployment workflow"| PAGES
-    PAGES -->|"Serves PWA over HTTPS"| PWA
+    PAGES -->|"Serves the application"| PWA
   end
 
   subgraph WINHOST["Physical host: Dell G3 3500 / Windows 11 Enterprise"]
@@ -45,8 +45,6 @@ flowchart TB
 
     WIN --- WINEXP
     WIN --- SQL
-    WIN --- HYPERV
-    WIN --- DOCKER
   end
 
   subgraph WSL["WSL 2: Ubuntu 24.04"]
@@ -58,10 +56,10 @@ flowchart TB
     PG[("PostgreSQL 18.7<br/>Only application database")]
     PGEXP["PostgreSQL Exporter"]
     OLD_MYSQL[("Legacy MySQL source<br/>Stopped and retained")]
-    SSHTUNNEL["SSH forwarding to<br/>Hyper-V MySQL loopback"]
+    SSHTUNNEL["Temporary SSH tunnel process<br/>Hyper-V MySQL loopback"]
 
-    PROM --> GRAF
-    GRAF --> LOKI
+    GRAF -->|"Queries metrics"| PROM
+    GRAF -->|"Existing alert-state history integration"| LOKI
     PG --- PGEXP
     PROM --> NODEWSL
   end
@@ -88,7 +86,7 @@ flowchart TB
 
   ANSIBLE -->|"SSH"| UBUNTUVM
   ANSIBLE -->|"SSH / PowerShell"| WIN
-  SSHTUNNEL -.->|"SSH tunnel; local-only forwarding"| MYSQL
+  SSHTUNNEL -->|"SSH tunnel; local-only forwarding"| MYSQL
 ```
 
 ### Diagram interpretation
@@ -99,7 +97,7 @@ flowchart TB
 - PostgreSQL Exporter belongs with PostgreSQL on WSL 2. MySQL Exporter belongs with MySQL on Hyper-V.
 - Node Exporter provides Linux host metrics on WSL 2 and the Hyper-V guest. Windows Exporter provides Windows host metrics.
 - The MongoDB exporter integration and the Windows Exporter MSSQL collector still require validation. Their dashed monitoring path must not be interpreted as an operational Prometheus target.
-- The SSH forwarding path is a private management/database-access path. It is not the application database path and does not make MySQL an application dependency.
+- The SSH forwarding path is a private management/database-access path. The temporary tunnel process is active; its persistent systemd service is enabled but has not yet taken over. It is not the application database path and does not make MySQL an application dependency.
 - The API, Worker and Cloudflare Quick Tunnel are approved target components. They are not deployed.
 
 ## 2. Environment inventory
