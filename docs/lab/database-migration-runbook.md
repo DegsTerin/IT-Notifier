@@ -121,9 +121,9 @@ ansible-playbook playbooks/audit_database_migration.yml --limit hyperv --ask-bec
 
 If a host is unreachable, stop and correct the inventory or SSH connectivity. Do not bypass host-key verification.
 
-## 6. Review checklist
+## 6. Original pre-migration review checklist (historical)
 
-Do not begin backup or migration playbooks until the audit output answers all applicable questions:
+This checklist records the baseline questions used before the relocation. It is retained as audit history, not as a pending migration gate:
 
 - [ ] Both hosts are reachable from the WSL2 Ansible control node.
 - [ ] Both OS releases and kernel/virtualisation details are confirmed.
@@ -154,4 +154,4 @@ The existing `playbooks/audit_postgresql.yml` uses the `postgresql_audit` role. 
 - If validation fails, redirect clients to the unchanged source instance and investigate the destination separately.
 - Delete the source database only after an explicit approval and a verified recovery point.
 
-**The audit is the only executable change in this stage. Backup, installation, restore, cutover and cleanup automation will be added only after the baseline has been reviewed.**
+**Current state:** the PostgreSQL/MySQL relocation, restore and structural validation are complete. The audit commands above are retained as historical operational documentation. Application schema creation, backend integration and application cutover remain separate future work. Source package removal and data deletion are not authorised by this runbook.
