@@ -177,19 +177,21 @@ A tool appearing in this table does not automatically mean that every planned fe
 - **PromQL:** query language for Prometheus metrics.
 - **Grafana:** dashboards, alerting and API access to current alert state.
 - **Loki:** log and alert-state history in the existing Grafana integration.
-- **Node Exporter:** Linux host metrics.
-- **Windows Exporter:** Windows host metrics, including the SQL Server collector where configured.
-- **PostgreSQL Exporter:** PostgreSQL metrics.
-- **MySQL Exporter:** MySQL metrics.
+- **Node Exporter:** Linux operating-system metrics on WSL 2 and Hyper-V.
+- **Windows Exporter:** Windows operating-system metrics, plus SQL Server metrics when its MSSQL collector is enabled and validated.
+- **PostgreSQL Exporter:** PostgreSQL database metrics.
+- **MySQL Exporter:** MySQL database metrics.
+
+The monitoring scope has two independent layers: operating-system metrics and database-engine metrics. Prometheus scrapes both. A database exporter does not replace the operating-system exporter, and the reverse also applies.
 
 ### 5.2. Current monitoring catalogue
 
 | Environment | Database role | Monitoring scope |
 |---|---|---|
-| WSL 2 Ubuntu | PostgreSQL 18 is the only IT-Notifier application database. | PostgreSQL Exporter, Node Exporter, Prometheus API and Grafana API |
-| Hyper-V Ubuntu Server | MySQL 8.4 is a monitoring-only target. | MySQL Exporter and Node Exporter |
-| Windows 11 host | SQL Server is a monitoring-only target. | Windows Exporter; the MSSQL collector must be enabled and validated |
-| Docker environment | MongoDB is a monitoring-only target. | MongoDB exporter integration must be configured and validated |
+| WSL 2 Ubuntu | PostgreSQL 18 is the only IT-Notifier application database. | Node Exporter for Ubuntu OS metrics; PostgreSQL Exporter for database metrics |
+| Hyper-V Ubuntu Server | MySQL 8.4 is a monitoring-only target. | Node Exporter for Ubuntu Server OS metrics; MySQL Exporter for database metrics |
+| Windows 11 host | SQL Server is a monitoring-only target. | Windows Exporter for Windows OS metrics; MSSQL collector requires validation |
+| Docker environment | MongoDB is a monitoring-only target. | Windows Exporter covers the Windows host OS; MongoDB exporter integration requires validation |
 
 The future backend Worker consumes Prometheus and Grafana APIs. It does not connect directly to MySQL, MongoDB or SQL Server.
 
