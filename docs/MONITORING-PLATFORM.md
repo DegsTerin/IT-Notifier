@@ -30,14 +30,21 @@ The future IT-Notifier Worker will consume the existing source APIs. The PWA mus
 
 ## 3. Environment and exporter mapping
 
-The database roles are intentionally different. PostgreSQL on WSL 2 is the only IT-Notifier application database. MySQL, MongoDB and SQL Server are monitoring-only targets.
+IT-Notifier monitors two distinct layers:
 
-| Environment | Database | Application data | Monitoring path |
-|---|---|---|---|
-| WSL 2 Ubuntu | PostgreSQL 18.7 | **Yes. Sole application database.** | PostgreSQL Exporter and Node Exporter |
-| Hyper-V Ubuntu Server | MySQL 8.4.13 | No. Monitoring only. | MySQL Exporter and Node Exporter |
-| Windows 11 host | Microsoft SQL Server | No. Monitoring only. | Windows Exporter; MSSQL collector must be enabled and validated |
-| Docker container | MongoDB | No. Monitoring only. | MongoDB exporter integration must be configured and validated |
+1. **Operating system:** host CPU, memory, disk, network and other metrics exposed by the operating-system exporter.
+2. **Database engine:** database-specific availability and performance metrics exposed by its exporter or collector.
+
+Neither layer replaces the other. Prometheus scrapes the host and database exporters independently.
+
+| Environment | Operating-system monitoring | Database | Database monitoring | Current status |
+|---|---|---|---|---|
+| WSL 2 Ubuntu | Node Exporter | PostgreSQL 18.7 | PostgreSQL Exporter | Both destination paths active and validated |
+| Hyper-V Ubuntu Server | Node Exporter | MySQL 8.4.13 | MySQL Exporter | Both destination paths active and validated |
+| Windows 11 host | Windows Exporter | Microsoft SQL Server | Windows Exporter MSSQL collector | Windows OS monitoring configured; MSSQL collector requires validation |
+| Docker Desktop | Windows Exporter covers the Windows host OS only | MongoDB | MongoDB Exporter | Exporter and Prometheus target require configuration and validation |
+
+The Docker Desktop row does not claim operating-system or container-runtime metrics from Docker's internal Linux environment. That would require a separate collector and validation. The scope represented here is Windows host operating-system monitoring and MongoDB database monitoring.
 
 Prometheus scrapes configured exporters. The future Worker reads Prometheus and Grafana APIs. It must not connect directly to MySQL, MongoDB or SQL Server.
 
@@ -45,7 +52,7 @@ The PostgreSQL application database is also monitored. Use a separate read-only 
 
 A catalogue entry is not proof that a collector is enabled or that a Prometheus target is healthy. The MongoDB exporter and Windows Exporter MSSQL collector remain subject to explicit configuration and target validation.
 
-See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) for the full ownership and connection matrix.
+See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) for the database ownership and connection matrix, and [Complete infrastructure diagram](INFRASTRUCTURE-DIAGRAM.md) for both monitoring layers in the full lab topology.
 
 ## 4. Data collection path
 

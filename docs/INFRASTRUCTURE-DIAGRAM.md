@@ -22,14 +22,14 @@ flowchart TB
 
   subgraph WINHOST["Physical host: Dell G3 3500 / Windows 11 Enterprise"]
     WIN["Windows 11"]
-    WINEXP["Windows Exporter<br/>Windows host metrics"]
+    WINEXP["Windows Exporter<br/>Windows OS metrics"]
     SQL["Microsoft SQL Server<br/>Monitoring-only database"]
 
     subgraph HYPERV["Hyper-V virtual machine"]
       UBUNTUVM["Ubuntu Server 24.04"]
-      NODEVM["Node Exporter"]
+      NODEVM["Node Exporter<br/>Hyper-V Ubuntu OS metrics"]
       MYSQL["MySQL 8.4.13<br/>Monitoring-only database"]
-      MYEXP["MySQL Exporter"]
+      MYEXP["MySQL Exporter<br/>MySQL database metrics"]
       OLD_PG[("Legacy PostgreSQL source<br/>Stopped and retained")]
       UBUNTUVM --- NODEVM
       UBUNTUVM --- MYSQL
@@ -39,7 +39,7 @@ flowchart TB
 
     subgraph DOCKER["Docker Desktop"]
       MONGO["MongoDB 8<br/>Monitoring-only database"]
-      MONGOEXP["MongoDB Exporter<br/>Integration pending"]
+      MONGOEXP["MongoDB Exporter<br/>MongoDB database metrics; pending validation"]
       MONGOEXP -.->|"Metrics integration pending"| MONGO
     end
 
@@ -52,9 +52,9 @@ flowchart TB
     PROM["Prometheus<br/>Scraping and alert rules"]
     GRAF["Grafana<br/>Dashboards and alert API"]
     LOKI["Loki<br/>Existing alert-state history"]
-    NODEWSL["Node Exporter"]
+    NODEWSL["Node Exporter<br/>WSL 2 Ubuntu OS metrics"]
     PG[("PostgreSQL 18.7<br/>Only application database")]
-    PGEXP["PostgreSQL Exporter"]
+    PGEXP["PostgreSQL Exporter<br/>PostgreSQL database metrics"]
     OLD_MYSQL[("Legacy MySQL source<br/>Stopped and retained")]
     SSHTUNNEL["Temporary SSH tunnel process<br/>Hyper-V MySQL loopback"]
 
@@ -81,8 +81,9 @@ flowchart TB
   PROM -->|"Scrape"| PGEXP
   PROM -->|"Scrape"| NODEVM
   PROM -->|"Scrape"| MYEXP
-  PROM -->|"Scrape Windows metrics"| WINEXP
+  PROM -->|"Scrape Windows OS and enabled MSSQL metrics"| WINEXP
   PROM -.->|"Scrape after exporter setup"| MONGOEXP
+  SQL -.->|"MSSQL collector; validation pending"| WINEXP
 
   ANSIBLE -->|"SSH"| UBUNTUVM
   ANSIBLE -->|"SSH / PowerShell"| WIN
@@ -95,8 +96,8 @@ flowchart TB
 - **MySQL 8.4.13 on Hyper-V, MongoDB in Docker Desktop and SQL Server on Windows 11** are monitoring-only targets.
 - The backend API and Worker must not connect directly to MySQL, MongoDB or SQL Server. The Worker reads Prometheus and Grafana APIs.
 - PostgreSQL Exporter belongs with PostgreSQL on WSL 2. MySQL Exporter belongs with MySQL on Hyper-V.
-- Node Exporter provides Linux host metrics on WSL 2 and the Hyper-V guest. Windows Exporter provides Windows host metrics.
-- The MongoDB exporter integration and the Windows Exporter MSSQL collector still require validation. Their dashed monitoring path must not be interpreted as an operational Prometheus target.
+- Node Exporter provides operating-system metrics for Ubuntu on WSL 2 and Ubuntu Server on Hyper-V. Windows Exporter provides Windows operating-system metrics.
+- Database metrics are collected separately from operating-system metrics. PostgreSQL Exporter and MySQL Exporter are mapped to their destination databases. MongoDB Exporter and the Windows Exporter MSSQL collector still require validation. Dashed paths must not be interpreted as operational Prometheus targets.
 - The SSH forwarding path is a private management/database-access path. The temporary tunnel process is active; its persistent systemd service is enabled but inactive and has not yet taken over. It is not the application database path and does not make MySQL an application dependency.
 - The API, Worker and Cloudflare Quick Tunnel are approved target components. They are not deployed.
 
@@ -111,7 +112,24 @@ flowchart TB
 | GitHub Pages | No database | Published React PWA | Static frontend hosting. The live backend integration is pending. |
 | Future Linux application runtime | Uses PostgreSQL on WSL 2 | Fastify API and independent Worker | Approved target. Runtime placement and deployment are pending. |
 
-## 3. Database ownership
+## 3. Monitoring scope: operating system and databases
+
+IT-Notifier monitors two distinct layers. Prometheus collects both. A host exporter does not replace a database exporter, and a database exporter does not replace operating-system monitoring.
+
+| Environment | Operating-system metrics | Database metrics |
+|---|---|---|
+| WSL 2 Ubuntu 24.04 | Node Exporter | PostgreSQL Exporter |
+| Hyper-V Ubuntu Server 24.04 | Node Exporter | MySQL Exporter |
+| Windows 11 | Windows Exporter | Windows Exporter MSSQL collector, pending validation |
+| Docker Desktop | Windows Exporter covers the Windows host operating system. It does not imply metrics for Docker's internal Linux engine or container runtime. | MongoDB Exporter, pending validation |
+
+The intended operating-system coverage includes CPU, memory, disk and network metrics supplied by the relevant host exporter. Database-specific metrics come from the database exporter or collector.
+
+The Docker Desktop row distinguishes the Windows host from the MongoDB database inside Docker. Monitoring the Windows host does not automatically provide operating-system or container-runtime metrics from Docker's internal Linux environment. Those would require a separately selected and validated collector and are not represented as implemented here.
+
+Prometheus scrapes the host and database exporters as separate targets. Grafana presents the resulting metrics. The future Worker reads the Prometheus and Grafana APIs; it does not connect directly to monitoring-only databases.
+
+## 4. Database ownership
 
 | Database | Location | Stores IT-Notifier application data? | Monitoring role |
 |---|---|---:|---|
@@ -122,7 +140,7 @@ flowchart TB
 
 The PWA must access application data only through the backend API. The API and Worker use PostgreSQL for application persistence. Prometheus remains responsible for metrics collection, and Grafana remains responsible for dashboards and its alert API.
 
-## 4. Current, retained and pending components
+## 5. Current, retained and pending components
 
 ### Active destination topology
 
@@ -150,7 +168,7 @@ The exporters left on the former source environments are intentionally excluded 
 | Cloudflare Quick Tunnel for the API | Selected; setup pending |
 | PWA live API integration | Pending |
 
-## 5. Security and diagram boundaries
+## 6. Security and diagram boundaries
 
 - The diagram intentionally omits private IP addresses, actual hostnames, SSH usernames, keys, credentials, port-proxy mappings and firewall details.
 - Database listeners, exporters, Prometheus, Grafana, Loki and SSH must remain on private or loopback-scoped paths.
@@ -159,7 +177,7 @@ The exporters left on the former source environments are intentionally excluded 
 - Do not infer that a dashed integration is deployed or healthy.
 - Do not infer that a retained legacy package or data directory has been removed.
 
-## 6. Related documentation
+## 7. Related documentation
 
 - [Infrastructure and network topology](INFRASTRUCTURE.md)
 - [Database topology and responsibilities](DATABASE-TOPOLOGY.md)
