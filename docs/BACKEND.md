@@ -139,19 +139,17 @@ The Worker must operate when the API has no connected clients. The API and Worke
 The following rules are inherited from the existing Notifier behaviour and must be covered by tests:
 
 1. IT-Notifier monitors only the status of approved operating-system and database targets.
-2. Raw metrics and source alerts are inputs to status evaluation. They are not exposed as detailed telemetry features in the PWA.
+2. Raw metrics and source alerts are inputs to status evaluation. The PWA must not expose them as detailed telemetry features.
 3. A Prometheus outage is not the same as every monitored target being down.
 4. A Grafana outage is tracked separately from a Prometheus outage.
 5. A successful empty alert response means that the source is healthy and has no active alerts.
-4. The first successful snapshot for each source establishes a baseline. Existing alerts must not generate a notification storm.
-5. Equivalent alerts from Prometheus and Grafana must be deduplicated.
-6. A new firing alert creates one incident transition.
-7. A severity escalation creates one explicit event.
-8. A recovery creates one explicit resolution event.
-9. Source unavailability must preserve the last known alert state.
-12. Missing or stale values become `UNKNOWN`, not `DOWN`.
-13. Client connectivity must not determine target status evaluation or persistence.
-14. Notification delivery must not decide whether a target is healthy or unhealthy.
+6. The first successful snapshot for each source establishes a baseline. Existing alerts must not generate a notification storm.
+7. Equivalent status signals from Prometheus and Grafana must be deduplicated.
+8. A monitored target status change creates one event.
+9. Source unavailability must preserve the last known target status and must not create a false recovery.
+10. Missing or stale values become `UNKNOWN`, not `DOWN`.
+11. Client connectivity must not determine target status evaluation or persistence.
+12. Notification delivery must not decide whether a target is healthy or unhealthy.
 
 Keep current environment identifiers, service names and Prometheus `monitor_host` labels stable. See [the PWA monitoring contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
 
