@@ -10,10 +10,10 @@ The project will provide one installable PWA for Windows, iOS, Android and deskt
 
 The migration has two goals:
 
-1. Move operating-system and database status evaluation, status-change processing, persistence and notification orchestration out of the Windows desktop process and into an independent backend.
-2. Preserve the monitoring and notification behaviour already delivered by the maintained WPF MVP, without expanding the monitored targets or turning IT-Notifier into a general-purpose observability platform.
+1. Move status evaluation, status-change processing, persistence and notification orchestration out of the Windows desktop process and into an independent backend.
+2. Preserve the existing monitoring and notification behaviour while monitoring the full approved target set: operating systems, services and system components, applications and APIs hosted on those environments, and database engines. This does not turn IT-Notifier into a general-purpose observability platform.
 
-**Product scope:** IT-Notifier reports only the health status of supported operating systems and database engines. Status changes, history and notifications are related to those targets. Raw time-series metrics, detailed performance dashboards, log analysis, tracing and capacity planning are not product features.
+**Product scope:** IT-Notifier reports the health status of managed operating systems, all relevant services and system components expected to run on them, hosted systems, applications and APIs, and database engines. Each target has its own status, history and related notifications. The environment inventory must identify the relevant targets and assign an appropriate health check. Raw time-series metrics, detailed performance dashboards, log analysis, tracing and capacity planning are not product features.
 
 This is also a learning project. TypeScript is the main language across the frontend and backend. Python is optional and is not required by the initial architecture.
 
@@ -22,7 +22,7 @@ This is also a learning project. TypeScript is the main language across the fron
 The following are not part of the approved target:
 
 - Replacing Prometheus, Grafana or Loki.
-- Adding new monitoring products or expanding the existing monitored resource scope.
+- Becoming a general-purpose observability platform or monitoring arbitrary external endpoints, unrelated network devices or third-party APIs that are not hosted by a managed environment.
 - Building a new WPF application.
 - Building a Tauri desktop application or a separate native desktop shell.
 - Implementing a new agent or exporter platform.
@@ -39,9 +39,9 @@ The current lab is retained as supporting infrastructure:
 - Prometheus collects technical health signals from the existing Linux, Windows and database exporters and evaluates the current rules.
 - Grafana provides its existing operator dashboards, alerting and alert API.
 - Loki stores Grafana alert-state history.
-- The IT-Notifier backend reads the existing Prometheus and Grafana APIs to determine the status of approved operating-system and database targets.
+- The IT-Notifier backend reads the existing Prometheus and Grafana APIs and the configured health-check results to determine the status of operating systems, hosted services/systems/applications/APIs and database targets.
 
-The collection platform may contain more detail than the product needs. IT-Notifier presents status only. It does not expose raw metrics, time-series exploration, detailed performance analysis or logs.
+The collection platform may contain more detail than the product needs. IT-Notifier presents target status only. Every relevant service, system, application and API on a managed environment belongs in the target inventory. A target's raw metrics, time-series, logs and detailed performance data are not product features.
 
 The current source API baseline is:
 
@@ -52,7 +52,7 @@ The current source API baseline is:
 
 The backend polls these sources independently. A successful empty response means the source is healthy and has no active alerts. An HTTP error, timeout or connection failure means the source is unavailable.
 
-Do not add new monitoring integrations as part of this migration.
+Do not add a second monitoring platform or a general-purpose telemetry pipeline as part of this migration. Health checks for registered services, applications and APIs are in scope; their check mechanism must be selected and validated without exposing detailed telemetry in the product.
 
 ## 4. Target architecture
 
@@ -107,11 +107,11 @@ Node.js + TypeScript]
 | Component | Responsibility |
 |---|---|
 | GitHub Pages | Host the static PWA build. |
-| PWA | Display the current status of supported operating systems and databases, status changes and related notifications. Manage user preferences. Do not display raw metrics or performance dashboards. |
+| PWA | Display the current status of operating systems, services, systems, applications, APIs and databases, plus status changes and related notifications. Manage user preferences. Do not display raw metrics or performance dashboards. |
 | Cloudflare Tunnel | Initially use a temporary Quick Tunnel URL; a named tunnel is a future option if a domain becomes available. |
 | Fastify API | Validate requests, authenticate users/devices, expose status snapshots and status history, and manage real-time connections. |
-| Monitoring Worker | Poll Prometheus and Grafana independently, evaluate the approved operating-system and database status, detect status changes and persist them. |
-| PostgreSQL | Store authoritative operating-system/database status, status changes, source health, preferences, push subscriptions and outbox records. |
+| Monitoring Worker | Poll Prometheus and Grafana independently, evaluate registered operating-system, service, system, application, API and database targets, detect status changes and persist them. |
+| PostgreSQL | Store authoritative monitored-target status, target identity/type, status changes, source health, preferences, push subscriptions and outbox records. |
 | Prometheus and Grafana | Remain the existing monitoring sources and alert producers. |
 | Loki | Retain its existing role as Grafana alert-state history. |
 
@@ -123,7 +123,7 @@ The API and Worker are separate processes. Restarting the PWA or disconnecting e
 
 MySQL 8.4 on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are monitoring-only database targets. They do not store IT-Notifier application data. The backend must not connect directly to these three engines.
 
-Prometheus collects technical signals through configured exporters or host collectors. The Worker reads Prometheus and Grafana APIs, uses the relevant signals to determine each target's status, and persists status and status-change history in PostgreSQL. These underlying metrics are inputs to status evaluation, not detailed telemetry shown by IT-Notifier. MongoDB exporter and Windows Exporter MSSQL collector availability must be verified before their monitoring paths are called operational.
+Prometheus collects technical signals through configured exporters or host collectors. Registered system services, applications and APIs may also use service-state checks or dedicated health endpoints. The Worker reads Prometheus and Grafana APIs and consumes the configured check results, determines each target's status, and persists status and status-change history in PostgreSQL. These metrics and check details are inputs to status evaluation, not detailed telemetry shown by IT-Notifier. MongoDB exporter and Windows Exporter MSSQL collector availability must be verified before their monitoring paths are called operational. A collector or source API can also be monitored as a service/API target, but its own status must be checked independently of the data it provides.
 
 See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) for the ownership matrix and complete data flow.
 
@@ -173,8 +173,8 @@ See [Cloudflare Tunnel setup](CLOUDFLARE-TUNNEL.md) for both setup procedures.
 2. It polls Prometheus and Grafana on the configured interval. The initial target is 15 seconds, matching the WPF MVP default.
 3. Each source has an independent connection state and last-success timestamp.
 4. The first successful snapshot from each source establishes a baseline. Existing alerts are not replayed as new incidents.
-5. The Worker interprets the source payloads for the approved operating-system and database targets.
-6. The Worker consolidates equivalent status signals from the configured sources.
+5. The Worker interprets source payloads and configured health checks for operating systems, system services, applications, APIs and database targets.
+6. The Worker consolidates equivalent status signals from the configured sources while keeping each target's identity and status independent.
 7. It determines `UP`, `DEGRADED`, `DOWN` or `UNKNOWN` and detects status changes. Monitoring-source failure remains separate from target status.
 8. It writes current status and status-change records in PostgreSQL in a transaction.
 9. Notification work is recorded in the same transaction through an Outbox record.
@@ -331,6 +331,6 @@ The active product does not require WPF to be restored or maintained during this
 | Windows desktop client | None in the target product |
 | WPF | Archived |
 | Python | Optional; not required initially |
-| Monitoring scope expansion | Out of scope |
+| Monitoring scope | Operating systems, their registered services/systems/applications/APIs, and database engines; raw telemetry and general-purpose observability remain out of scope |
 
 See [DECISIONS.md](DECISIONS.md) for the decision log.

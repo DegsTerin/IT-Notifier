@@ -8,9 +8,9 @@
 
 The backend moves status monitoring out of the client. It must continue polling the existing Prometheus and Grafana sources when the PWA is closed or no device is connected.
 
-**Product scope:** the backend determines and provides only the health status of approved operating systems and database engines. It records status changes and triggers the related notifications. It does not provide raw metric series, detailed performance analytics, log analysis, tracing or general-purpose observability features.
+**Product scope:** the backend determines and provides health status for managed operating systems, all relevant services and system components expected to run on them, hosted systems, applications and APIs, and database engines. It records each target's status changes and triggers related notifications. The environment inventory must identify each relevant target and its health-check method. It does not provide raw metric series, detailed performance analytics, log analysis, tracing or general-purpose observability features.
 
-The backend must reproduce the current status and notification behaviour. It must not introduce new monitoring integrations or expand the product scope.
+The backend must reproduce the existing status and notification behaviour while supporting these target categories. Monitoring a registered service, application or API is in scope; arbitrary external endpoints, unrelated network devices and general-purpose telemetry integrations are not.
 
 **PostgreSQL 18 on WSL 2 is the only database used for IT-Notifier application persistence.** MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are monitoring-only targets. The API and Worker must not connect directly to those three databases. They obtain monitored state through Prometheus and Grafana APIs.
 
@@ -109,7 +109,7 @@ The Domain package must not import Fastify, PostgreSQL, Prometheus clients or br
 Responsibilities:
 - Expose authenticated REST endpoints.
 - Validate and authorise every request.
-- Return current operating-system and database status snapshots, status-change history and related notifications.
+- Return current operating-system, service, system, application, API and database status snapshots, status-change history and related notifications.
 - Manage user/device preferences and push subscriptions.
 - Provide WebSocket connections and publish persisted state changes.
 - Expose liveness and readiness endpoints.
@@ -124,7 +124,8 @@ Responsibilities:
 - Use the existing 15-second default polling interval as the initial compatibility target.
 - Track source availability and last successful poll time separately from target status.
 - Establish an initial baseline per source.
-- Interpret the existing alert and metric signals for the approved operating-system and database targets.
+- Interpret the existing alert and metric signals for operating-system and database targets, and consume configured service-state checks and application/API health checks for registered targets.
+- Keep the health of each service, application or API independent from the parent operating-system status. A child target failure must not automatically mark its host as down.
 - Consolidate equivalent signals across sources.
 - Determine `UP`, `DEGRADED`, `DOWN` or `UNKNOWN` for each target.
 - Detect status changes and source-health transitions.
@@ -138,9 +139,9 @@ The Worker must operate when the API has no connected clients. The API and Worke
 
 The following rules are inherited from the existing Notifier behaviour and must be covered by tests:
 
-1. IT-Notifier monitors only the status of approved operating-system and database targets.
-2. Raw metrics and source alerts are inputs to status evaluation. The PWA must not expose them as detailed telemetry features.
-3. A Prometheus outage is not the same as every monitored target being down.
+1. IT-Notifier monitors the status of registered operating systems, their services and system components, hosted applications and APIs, and database engines.
+2. Raw metrics, source alerts and health-check responses are inputs to status evaluation. The PWA must not expose them as detailed telemetry features.
+3. A Prometheus outage is not the same as every monitored target being down. A source API that is also a monitored target requires an independent health check to avoid circular evaluation.
 4. A Grafana outage is tracked separately from a Prometheus outage.
 5. A successful empty alert response means that the source is healthy and has no active alerts.
 6. The first successful snapshot for each source establishes a baseline. Existing alerts must not generate a notification storm.
@@ -151,7 +152,7 @@ The following rules are inherited from the existing Notifier behaviour and must 
 11. Client connectivity must not determine target status evaluation or persistence.
 12. Notification delivery must not decide whether a target is healthy or unhealthy.
 
-Keep current environment identifiers, service names and Prometheus `monitor_host` labels stable. See [the PWA monitoring contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
+Keep current environment identifiers, target identifiers and Prometheus `monitor_host` labels stable. Each target must declare its type, parent environment and health-check method. The inventory must cover all relevant services, systems, applications and APIs expected to run in each managed environment. Keep child target status independent from the parent operating-system status. See [the PWA monitoring contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
 
 ## 6. PostgreSQL model
 
@@ -161,7 +162,7 @@ The exact schema is subject to migration design and tests. The initial model sho
 |---|---|
 | `monitoring_sources` | Prometheus/Grafana endpoint identity, enabled state and last-success state. Never store plaintext credentials in this table. |
 | `environments` | Existing monitored environments and their stable identifiers. |
-| `services` | Services displayed in the existing PWA catalogue. |
+| `services` | Monitored targets displayed by the PWA. Keep the current table name initially for compatibility; records may represent an operating system, OS service, system, application, API or database. Include a stable target type, parent environment and configured health-check definition. The inventory must cover all relevant services, systems and APIs in each managed environment. |
 | `alerts` | Latest known alert instances and deduplication identity. |
 | `incidents` | Authoritative current incident records. |
 | `incident_events` | Firing, escalation, resolution and source-health transitions. |
@@ -206,7 +207,7 @@ These paths are a starting contract, not implemented endpoints. Finalise the sch
 |---|---|---|
 | GET | `/health/live` | API process liveness. |
 | GET | `/health/ready` | API and database readiness. |
-| GET | `/api/v1/monitoring/snapshot` | Overall health, sources, environments and services. |
+| GET | `/api/v1/monitoring/snapshot` | Overall health, sources, environments and registered monitored targets (operating systems, services, systems, applications, APIs and databases). |
 | GET | `/api/v1/alerts/active` | Current active alert list. |
 | GET | `/api/v1/incidents` | Paginated incident history. |
 | GET | `/api/v1/incidents/:id` | Incident details and transitions. |
@@ -284,6 +285,11 @@ Never use `VITE_*` for backend secrets. Vite embeds such values in public JavaSc
 ## 13. Testing strategy
 
 Unit tests:
+- Operating-system status evaluation.
+- Windows service and Linux systemd service status evaluation.
+- Application and API health-check outcomes.
+- Database engine status evaluation.
+- Parent/child target status independence.
 - Initial source baseline.
 - Empty healthy source response.
 - Source outage and recovery.
@@ -313,11 +319,11 @@ End-to-end tests:
 ## 14. Scope control
 
 Do not add:
-- More Prometheus exporters.
-- New databases, network equipment or application monitors.
-- SNMP or black-box probing.
+- Arbitrary external endpoint monitoring or unrelated network-device monitoring.
+- SNMP discovery, generic port scanning or unrestricted black-box probing. Targeted health checks for registered APIs and applications are in scope.
+- New database engines or a second monitoring platform.
 - New alert thresholds or monitoring products.
 - A native Windows desktop shell.
 - A second monitoring engine in the PWA.
 
-Any scope expansion requires a separate user decision and an update to the feature inventory and decision log.
+Changes that add new target categories beyond operating systems, hosted services/systems/applications/APIs and database engines require a separate user decision and an update to the feature inventory and decision log.

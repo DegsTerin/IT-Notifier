@@ -5,13 +5,15 @@
 
 ## 1. Purpose
 
-The monitoring platform is supporting infrastructure. It collects technical signals and exposes the source state needed to determine the health of operating systems and databases. IT-Notifier has a narrower product scope: it presents only the status of those operating-system and database targets, their status changes and related notifications. It does not replace Prometheus, Grafana or Loki.
+The monitoring platform is supporting infrastructure. It collects technical signals and exposes source state needed to determine the health of operating systems, services and system components, hosted applications and APIs, and database engines. IT-Notifier presents only the status of those registered targets, their status changes and related notifications. It does not replace Prometheus, Grafana or Loki.
 
 The current lab uses:
 - Prometheus for metric scraping, time-series storage and alert-rule evaluation.
 - Grafana for dashboards, alerting and its alert API.
 - Loki for the existing Grafana alert-state history.
 - Exporters to expose host and database metrics.
+- Service-state checks for registered Windows services and Linux systemd units.
+- Targeted health checks for registered applications and APIs hosted on managed environments.
 
 The future IT-Notifier Worker will consume the existing source APIs. It will use the required technical signals to evaluate target status. The PWA must not connect directly to monitoring systems.
 
@@ -30,23 +32,29 @@ The future IT-Notifier Worker will consume the existing source APIs. It will use
 
 ## 3. Environment and exporter mapping
 
-IT-Notifier monitors two distinct layers:
+IT-Notifier supports six monitored-target categories:
 
-1. **Operating system:** host CPU, memory, disk, network and other metrics exposed by the operating-system exporter.
-2. **Database engine:** database-specific availability and performance metrics exposed by its exporter or collector.
+1. **Operating system:** health of the Windows or Linux operating-system instance.
+2. **Operating-system service:** availability of a Windows service, Linux systemd unit or equivalent managed service.
+3. **System:** availability of a registered system component hosted on a managed environment.
+4. **Application:** availability of a registered application hosted on a managed environment.
+5. **API:** availability and health of an API hosted on a managed environment, checked through an agreed health endpoint or equivalent method.
+6. **Database engine:** availability and health of a database engine or instance.
 
-Neither layer replaces the other. Prometheus scrapes the host and database exporters independently. These metrics are collection inputs only. IT-Notifier does not display raw time series, detailed performance statistics or metric dashboards.
+The inventory must cover all relevant services, systems, applications and APIs expected to run in each managed environment. A service that is intentionally stopped or disabled must have an explicit expected-state rule rather than being treated as a failure by assumption.
 
-| Environment | Operating-system monitoring | Database | Database monitoring | Current status |
+These are independent targets. A host exporter does not replace a service check, an API health check does not replace its parent OS check, and a database exporter does not replace operating-system monitoring. Prometheus scrapes relevant exporters. Other target categories use their configured check method. Technical measurements are collection inputs only; IT-Notifier does not display raw time series, detailed performance statistics or metric dashboards.
+
+| Environment | Operating-system target | Services, systems, applications and APIs | Database target | Current status |
 |---|---|---|---|---|
-| WSL 2 Ubuntu | Node Exporter | PostgreSQL 18.7 | PostgreSQL Exporter | Both destination paths active and validated |
-| Hyper-V Ubuntu Server | Node Exporter | MySQL 8.4.13 | MySQL Exporter | Both destination paths active and validated |
-| Windows 11 host | Windows Exporter | Microsoft SQL Server | Windows Exporter MSSQL collector | Windows OS monitoring configured; MSSQL collector requires validation |
-| Docker Desktop | Windows Exporter covers the Windows host OS only | MongoDB | MongoDB Exporter | Exporter and Prometheus target require configuration and validation |
+| WSL 2 Ubuntu | Ubuntu OS; Node Exporter provides supporting metrics | All relevant systemd services, including Prometheus, Grafana, Loki and exporters; registered APIs and hosted applications | PostgreSQL 18.7; PostgreSQL Exporter provides supporting metrics | OS and PostgreSQL collection paths active and validated. Service/API inventory and health checks require implementation. |
+| Hyper-V Ubuntu Server | Ubuntu Server OS; Node Exporter provides supporting metrics | All relevant systemd services, including SSH and exporters; registered APIs and hosted applications | MySQL 8.4.13; MySQL Exporter provides supporting metrics | OS and MySQL collection paths active and validated. Service/API inventory and health checks require implementation. |
+| Windows 11 host | Windows 11 OS; Windows Exporter provides supporting metrics | All relevant Windows services, applications and hosted APIs; Docker Desktop service when configured | Microsoft SQL Server; Windows Exporter MSSQL collector | Windows OS monitoring configured; MSSQL collector and service/API health checks require validation or implementation. |
+| Docker Desktop | No separate internal Linux OS target by default | Registered containerised services, systems, applications and APIs; Docker Desktop/Engine service when configured | MongoDB 8; MongoDB Exporter | MongoDB exporter integration requires configuration and validation. Container/service/API health checks require implementation. |
 
-The Docker Desktop row does not claim operating-system or container-runtime metrics from Docker's internal Linux environment. That would require a separate collector and validation. The status scope represented here is Windows host operating-system status and MongoDB database status. It does not include a separate Docker Engine status target.
+The Docker Desktop environment does not make its internal Linux operating system an automatic target. MongoDB remains a database target. Docker Desktop/Engine, containerised services and APIs may be registered as individual service/application/API targets when an appropriate health check is configured; that does not create a separate target for Docker's internal Linux OS.
 
-Prometheus scrapes configured exporters. The future Worker reads Prometheus and Grafana APIs. It must not connect directly to MySQL, MongoDB or SQL Server.
+Prometheus scrapes configured exporters. The future Worker reads Prometheus and Grafana APIs and consumes configured service/API health-check results. It must not connect directly to MySQL, MongoDB or SQL Server for application persistence or routine status collection.
 
 The PostgreSQL application database is also monitored. Use a separate read-only exporter account. Do not reuse the API/Worker database credentials.
 
@@ -57,17 +65,17 @@ See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) for the datab
 ## 4. Data collection path
 
 1. Exporters expose host or database metrics on their configured interfaces.
-2. Prometheus scrapes the configured targets.
-3. Prometheus stores samples and evaluates the existing alert rules.
-4. Grafana presents dashboards and provides its alert API.
+2. Prometheus scrapes the configured exporters and evaluates the existing alert rules.
+3. Configured service checks inspect Windows services or Linux systemd units; configured application/API checks use their agreed health endpoint or equivalent method.
+4. Grafana presents infrastructure dashboards and provides its alert API.
 5. Loki retains the existing Grafana alert-state history.
-6. The future Worker reads Prometheus and Grafana alert APIs independently.
-7. The Worker stores normalised incidents and transitions in the application database.
+6. The future Worker reads Prometheus and Grafana alert APIs independently and consumes the other configured health-check results.
+7. The Worker stores target states, normalised incidents and transitions in the application database.
 8. The PWA retrieves the backend snapshot and incident history.
 
 The backend does not open database connections to monitoring-only MySQL, MongoDB or SQL Server targets. It reads the monitoring APIs. PostgreSQL is the only application database.
 
-Prometheus and Grafana remain the technical status sources. Their time-series and log storage continue to serve the existing infrastructure tooling. IT-Notifier stores only the application state and history required to report operating-system and database status; it is not a raw telemetry viewer.
+Prometheus and Grafana remain the technical status sources. Their time-series and log storage continue to serve the existing infrastructure tooling. IT-Notifier stores only the application state and history required to report registered operating-system, service, system, application, API and database status; it is not a raw telemetry viewer.
 
 ## 5. Existing source API contract
 
@@ -91,7 +99,7 @@ These adapters are target work. The live Node.js backend is not implemented yet.
 
 ## 6. Source health and target status
 
-Keep monitoring-source health separate from the status of operating-system and database targets.
+Keep monitoring-source health separate from the status of operating-system, service, system, application, API and database targets.
 
 | Condition | Interpretation |
 |---|---|
@@ -99,9 +107,9 @@ Keep monitoring-source health separate from the status of operating-system and d
 | Valid response containing firing alerts | Source is healthy; process returned alerts |
 | HTTP error, timeout or connection failure | Source is unavailable |
 | Missing or stale metric data | Status cannot be evaluated; use `UNKNOWN` |
-| Confirmed failed operating-system/database target | May be `DOWN`, according to the agreed health rules |
+| Confirmed failed operating-system, service, system, application, API or database target | May be `DOWN`, according to the agreed health rules |
 
-Do not convert a Prometheus or Grafana API outage into a false recovery or mark every monitored operating system or database as down.
+Do not convert a Prometheus or Grafana API outage into a false recovery or mark every monitored operating system, service, system, application, API or database as down.
 
 The PWA snapshot status values are:
 - `UP`
@@ -109,7 +117,7 @@ The PWA snapshot status values are:
 - `DOWN`
 - `UNKNOWN`
 
-The meaning of `UNKNOWN` is important. It indicates that the system lacks sufficient fresh evidence to classify operating-system or database health.
+The meaning of `UNKNOWN` is important. It indicates that the system lacks sufficient fresh evidence to classify a registered target's health. A source API that is also a target must be checked independently of that same source.
 
 ## 7. Status-change lifecycle
 
@@ -134,7 +142,7 @@ The target polling interval begins at 15 seconds, matching the archived WPF MVP 
 
 ## 8. Existing operator dashboards and alert rules
 
-Grafana dashboards and Prometheus alert rules remain part of the separate infrastructure-management platform. They are not a detailed telemetry feature of the IT-Notifier PWA. IT-Notifier uses only the signals required to evaluate the status of the approved operating-system and database targets.
+Grafana dashboards and Prometheus alert rules remain part of the separate infrastructure-management platform. They are not detailed telemetry features of the IT-Notifier PWA. IT-Notifier uses only the signals and health checks required to evaluate registered operating-system, service, system, application, API and database targets.
 
 Ansible roles and playbooks in the repository manage monitoring configuration and dashboards. Relevant repository areas include:
 - `roles/monitoring_stack/`
@@ -176,16 +184,17 @@ Confirm the actual listener and firewall configuration on each host. These servi
 
 After a monitoring change, validate the relevant layers:
 
-1. Exporter service is active.
-2. Exporter listener is bound to the intended interface.
-3. Firewall allows only the required monitoring source.
-4. Prometheus target is present and healthy.
-5. Expected metrics are present.
-6. PromQL queries return current data.
-7. Grafana data source and dashboard work.
-8. Alert rules load and evaluate.
+1. The operating-system check returns a fresh result.
+2. Each registered Windows service or Linux systemd unit check reports its own state.
+3. Each registered application/API health check returns the expected response.
+4. Exporter services are active when required by a target check.
+5. Exporter listeners are bound to the intended interface.
+6. Firewall rules allow only the required monitoring source.
+7. Prometheus targets and expected metrics are present and current.
+8. Grafana data sources and alert rules work.
 9. Loki receives the expected logs or alert-state events.
-10. IT-Notifier snapshot contract remains compatible.
+10. Source health remains separate from monitored-target health.
+11. IT-Notifier snapshot contract remains compatible.
 
 Use read-only checks first. Do not restart services or change firewall rules unless the change is explicitly approved.
 

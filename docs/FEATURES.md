@@ -8,7 +8,7 @@ This document records existing behaviour to preserve. Status labels describe evi
 
 ## Product scope
 
-IT-Notifier monitors only the health status of supported operating systems and database engines. It presents the current state, changes in state, history and related notifications. Prometheus metrics and exporter data are supporting inputs to status evaluation. Raw metrics, performance dashboards, log analysis, tracing, capacity planning and general-purpose observability are outside the product scope.
+IT-Notifier monitors the health status of supported operating systems, their services and system components, hosted applications and APIs, and database engines. It presents each target's current state, changes in state, history and related notifications. Prometheus metrics, exporter data, service-state checks and API health checks are supporting inputs to status evaluation. Raw metrics, performance dashboards, log analysis, tracing, capacity planning and general-purpose observability are outside the product scope.
 
 
 - **[IMPLEMENTED]**: present in the existing infrastructure or archived WPF code.
@@ -27,8 +27,11 @@ IT-Notifier monitors only the health status of supported operating systems and d
 | Loki-backed Grafana alert-state history | [VALIDATED] | Alert transitions are retained in Loki. |
 | Linux host monitoring | [IMPLEMENTED] | Existing Node Exporter targets. |
 | Windows host monitoring | [IMPLEMENTED] | Existing windows_exporter target. |
+| Windows service and Linux systemd unit monitoring | [PLANNED] | Register and evaluate service state independently from the parent operating system. |
+| Hosted system/application monitoring | [PLANNED] | Monitor the availability state of registered applications hosted by managed environments. |
+| Hosted API health monitoring | [PLANNED] | Check registered API health endpoints or an approved equivalent; do not expose response bodies or detailed telemetry. |
 | Current database checks | [PARTIAL] | Preserve only the integrations already present and validated in the current lab. |
-| Additional monitoring integrations | [OUT OF SCOPE] | Do not add them as part of the PWA/backend migration. |
+| Additional target categories | [OUT OF SCOPE] | Do not add categories beyond operating systems, hosted services/systems/applications/APIs and database engines without a separate decision. |
 
 ## 2. Existing WPF baseline (archived)
 
@@ -48,7 +51,7 @@ The maintained WPF implementation has been moved to `archive/wpf/`. Its code and
 | Local SQLite incident history | [IMPLEMENTED] | [PLANNED] Migrate required historical records to PostgreSQL after reconciliation. |
 | 90-day default history retention | [IMPLEMENTED] | [PLANNED] Preserve the default unless an existing setting overrides it. |
 | System/Light/Dark theme | [IMPLEMENTED] | [PLANNED] Preserve an equivalent preference in the PWA. |
-| Status-aware environment/service cards | [IMPLEMENTED] | [PLANNED] Preserve existing environments, services and status semantics. |
+| Status-aware environment/target cards | [IMPLEMENTED] | [PLANNED] Preserve the existing catalogue and show independently monitored operating systems, services, systems, applications, APIs and databases. |
 | Native Windows system tray | [IMPLEMENTED] | [NOT REQUIRED] The new product is PWA-only. |
 | Native Windows notifications and sounds | [PARTIAL/VALIDATED] | [NOT REQUIRED AS NATIVE] Use supported browser/PWA notification behaviour. Do not claim system-tray parity. |
 | External Grafana navigation | [IMPLEMENTED] | Optional link to the separate operator tool. Grafana dashboards and raw telemetry are not IT-Notifier product features. |
@@ -76,7 +79,7 @@ The PWA must not call Prometheus, Grafana or PostgreSQL directly.
 
 ## 4. Functional invariants
 
-1. A monitoring-source failure is distinct from a monitored-resource failure.
+1. A monitoring-source failure is distinct from a monitored-target failure. A source API monitored as a target requires an independent health check.
 2. A successful empty alert response means the source is healthy and has no active alerts.
 3. The first successful snapshot from each source establishes a baseline and must not create a notification storm.
 4. Equivalent alerts from multiple sources are deduplicated.
@@ -89,13 +92,13 @@ The PWA must not call Prometheus, Grafana or PostgreSQL directly.
 
 ## 5. Scope boundary
 
-The migration is limited to moving the existing notifier behaviour to:
+The migration moves the notifier behaviour to:
 - a Node.js/TypeScript backend on Linux;
 - PostgreSQL central persistence;
 - the existing React/TypeScript PWA;
 - Cloudflare Tunnel for remote API routing.
 
-Do not add new monitoring sources, exporters, database products, network-device integrations, SNMP, black-box checks or new alert classes.
+The approved target categories are operating systems, their registered services and system components, hosted applications and APIs, and database engines. Targeted service-state and API health checks are in scope. Do not add unrelated network-device monitoring, SNMP discovery, generic port scanning, arbitrary external endpoint checks or a general-purpose observability platform.
 
 ## 6. Acceptance rule
 

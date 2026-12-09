@@ -1,6 +1,6 @@
 # IT-Notifier
 
-**IT-Notifier is a PWA-first status-monitoring and notification project.** Its scope is limited to the health status of operating systems and database engines. It uses the existing Prometheus, Grafana and Loki lab as supporting infrastructure, with an installable React PWA and a planned TypeScript/Node.js backend.
+**IT-Notifier is a PWA-first status-monitoring and notification project.** It monitors operating systems, the services, systems, applications and APIs hosted on those environments, and database engines. It uses the existing Prometheus, Grafana and Loki lab as supporting infrastructure, with an installable React PWA and a planned TypeScript/Node.js backend.
 
 The project also serves as a practical infrastructure automation and full-stack engineering lab. It documents Linux and Windows administration, Hyper-V and WSL 2 networking, Ansible automation, database operations, monitoring, GitHub workflows and the proposed Terraform layer.
 
@@ -39,31 +39,34 @@ The project also serves as a practical infrastructure automation and full-stack 
 The project has three connected areas:
 
 1. **Supporting monitoring infrastructure:** collect technical signals and evaluate existing rules through Prometheus, Grafana, Loki and exporters.
-2. **IT-Notifier application:** monitor and present only the health status of the supported operating systems and database engines. The PWA will consume a central API and show current status, status changes and related notifications.
+2. **IT-Notifier application:** monitor and present the health status of supported operating systems, their registered services, systems, applications and APIs, and database engines. The PWA will consume a central API and show current status, status changes and related notifications.
 3. **Infrastructure engineering lab:** automate Linux and Windows configuration, manage Hyper-V infrastructure, validate network connectivity and plan safe database migrations.
 
-The monitoring infrastructure may collect detailed metrics to determine health. Those raw metrics, time-series data, logs and performance dashboards are not IT-Notifier product features. The application presents the resulting status of each supported operating system and database.
+The monitoring infrastructure may collect technical signals to determine health. Those raw metrics, time-series data, logs and performance dashboards are not IT-Notifier product features. The application presents the resulting status of each registered operating system, service, system, application, API and database target.
 
 ## 2. Product scope
 
 ### Included
 
 - Health-status monitoring of the approved Windows and Linux operating-system targets.
+- Health-status monitoring of all relevant services and system components expected to run on those operating systems, including Windows services and Linux systemd units.
+- Health-status monitoring of all relevant applications, systems and APIs hosted on the monitored environments, including containerised workloads. Each target must have an identity and an appropriate health check.
 - Health-status monitoring of PostgreSQL, MySQL, MongoDB and Microsoft SQL Server.
-- Status classification using the existing monitoring signals and rules.
-- Status-change history and notifications related to monitored operating systems and databases.
+- Independent status classification for each registered target, using the check methods and monitoring signals supported by that target.
+- Status-change history and notifications related to monitored operating systems, services, systems, applications, APIs and databases.
 - Responsive, installable PWA for desktop and mobile.
 - An independent backend Worker so status monitoring does not depend on an open browser.
 - Existing Prometheus, Grafana, Loki and exporters as supporting collection and status-source infrastructure.
 - Ansible-based configuration and operational automation.
 - A documented database migration between WSL 2 and Hyper-V Linux environments.
 
-The product output is the status of each approved operating-system and database target. Raw metrics, time-series exploration, detailed performance analysis, log analysis and general-purpose observability dashboards are outside the IT-Notifier application scope.
+The product output is the status of each monitored target and its status-change history. A target may be an operating system, a service or system component, a system, an application, an API hosted on a monitored environment, or a database engine. The inventory is expected to cover all relevant services, systems, applications and APIs in each managed environment. Raw metrics, time-series exploration, detailed performance analysis, log analysis, tracing, capacity planning and general-purpose observability dashboards are outside the IT-Notifier application scope.
 
 ### Out of scope for the approved target
 
 - Replacing Prometheus, Grafana or Loki.
-- Expanding the monitoring catalogue without a separate review.
+- Monitoring arbitrary external endpoints, unrelated network devices or third-party APIs that are not hosted by a managed environment.
+- Turning IT-Notifier into a general-purpose observability platform or exposing raw telemetry.
 - A new WPF client or a new Tauri desktop shell.
 - Making the PWA responsible for continuous monitoring.
 - Publishing database, monitoring, exporter, Docker or SSH endpoints directly to the public Internet.
@@ -121,24 +124,24 @@ This is the approved target, not a statement that every component is deployed.
 | Component | Responsibility | State |
 |---|---|---|
 | GitHub Pages | Host the static PWA build. | Implemented |
-| React PWA | Display current operating-system and database status, status changes and related notifications. | Shell published; live backend integration pending |
+| React PWA | Display operating-system, service, system, application, API and database status, status changes and related notifications. | Shell published; live backend integration pending |
 | Prometheus | Collect supporting health signals and evaluate existing status rules. | Existing lab |
 | Grafana | Existing monitoring source and separate operator dashboard platform. | Existing lab |
 | Loki | Existing Grafana alert-state history source. | Existing lab |
 | Ansible | Configure Linux and Windows hosts, services, exporters and monitoring. | Existing automation |
 | Fastify API | Authenticated REST API and real-time client connections. | Approved; not implemented |
-| Node.js Worker | Evaluate operating-system and database status, and process status changes independently of clients. | Approved; not implemented |
+| Node.js Worker | Evaluate operating-system, service, system, application, API and database status, and process status changes independently of clients. | Approved; not implemented |
 | PostgreSQL application store | Persist incidents, transitions, preferences and notification work. | Planned for application; database migration is separate |
 | Cloudflare Quick Tunnel | Publish only the protected local API during initial development. | Selected; setup pending |
 | Terraform Hyper-V provider | Discover and later manage approved Hyper-V resources. | Proposed in open PR #69; live validation pending |
 
 ### 3.3. Monitoring and application flow
 
-1. Prometheus collects technical health signals from the configured operating-system and database exporters.
+1. Prometheus collects technical health signals from configured host, service and database exporters. Registered application and API targets use an appropriate health-check method.
 2. Prometheus evaluates its existing rules. Grafana exposes the existing alert API.
 3. Loki retains its existing Grafana alert-state history.
-4. The future Worker polls the approved Prometheus and Grafana sources independently.
-5. The Worker uses the source results to determine the status of supported operating systems and databases, and detects status changes.
+4. The future Worker polls the approved Prometheus and Grafana sources independently and executes or consumes the configured checks for registered service, application and API targets.
+5. The Worker determines the status of each registered operating system, service, system, application, API and database target, and detects status changes.
 6. The Worker persists current status, status-change history and related notification work in PostgreSQL.
 7. The API serves authenticated snapshots and history to the PWA.
 8. The PWA renders the same central state on supported devices.
@@ -178,22 +181,22 @@ A tool appearing in this table does not automatically mean that every planned fe
 - **Grafana:** existing monitoring source and operational dashboard platform.
 - **Loki:** existing Grafana alert-state history source.
 
-These tools may retain or display detailed telemetry for infrastructure administration. IT-Notifier consumes the required status signals and presents only operating-system and database health status. It is not a Prometheus, Grafana or Loki replacement.
+These tools may retain or display detailed telemetry for infrastructure administration. IT-Notifier consumes the required health signals and presents status for operating systems, their services and hosted applications/APIs, and database engines. It is not a Prometheus, Grafana or Loki replacement.
 - **Node Exporter:** Linux operating-system metrics on WSL 2 and Hyper-V.
 - **Windows Exporter:** Windows operating-system metrics, plus SQL Server metrics when its MSSQL collector is enabled and validated.
 - **PostgreSQL Exporter:** PostgreSQL database metrics.
 - **MySQL Exporter:** MySQL database metrics.
 
-The collection infrastructure has two independent input layers: operating-system signals and database-engine signals. Prometheus scrapes the relevant exporters. IT-Notifier uses these signals only to determine the status of each operating system and database. It does not expose raw metrics or detailed performance analysis.
+The monitoring design has separate target categories: operating systems, operating-system services, applications/systems, APIs and database engines. Prometheus scrapes the relevant exporters. Registered API and application targets may use dedicated health checks. IT-Notifier uses the resulting signals only to determine target status. It does not expose raw metrics or detailed performance analysis.
 
 ### 5.2. Current monitoring catalogue
 
 | Environment | Database role | Monitoring scope |
 |---|---|---|
-| WSL 2 Ubuntu | PostgreSQL 18 is the only IT-Notifier application database. | Node Exporter for Ubuntu OS metrics; PostgreSQL Exporter for database metrics |
-| Hyper-V Ubuntu Server | MySQL 8.4 is a monitoring-only target. | Node Exporter for Ubuntu Server OS metrics; MySQL Exporter for database metrics |
-| Windows 11 host | SQL Server is a monitoring-only target. | Windows Exporter for Windows OS metrics; MSSQL collector requires validation |
-| Docker environment | MongoDB is a monitoring-only target. | Windows Exporter covers the Windows host OS; MongoDB exporter integration requires validation |
+| WSL 2 Ubuntu | PostgreSQL 18 is the only IT-Notifier application database. | Ubuntu OS; registered systemd services, monitoring services and hosted APIs/applications; PostgreSQL database. Node Exporter and PostgreSQL Exporter provide supporting signals. |
+| Hyper-V Ubuntu Server | MySQL 8.4 is a monitoring-only target. | Ubuntu Server OS; registered systemd services and hosted APIs/applications; MySQL database. Node Exporter and MySQL Exporter provide supporting signals. |
+| Windows 11 host | SQL Server is a monitoring-only target. | Windows OS; registered Windows services, applications and hosted APIs; SQL Server database. Windows Exporter MSSQL collector requires validation. |
+| Docker environment | MongoDB is a monitoring-only target. | MongoDB database and any individually registered containerised applications/APIs. Docker Desktop/Engine may be monitored as a service; its internal Linux OS is not an automatic target. MongoDB exporter integration requires validation |
 
 The future backend Worker consumes Prometheus and Grafana APIs. It does not connect directly to MySQL, MongoDB or SQL Server.
 
@@ -205,12 +208,12 @@ MongoDB and SQL Server monitoring paths must not be described as operational unt
 
 The application contract uses:
 
-- `UP`: the operating system or database is healthy.
+- `UP`: the monitored target is healthy.
 - `DEGRADED`: the target is available but has a degraded condition.
-- `DOWN`: the operating system or database is confirmed unavailable.
+- `DOWN`: the target is confirmed unavailable.
 - `UNKNOWN`: fresh evidence is missing or the status cannot be evaluated.
 
-A failed monitoring-source connection must not be interpreted as proof that every monitored operating system or database is down. Preserve the last-known target status until a valid observation confirms a change.
+A failed monitoring-source connection must not be interpreted as proof that every monitored operating system, service, application, API or database is down. Preserve the last-known target status until a valid observation confirms a change. A service or API failure must not automatically change the parent operating-system status.
 
 ## 6. Laboratory environments
 
