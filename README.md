@@ -127,7 +127,7 @@ This is the approved target, not a statement that every component is deployed.
 | Loki | Existing Grafana alert-state history source. | Existing lab |
 | Ansible | Configure Linux and Windows hosts, services, exporters and monitoring. | Existing automation |
 | Fastify API | Authenticated REST API and real-time client connections. | Approved; not implemented |
-| Node.js Worker | Poll sources and process incident transitions independently of clients. | Approved; not implemented |
+| Node.js Worker | Evaluate operating-system and database status, and process status changes independently of clients. | Approved; not implemented |
 | PostgreSQL application store | Persist incidents, transitions, preferences and notification work. | Planned for application; database migration is separate |
 | Cloudflare Quick Tunnel | Publish only the protected local API during initial development. | Selected; setup pending |
 | Terraform Hyper-V provider | Discover and later manage approved Hyper-V resources. | Proposed in open PR #69; live validation pending |
@@ -210,7 +210,7 @@ The application contract uses:
 - `DOWN`: the operating system or database is confirmed unavailable.
 - `UNKNOWN`: fresh evidence is missing or the status cannot be evaluated.
 
-A failed monitoring-source connection must not be interpreted as proof that every monitored service is down. Preserve last-known incidents until a valid recovery is observed.
+A failed monitoring-source connection must not be interpreted as proof that every monitored operating system or database is down. Preserve the last-known target status until a valid observation confirms a change.
 
 ## 6. Laboratory environments
 
