@@ -205,10 +205,10 @@ MongoDB and SQL Server monitoring paths must not be described as operational unt
 
 The application contract uses:
 
-- `UP`: the service is healthy.
-- `DEGRADED`: the service is available but has a degraded condition.
-- `DOWN`: a monitored service is confirmed unavailable.
-- `UNKNOWN`: data is missing, stale or cannot be evaluated.
+- `UP`: the operating system or database is healthy.
+- `DEGRADED`: the target is available but has a degraded condition.
+- `DOWN`: the operating system or database is confirmed unavailable.
+- `UNKNOWN`: fresh evidence is missing or the status cannot be evaluated.
 
 A failed monitoring-source connection must not be interpreted as proof that every monitored service is down. Preserve last-known incidents until a valid recovery is observed.
 
