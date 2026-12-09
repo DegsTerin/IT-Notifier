@@ -89,9 +89,9 @@ The backend adapters must:
 
 These adapters are target work. The live Node.js backend is not implemented yet.
 
-## 6. Source health and service status
+## 6. Source health and target status
 
-Keep source health separate from monitored service health.
+Keep monitoring-source health separate from the status of operating-system and database targets.
 
 | Condition | Interpretation |
 |---|---|
@@ -99,9 +99,9 @@ Keep source health separate from monitored service health.
 | Valid response containing firing alerts | Source is healthy; process returned alerts |
 | HTTP error, timeout or connection failure | Source is unavailable |
 | Missing or stale metric data | Status cannot be evaluated; use `UNKNOWN` |
-| Confirmed failed target/service | May be `DOWN`, according to the agreed health rules |
+| Confirmed failed operating-system/database target | May be `DOWN`, according to the agreed health rules |
 
-Do not convert a Prometheus or Grafana API outage into a false recovery or mark every monitored service as down.
+Do not convert a Prometheus or Grafana API outage into a false recovery or mark every monitored operating system or database as down.
 
 The PWA snapshot status values are:
 - `UP`
@@ -109,9 +109,9 @@ The PWA snapshot status values are:
 - `DOWN`
 - `UNKNOWN`
 
-The meaning of `UNKNOWN` is important. It indicates that the system lacks sufficient fresh evidence to classify service health.
+The meaning of `UNKNOWN` is important. It indicates that the system lacks sufficient fresh evidence to classify operating-system or database health.
 
-## 7. Alert lifecycle target
+## 7. Status-change lifecycle
 
 The future Worker is expected to implement:
 
