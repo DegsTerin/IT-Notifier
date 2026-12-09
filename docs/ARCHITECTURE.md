@@ -13,7 +13,7 @@ The migration has two goals:
 1. Move status evaluation, status-change processing, persistence and notification orchestration out of the Windows desktop process and into an independent backend.
 2. Preserve the existing monitoring and notification behaviour while monitoring the full approved target set: operating systems, services and system components, applications and APIs hosted on those environments, and database engines. This does not turn IT-Notifier into a general-purpose observability platform.
 
-**Product scope:** IT-Notifier reports the health status of registered operating systems, their services and system components, hosted applications and APIs, and database engines. Each target has its own status, history and related notifications. Raw time-series metrics, detailed performance dashboards, log analysis, tracing and capacity planning are not product features.
+**Product scope:** IT-Notifier reports the health status of managed operating systems, all relevant services and system components expected to run on them, hosted systems, applications and APIs, and database engines. Each target has its own status, history and related notifications. The environment inventory must identify the relevant targets and assign an appropriate health check. Raw time-series metrics, detailed performance dashboards, log analysis, tracing and capacity planning are not product features.
 
 This is also a learning project. TypeScript is the main language across the frontend and backend. Python is optional and is not required by the initial architecture.
 
@@ -41,7 +41,7 @@ The current lab is retained as supporting infrastructure:
 - Loki stores Grafana alert-state history.
 - The IT-Notifier backend reads the existing Prometheus and Grafana APIs and the configured health-check results to determine the status of operating systems, hosted services/systems/applications/APIs and database targets.
 
-The collection platform may contain more detail than the product needs. IT-Notifier presents target status only. A service, application or API may itself be a monitored target, but its raw metrics, time-series, logs and detailed performance data are not product features.
+The collection platform may contain more detail than the product needs. IT-Notifier presents target status only. Every relevant service, system, application and API on a managed environment belongs in the target inventory. A target's raw metrics, time-series, logs and detailed performance data are not product features.
 
 The current source API baseline is:
 
