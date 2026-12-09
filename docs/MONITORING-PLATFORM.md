@@ -45,12 +45,12 @@ The inventory must cover all relevant services, systems, applications and APIs e
 
 These are independent targets. A host exporter does not replace a service check, an API health check does not replace its parent OS check, and a database exporter does not replace operating-system monitoring. Prometheus scrapes relevant exporters. Other target categories use their configured check method. Technical measurements are collection inputs only; IT-Notifier does not display raw time series, detailed performance statistics or metric dashboards.
 
-| Environment | Operating-system monitoring | Database | Database monitoring | Current status |
+| Environment | Operating-system target | Services, systems, applications and APIs | Database target | Current status |
 |---|---|---|---|---|
-| WSL 2 Ubuntu | Node Exporter | PostgreSQL 18.7 | PostgreSQL Exporter | Both destination paths active and validated |
-| Hyper-V Ubuntu Server | Node Exporter | MySQL 8.4.13 | MySQL Exporter | Both destination paths active and validated |
-| Windows 11 host | Windows Exporter | Microsoft SQL Server | Windows Exporter MSSQL collector | Windows OS monitoring configured; MSSQL collector requires validation |
-| Docker Desktop | Windows Exporter covers the Windows host OS only | MongoDB | MongoDB Exporter | Exporter and Prometheus target require configuration and validation |
+| WSL 2 Ubuntu | Ubuntu OS; Node Exporter provides supporting metrics | All relevant systemd services, including Prometheus, Grafana, Loki and exporters; registered APIs and hosted applications | PostgreSQL 18.7; PostgreSQL Exporter provides supporting metrics | OS and PostgreSQL collection paths active and validated. Service/API inventory and health checks require implementation. |
+| Hyper-V Ubuntu Server | Ubuntu Server OS; Node Exporter provides supporting metrics | All relevant systemd services, including SSH and exporters; registered APIs and hosted applications | MySQL 8.4.13; MySQL Exporter provides supporting metrics | OS and MySQL collection paths active and validated. Service/API inventory and health checks require implementation. |
+| Windows 11 host | Windows 11 OS; Windows Exporter provides supporting metrics | All relevant Windows services, applications and hosted APIs; Docker Desktop service when configured | Microsoft SQL Server; Windows Exporter MSSQL collector | Windows OS monitoring configured; MSSQL collector and service/API health checks require validation or implementation. |
+| Docker Desktop | No separate internal Linux OS target by default | Registered containerised services, systems, applications and APIs; Docker Desktop/Engine service when configured | MongoDB 8; MongoDB Exporter | MongoDB exporter integration requires configuration and validation. Container/service/API health checks require implementation. |
 
 The Docker Desktop environment does not make its internal Linux operating system an automatic target. MongoDB remains a database target. Docker Desktop/Engine, containerised services and APIs may be registered as individual service/application/API targets when an appropriate health check is configured; that does not create a separate target for Docker's internal Linux OS.
 
@@ -109,7 +109,7 @@ Keep monitoring-source health separate from the status of operating-system, serv
 | Missing or stale metric data | Status cannot be evaluated; use `UNKNOWN` |
 | Confirmed failed operating-system, service, system, application, API or database target | May be `DOWN`, according to the agreed health rules |
 
-Do not convert a Prometheus or Grafana API outage into a false recovery or mark every monitored operating system or database as down.
+Do not convert a Prometheus or Grafana API outage into a false recovery or mark every monitored operating system, service, system, application, API or database as down.
 
 The PWA snapshot status values are:
 - `UP`
