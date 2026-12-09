@@ -112,9 +112,11 @@ flowchart TB
 | GitHub Pages | No database | Published React PWA | Static frontend hosting. The live backend integration is pending. |
 | Future Linux application runtime | Uses PostgreSQL on WSL 2 | Fastify API and independent Worker | Approved target. Runtime placement and deployment are pending. |
 
-## 3. Monitoring scope: operating system and databases
+## 3. Status monitoring scope
 
-IT-Notifier monitors two distinct layers. Prometheus collects both. A host exporter does not replace a database exporter, and a database exporter does not replace operating-system monitoring.
+IT-Notifier monitors only the health status of two target types: operating systems and database engines. Prometheus collects technical signals for both. A host exporter does not replace a database exporter, and a database exporter does not replace operating-system monitoring.
+
+The raw metrics are internal inputs to status evaluation. The IT-Notifier product presents `UP`, `DEGRADED`, `DOWN` or `UNKNOWN`, along with status changes and related notifications. It does not provide raw time-series views, detailed performance analysis, log analysis, tracing or a general-purpose observability dashboard.
 
 | Environment | Operating-system metrics | Database metrics |
 |---|---|---|
@@ -123,11 +125,11 @@ IT-Notifier monitors two distinct layers. Prometheus collects both. A host expor
 | Windows 11 | Windows Exporter | Windows Exporter MSSQL collector, pending validation |
 | Docker Desktop | Windows Exporter covers the Windows host operating system. It does not imply metrics for Docker's internal Linux engine or container runtime. | MongoDB Exporter, pending validation |
 
-The intended operating-system coverage includes CPU, memory, disk and network metrics supplied by the relevant host exporter. Database-specific metrics come from the database exporter or collector.
+Host and database exporters may expose CPU, memory, disk, network, connection and engine-specific signals. These are used only where required to determine target health. They are not individual telemetry features displayed by IT-Notifier.
 
 The Docker Desktop row distinguishes the Windows host from the MongoDB database inside Docker. Monitoring the Windows host does not automatically provide operating-system or container-runtime metrics from Docker's internal Linux environment. Those would require a separately selected and validated collector and are not represented as implemented here.
 
-Prometheus scrapes the host and database exporters as separate targets. Grafana presents the resulting metrics. The future Worker reads the Prometheus and Grafana APIs; it does not connect directly to monitoring-only databases.
+Prometheus scrapes the host and database exporters as separate targets. Grafana remains an external operator tool for the infrastructure. The future Worker reads the Prometheus and Grafana APIs, determines target status and persists status changes; it does not connect directly to monitoring-only databases.
 
 ## 4. Database ownership
 
