@@ -119,16 +119,19 @@ The backend must not be described as deployed until its code, tests, service dep
 | Grafana | Dashboards, alerting and monitoring API. | Existing lab |
 | Loki | Log aggregation and existing Grafana alert-state history. | Existing lab |
 | Node Exporter | Linux host metrics. | Existing/configured lab |
-| Windows Exporter | Windows host metrics. | Existing/configured lab |
-| PostgreSQL Exporter | PostgreSQL database metrics. | Existing/configured lab |
-| MySQL Exporter | MySQL database metrics. | Existing/configured lab |
+| Windows Exporter | Windows host metrics, including SQL Server metrics when its MSSQL collector is enabled. | Existing/configured lab |
+| PostgreSQL Exporter | PostgreSQL metrics. | Existing/configured lab |
+| MySQL Exporter | MySQL metrics. | Existing/configured lab |
+| MongoDB Exporter | MongoDB metrics from the Docker lab container. | Monitoring integration to configure and validate |
 
-The current PWA catalogue includes:
-- Hyper-V Ubuntu Server: Node Exporter, PostgreSQL Exporter and PostgreSQL.
-- WSL 2 Ubuntu: Node Exporter, MySQL Exporter, MySQL, Prometheus API and Grafana API.
-- Windows notebook: Windows Exporter and Microsoft SQL Server.
+### Monitoring environment mapping
 
-The catalogue is a compatibility boundary. It is not an instruction to introduce additional monitoring products.
+- WSL 2 Ubuntu: PostgreSQL Exporter, Node Exporter, Prometheus, Grafana and Loki.
+- Hyper-V Ubuntu Server: MySQL Exporter and Node Exporter.
+- Windows 11: Windows Exporter and Microsoft SQL Server. The MSSQL collector must be confirmed in the actual configuration.
+- Docker: MongoDB container. The MongoDB exporter and Prometheus target must be configured and validated.
+
+The catalogue is a compatibility boundary. A database or exporter entry does not prove that a target is healthy or that the collector is active.
 
 ### Monitoring data rules
 
@@ -141,23 +144,24 @@ The catalogue is a compatibility boundary. It is not an instruction to introduce
 - Keep service/environment identifiers stable.
 - Do not add monitoring integrations without a separate decision.
 
-See [Monitoring platform](MONITORING-PLATFORM.md) and [Monitoring snapshot contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
+See [Monitoring platform](MONITORING-PLATFORM.md), [Database topology](DATABASE-TOPOLOGY.md) and [Monitoring snapshot contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
 
 ## 6. Databases
 
-| Database | Version in current lab records | Project purpose | State |
+**PostgreSQL 18.7 on WSL 2 is the only IT-Notifier application database.** MySQL, MongoDB and Microsoft SQL Server are monitoring-only targets. The backend must not connect directly to those three engines.
+
+| Database | Final location | Project purpose | State |
 |---|---|---|---|
-| PostgreSQL | 18.7 | Existing Hyper-V source; PostgreSQL 18.7 destination service installed in WSL 2; approved future IT-Notifier persistence. | Source remains authoritative; destination restore/cutover pending |
-| MySQL Community Server | 8.4.13 | Existing WSL 2 source; planned move to Hyper-V. | Existing lab; Hyper-V destination not yet installed |
-| Microsoft SQL Server | SQL Server 2025 in the Windows test environment | Monitored Windows workload. | Monitoring target only |
+| PostgreSQL 18.7 | WSL 2 Ubuntu | Sole application persistence and monitored database | Destination restored and validated; application schema/backend integration pending |
+| MySQL Community Server 8.4.13 | Hyper-V Ubuntu Server | Monitoring-only target | Destination restored and validated |
+| MongoDB | Docker container in the Windows 11 lab | Monitoring-only target | Container lab; exporter integration to validate |
+| Microsoft SQL Server | Windows 11 | Monitoring-only target | Windows Exporter MSSQL collector must be validated |
 
-Important boundaries:
-- The PostgreSQL/MySQL migration moves each engine as the same product. It is not a cross-engine conversion.
-- SQL Server is not part of that migration.
-- The new IT-Notifier PostgreSQL application schema and backend integration are not implemented.
-- Source databases must remain intact until destination validation and an approved cutover.
+The PostgreSQL/MySQL relocation completed on 9 December 2026. The original source services are stopped and configured not to start automatically. Their packages and data directories remain available for rollback and have not been removed.
 
-See [Database migration runbook](lab/database-migration-runbook.md).
+The audited application databases contained no application tables, views, routines or triggers to transfer. PostgreSQL also had no application sequences. The relocation validated database setup and connectivity; it did not migrate existing IT-Notifier business records.
+
+See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) and [Database migration runbook](lab/database-migration-runbook.md).
 
 ## 7. Infrastructure, virtualisation and operating systems
 
