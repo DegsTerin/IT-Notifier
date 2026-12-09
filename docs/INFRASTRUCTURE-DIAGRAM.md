@@ -34,13 +34,13 @@ flowchart TB
       UBUNTUVM --- NODEVM
       UBUNTUVM --- MYSQL
       MYSQL --- MYEXP
-      UBUNTUVM -.-> OLD_PG
+      UBUNTUVM --- OLD_PG
     end
 
     subgraph DOCKER["Docker Desktop"]
       MONGO["MongoDB 8<br/>Monitoring-only database"]
       MONGOEXP["MongoDB Exporter<br/>Integration pending"]
-      MONGO --- MONGOEXP
+      MONGOEXP -.->|"Metrics integration pending"| MONGO
     end
 
     WIN --- WINEXP
@@ -130,6 +130,7 @@ The PWA must access application data only through the backend API. The API and W
 - WSL 2 Prometheus, Grafana, Loki, Node Exporter and PostgreSQL Exporter are part of the monitoring platform.
 - Hyper-V MySQL 8.4.13, Node Exporter and MySQL Exporter are active.
 - Windows 11 hosts Windows Exporter and Microsoft SQL Server.
+- The current MySQL SSH tunnel uses a temporary process. Its enabled systemd unit remains inactive until the persistent handover is completed.
 - MongoDB runs in the Docker Desktop lab.
 
 ### Retained migration sources
