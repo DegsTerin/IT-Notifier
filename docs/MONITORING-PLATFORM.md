@@ -32,13 +32,16 @@ The future IT-Notifier Worker will consume the existing source APIs. It will use
 
 ## 3. Environment and exporter mapping
 
-IT-Notifier supports five monitored-target categories:
+IT-Notifier supports six monitored-target categories:
 
 1. **Operating system:** health of the Windows or Linux operating-system instance.
 2. **Operating-system service:** availability of a Windows service, Linux systemd unit or equivalent managed service.
-3. **System or application:** availability of a registered application or system hosted on a managed environment.
-4. **API:** availability and health of a registered API hosted on a managed environment, checked through an agreed health endpoint or equivalent method.
-5. **Database engine:** availability and health of a database engine or instance.
+3. **System:** availability of a registered system component hosted on a managed environment.
+4. **Application:** availability of a registered application hosted on a managed environment.
+5. **API:** availability and health of an API hosted on a managed environment, checked through an agreed health endpoint or equivalent method.
+6. **Database engine:** availability and health of a database engine or instance.
+
+The inventory must cover all relevant services, systems, applications and APIs expected to run in each managed environment. A service that is intentionally stopped or disabled must have an explicit expected-state rule rather than being treated as a failure by assumption.
 
 These are independent targets. A host exporter does not replace a service check, an API health check does not replace its parent OS check, and a database exporter does not replace operating-system monitoring. Prometheus scrapes relevant exporters. Other target categories use their configured check method. Technical measurements are collection inputs only; IT-Notifier does not display raw time series, detailed performance statistics or metric dashboards.
 
