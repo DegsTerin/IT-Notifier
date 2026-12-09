@@ -49,8 +49,8 @@ The monitoring infrastructure may collect technical signals to determine health.
 ### Included
 
 - Health-status monitoring of the approved Windows and Linux operating-system targets.
-- Health-status monitoring of services and system components hosted by those operating systems, including configured Windows services and Linux systemd units.
-- Health-status monitoring of applications, systems and APIs hosted on the monitored environments, including containerised workloads when individually configured.
+- Health-status monitoring of all relevant services and system components expected to run on those operating systems, including Windows services and Linux systemd units.
+- Health-status monitoring of all relevant applications, systems and APIs hosted on the monitored environments, including containerised workloads. Each target must have an identity and an appropriate health check.
 - Health-status monitoring of PostgreSQL, MySQL, MongoDB and Microsoft SQL Server.
 - Independent status classification for each registered target, using the check methods and monitoring signals supported by that target.
 - Status-change history and notifications related to monitored operating systems, services, systems, applications, APIs and databases.
@@ -60,7 +60,7 @@ The monitoring infrastructure may collect technical signals to determine health.
 - Ansible-based configuration and operational automation.
 - A documented database migration between WSL 2 and Hyper-V Linux environments.
 
-The product output is the status of each registered target and its status-change history. A target may be an operating system, a service or system component, an application, an API hosted on a monitored environment, or a database engine. Raw metrics, time-series exploration, detailed performance analysis, log analysis, tracing, capacity planning and general-purpose observability dashboards are outside the IT-Notifier application scope.
+The product output is the status of each monitored target and its status-change history. A target may be an operating system, a service or system component, a system, an application, an API hosted on a monitored environment, or a database engine. The inventory is expected to cover all relevant services, systems, applications and APIs in each managed environment. Raw metrics, time-series exploration, detailed performance analysis, log analysis, tracing, capacity planning and general-purpose observability dashboards are outside the IT-Notifier application scope.
 
 ### Out of scope for the approved target
 
