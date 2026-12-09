@@ -125,6 +125,7 @@ See [Database migration runbook](lab/database-migration-runbook.md) for the oper
 ## 7. Related documentation
 
 - [Project README](../README.md)
+- [Complete infrastructure diagram](INFRASTRUCTURE-DIAGRAM.md)
 - [Architecture](ARCHITECTURE.md)
 - [Backend design](BACKEND.md)
 - [Infrastructure](INFRASTRUCTURE.md)
