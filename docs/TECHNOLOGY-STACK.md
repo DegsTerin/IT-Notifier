@@ -118,22 +118,25 @@ The backend must not be described as deployed until its code, tests, service dep
 | PromQL | Query language for Prometheus metrics. | Used by monitoring workflows |
 | Grafana | Dashboards, alerting and monitoring API. | Existing lab |
 | Loki | Log aggregation and existing Grafana alert-state history. | Existing lab |
-| Node Exporter | Linux host metrics. | Existing/configured lab |
+| Node Exporter | Linux host metrics used for operating-system health. | Existing/configured lab |
 | Windows Exporter | Windows host metrics, including SQL Server metrics when its MSSQL collector is enabled. | Existing/configured lab |
 | PostgreSQL Exporter | PostgreSQL metrics. | Existing/configured lab |
 | MySQL Exporter | MySQL metrics. | Existing/configured lab |
 | MongoDB Exporter | Technical health signals from the MongoDB lab database. | Monitoring integration to configure and validate |
+| Windows service / Linux systemd checks | Availability of registered operating-system services. | Check method and target inventory to implement |
+| HTTP(S) API health checks | Availability of registered APIs hosted on monitored environments. | Check method and target inventory to implement |
+| Application/system checks | Availability of registered applications and system components. | Check method and target inventory to implement |
 
 ### Monitoring environment mapping
 
-- WSL 2 Ubuntu: PostgreSQL Exporter, Node Exporter, Prometheus, Grafana and Loki.
-- Hyper-V Ubuntu Server: MySQL Exporter and Node Exporter.
-- Windows 11: Windows Exporter and Microsoft SQL Server. The MSSQL collector must be confirmed in the actual configuration.
-- Docker: MongoDB container. The MongoDB exporter and Prometheus target must be configured and validated.
+- WSL 2 Ubuntu: monitor Ubuntu OS, registered systemd units, Prometheus/Grafana/Loki services and APIs, PostgreSQL, and other registered applications/APIs. Node Exporter and PostgreSQL Exporter provide supporting signals and may also be monitored as services when configured.
+- Hyper-V Ubuntu Server: monitor Ubuntu Server OS, registered systemd units such as SSH and exporter services, MySQL, and other registered applications/APIs. Node Exporter and MySQL Exporter provide supporting signals and may also be monitored as services when configured.
+- Windows 11: monitor Windows OS, registered Windows services, applications and APIs, and Microsoft SQL Server. The MSSQL collector must be confirmed in the actual configuration.
+- Docker: monitor MongoDB and any registered containerised services/APIs. Docker Desktop/Engine may be monitored as an application/service target. Do not infer that Docker's internal Linux OS is a monitored operating system.
 
-The catalogue is a compatibility boundary. A database or exporter entry does not prove that a target is healthy or that the collector is active.
+The catalogue is a compatibility boundary. An operating-system, service, application, API, database or exporter entry does not prove that a target is healthy or that its check is active.
 
-The exporter and Prometheus metric pipeline is supporting infrastructure. IT-Notifier uses the required signals to determine operating-system and database status. The product does not provide raw metric exploration, detailed performance dashboards, log analysis or general-purpose observability.
+The exporter and Prometheus metric pipeline is supporting infrastructure. IT-Notifier uses the required signals to determine operating-system, service, application, API and database status. An exporter or monitoring API may also be a monitored service/API target in its own right, but its status must be evaluated separately from the resource it measures or the data source it provides. The product does not provide raw metric exploration, detailed performance dashboards, log analysis or general-purpose observability.
 
 ### Monitoring data rules
 
@@ -143,8 +146,10 @@ The exporter and Prometheus metric pipeline is supporting infrastructure. IT-Not
 - Preserve last-known incidents during a source outage.
 - Treat missing or stale data as `UNKNOWN`, not `DOWN`.
 - Do not declare recovery without a valid observation.
-- Keep service/environment identifiers stable.
-- Do not add monitoring integrations without a separate decision.
+- Keep target, service and environment identifiers stable.
+- Keep service/application/API status independent from the parent operating-system status.
+- Use targeted health checks for registered APIs and applications; do not perform generic endpoint scanning.
+- Do not add target categories beyond operating systems, hosted services/systems/applications/APIs and database engines without a separate decision.
 
 See [Monitoring platform](MONITORING-PLATFORM.md), [Database topology](DATABASE-TOPOLOGY.md) and [Monitoring snapshot contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
 
