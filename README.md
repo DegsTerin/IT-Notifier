@@ -5,7 +5,9 @@
 The project also serves as a practical infrastructure automation and full-stack engineering lab. It documents Linux and Windows administration, Hyper-V and WSL 2 networking, Ansible automation, database operations, monitoring, GitHub workflows and the proposed Terraform layer.
 
 > [!IMPORTANT]
-> **The published PWA is not yet the complete monitoring product.** The React PWA shell and monitoring catalogue are published. The live Node.js API, independent Worker, PostgreSQL application persistence, authentication, WebSocket updates and Web Push delivery are target components and are not yet implemented. Existing Prometheus, Grafana, Loki and Ansible infrastructure is separate and already present in the lab.
+> **PostgreSQL 18 on WSL 2 is the only application database.** The backend API and Worker will use it for all IT-Notifier application data. MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are independent monitoring targets only. The backend will consume Prometheus/Grafana monitoring APIs and will not connect directly to those three databases.
+>
+> **The published PWA is not yet the complete monitoring product.** The React PWA shell and monitoring catalogue are published. The live Node.js API, independent Worker, PostgreSQL application schema, authentication, WebSocket updates and Web Push delivery are target components and are not yet implemented. Existing Prometheus, Grafana, Loki and Ansible infrastructure is separate and already present in the lab.
 
 **Repository:** https://github.com/DegsTerin/IT-Notifier  
 **Published PWA:** https://degsterin.github.io/IT-Notifier/
@@ -151,7 +153,7 @@ The detailed inventory, version notes and implementation states are maintained i
 | Frontend | HTML5, CSS3, JavaScript, TypeScript, React 19, Vite 6, vite-plugin-pwa | PWA shell implemented |
 | PWA | Web App Manifest, Service Worker, Workbox precaching, responsive layout | Shell implemented; notification delivery pending |
 | Backend | Node.js, TypeScript, Fastify, REST API, Worker, WebSocket | Approved target; not implemented |
-| Data | PostgreSQL 18, MySQL 8.4, Microsoft SQL Server | Lab engines; migration and application integration have separate states |
+| Data | PostgreSQL 18, MySQL 8.4, MongoDB, Microsoft SQL Server | PostgreSQL is the only application database; the other engines are monitoring-only targets |
 | Monitoring | Prometheus, PromQL, Grafana, Loki | Existing lab |
 | Exporters | Node Exporter, Windows Exporter, PostgreSQL Exporter, MySQL Exporter | Existing/configured in lab |
 | Automation | Ansible, Inventory, Playbooks, Roles, Jinja2 templates, handlers | Existing automation |
@@ -180,15 +182,18 @@ A tool appearing in this table does not automatically mean that every planned fe
 
 ### 5.2. Current monitoring catalogue
 
-The PWA catalogue currently describes these environments and services:
+| Environment | Database role | Monitoring scope |
+|---|---|---|
+| WSL 2 Ubuntu | PostgreSQL 18 is the only IT-Notifier application database. | PostgreSQL Exporter, Node Exporter, Prometheus API and Grafana API |
+| Hyper-V Ubuntu Server | MySQL 8.4 is a monitoring-only target. | MySQL Exporter and Node Exporter |
+| Windows 11 host | SQL Server is a monitoring-only target. | Windows Exporter; the MSSQL collector must be enabled and validated |
+| Docker environment | MongoDB is a monitoring-only target. | MongoDB exporter integration must be configured and validated |
 
-| Environment | Monitored services |
-|---|---|
-| Hyper-V Ubuntu Server | Node Exporter, PostgreSQL Exporter, PostgreSQL |
-| WSL 2 Ubuntu | Node Exporter, MySQL Exporter, MySQL, Prometheus API, Grafana API |
-| Windows notebook | Windows Exporter, Microsoft SQL Server |
+The future backend Worker consumes Prometheus and Grafana APIs. It does not connect directly to MySQL, MongoDB or SQL Server.
 
-This is the current catalogue, not permission to add new integrations. The exact identifiers and status contract are documented in [Monitoring snapshot contract](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).
+The PostgreSQL database used by the application is also monitored. Its exporter account must remain separate from the API/Worker database account.
+
+MongoDB and SQL Server monitoring paths must not be described as operational until their exporter/collector configuration and Prometheus targets have been validated.
 
 ### 5.3. Status semantics
 
@@ -254,26 +259,35 @@ See [Cloudflare Tunnel setup](docs/CLOUDFLARE-TUNNEL.md).
 
 ## 8. Databases and migration
 
-### 8.1. Database responsibilities
+### 8.1. Database ownership
 
-| Engine | Current project role |
-|---|---|
-| PostgreSQL 18 | Existing database on Hyper-V; target location is WSL 2. Also the approved future persistence engine for the IT-Notifier backend. |
-| MySQL 8.4 | Existing database on WSL 2; target location is Hyper-V. |
-| Microsoft SQL Server | Windows monitoring target only. It is not part of the PostgreSQL/MySQL migration. |
+**PostgreSQL 18 on WSL 2 is the only application database.** The Fastify API and Worker will use it to persist incidents, events, source health, preferences, push subscriptions and notification outbox records.
 
-The database-engine migration does not convert PostgreSQL data into MySQL or vice versa. Each engine is moved as the same database product.
+| Engine | Location | IT-Notifier role | Stores application data? |
+|---|---|---|---|
+| PostgreSQL 18 | WSL 2 Ubuntu | Application persistence and monitoring | **Yes, exclusively** |
+| MySQL 8.4 | Hyper-V Ubuntu Server | Monitoring-only target | No |
+| MongoDB | Docker container | Monitoring-only target | No |
+| Microsoft SQL Server | Windows 11 | Monitoring-only target | No |
 
-### 8.2. Approved migration direction
+The backend must not connect directly to MySQL, MongoDB or SQL Server. Prometheus collects metrics through exporters/collectors. The Worker reads Prometheus and Grafana APIs and persists resulting incident state in PostgreSQL.
 
-| Engine | Current source | Planned destination |
+### 8.2. Completed PostgreSQL/MySQL relocation
+
+The engine-preserving relocation completed on 9 December 2026:
+
+| Engine | Original location | Final location |
 |---|---|---|
-| PostgreSQL | Hyper-V Ubuntu Server | WSL 2 Ubuntu |
-| MySQL | WSL 2 Ubuntu | Hyper-V Ubuntu Server |
+| PostgreSQL 18.7 | Hyper-V Ubuntu Server | WSL 2 Ubuntu |
+| MySQL 8.4.13 | WSL 2 Ubuntu | Hyper-V Ubuntu Server |
 
-The current stage is baseline audit and migration preparation. Backups, restore, cutover and source retirement require separate reviewed steps. Keep source instances unchanged until the destination is validated and cutover is explicitly approved.
+Both destination services were restored and structurally validated. The old source services were stopped and configured not to start automatically. Their packages and data directories remain available for rollback; they were not uninstalled or deleted.
 
-See [Database migration runbook](docs/lab/database-migration-runbook.md) and [Database test environments](docs/lab/database-test-environments.md). The migration runbook records the operator-confirmed current layout and takes precedence over older proposed test layouts.
+The audited application databases contained no application tables, views, routines or triggers to transfer. PostgreSQL also had no application sequences. The migration validated database setup, roles/grants, encoding/locale and connectivity, but did not migrate existing IT-Notifier business records.
+
+The application schema, backend integration and application cutover remain pending. PostgreSQL on WSL 2 is the approved location for future application data.
+
+See [Database topology and responsibilities](docs/DATABASE-TOPOLOGY.md) and [Database migration runbook](docs/lab/database-migration-runbook.md).
 
 ## 9. PWA and client development
 
@@ -446,7 +460,8 @@ The backend and deployment directories remain planned. Do not create placeholder
 | [Notifications](docs/NOTIFICATIONS.md) | Notification events, platform limits and reliability |
 | [Roadmap](docs/ROADMAP.md) | Ordered implementation phases |
 | [Ansible-first workflow](docs/ansible-first.md) | Required infrastructure readiness and automation sequence |
-| [Database migration runbook](docs/lab/database-migration-runbook.md) | Current PostgreSQL/MySQL placement and migration procedure |
+| [Database topology and responsibilities](docs/DATABASE-TOPOLOGY.md) | Sole application database, monitoring-only engines, data flows and security boundaries |
+| [Database migration runbook](docs/lab/database-migration-runbook.md) | Completed PostgreSQL/MySQL relocation, validation evidence and rollback retention |
 | [Database test environments](docs/lab/database-test-environments.md) | Earlier test-lab proposal and monitoring context |
 | [PWA README](web/ITNotifier.Web/README.md) | Frontend development and deployment |
 | [Monitoring contract](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) | PWA environment/service snapshot contract |
@@ -469,7 +484,7 @@ The backend and deployment directories remain planned. Do not create placeholder
 | API authentication | Pending | Required before public exposure |
 | WebSocket | Planned | Must be tested end to end |
 | Web Push and sound notification workflow | Pending | Platform-specific support and delivery need validation |
-| PostgreSQL/MySQL relocation | Audit/preparation | No cutover; preserve source instances |
+| PostgreSQL/MySQL relocation | Restore and structural validation complete | Original services stopped; packages/data retained. Application schema and backend cutover pending |
 | Terraform Hyper-V | Proposed | PR #69 open; read-only initial design and live validation pending |
 
 ### Next engineering milestones
