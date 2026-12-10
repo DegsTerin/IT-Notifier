@@ -29,7 +29,7 @@ The initial environment inventory is:
 |---|---|---|
 | Hyper-V | `Ubuntu Server - Hyper-V` | Ubuntu Server 24.04.5 OS; registered systemd services, systems, applications and APIs; MySQL 8.4.13 database |
 | WSL 2 | `Ubuntu 24.04 - WSL2` | Ubuntu 24.04.5 OS; registered systemd services, Prometheus/Grafana/Loki services and APIs, other applications/APIs; PostgreSQL 18.7 database |
-| Windows | `Windows 11 - Notebook` | Windows 11 OS; registered Windows services, applications and APIs; Microsoft SQL Server database |
+| Windows | `Windows 11 - Notebook` | Windows 11 OS; registered Windows services, applications and APIs; Microsoft SQL Server 2025 database |
 | Docker Desktop | `Docker Desktop` | MongoDB 8 database; registered containerised applications/APIs and Docker Desktop/Engine service when configured. Docker's internal Linux OS is not an automatic target. |
 
 Node Exporter, Windows Exporter, PostgreSQL Exporter, MySQL Exporter and MongoDB Exporter can be registered as service targets because they run as services. Prometheus API and Grafana API can be registered as API targets. Their status must be checked independently from the monitoring data they provide. They are not automatically considered targets merely because another target uses them.
@@ -67,10 +67,12 @@ Each target entry contains:
 |---|---|---|
 | Hyper-V | `Ubuntu Server - Hyper-V` | Ubuntu Server OS (`operating_system`); Node Exporter and MySQL Exporter may be `system_service` targets; MySQL 8.4.13 is a `database` target. Add registered systemd services, applications and APIs. |
 | WSL 2 | `Ubuntu 24.04 - WSL2` | Ubuntu OS (`operating_system`); Node Exporter, PostgreSQL Exporter, Prometheus and Grafana services may be `system_service` targets; Prometheus/Grafana APIs may be `api` targets; PostgreSQL 18.7 is a `database` target. Add other registered services and applications/APIs. |
-| Windows | `Windows 11 - Notebook` | Windows 11 OS (`operating_system`); Windows Exporter and other Windows services may be `system_service` targets; hosted applications/APIs are separate targets; Microsoft SQL Server is a `database` target. |
+| Windows | `Windows 11 - Notebook` | Windows 11 OS (`operating_system`); Windows Exporter and other Windows services may be `system_service` targets; hosted applications/APIs are separate targets; Microsoft SQL Server 2025 is a `database` target. |
 | Docker Desktop | `Docker Desktop` | MongoDB 8 is a `database` target; MongoDB Exporter and Docker Desktop/Engine may be service targets; containerised applications/APIs may be registered individually. Docker's internal Linux OS is not an automatic target. |
 
-The current static catalogue must be mapped to these target types in a separate PWA implementation change. Do not remove a row solely because it is an exporter or API. First determine whether it represents a running service/API that should have its own health status. Keep exporter/API availability separate from the health of the resource it supports.
+The current TypeScript model does not yet define `targetType` in `MonitoringServiceState`. The field above belongs to the intended future contract. It is not an implemented property of the current PWA model or schemaVersion 1 snapshot. Mapping the static catalogue to these target types requires a separate implementation change and an explicit payload-versioning decision.
+
+When implementing the mapping, do not remove a row solely because it is an exporter or API. First determine whether it represents a running service or API that should have its own health status. Keep exporter/API availability separate from the health of the resource it supports.
 
 ## Behaviour before backend data arrives
 

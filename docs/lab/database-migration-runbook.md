@@ -12,9 +12,11 @@ The operator-confirmed final layout on 9 December 2026 is:
 | Environment | Final services relevant to the project |
 |---|---|
 | Ubuntu 24.04 on WSL2 | PostgreSQL 18.7 destination, Prometheus, Grafana, Loki, Node Exporter and PostgreSQL Exporter |
-| Ubuntu Server 24.04 on Hyper-V | MySQL 8.4.13 destination, Node Exporter, MySQL Exporter and PostgreSQL Exporter |
-| Windows 11 | Microsoft SQL Server monitoring target |
-| Docker environment | MongoDB monitoring target |
+| Ubuntu Server 24.04 on Hyper-V | MySQL 8.4.13 destination, Node Exporter and MySQL Exporter |
+| Windows 11 | Microsoft SQL Server 2025 monitoring target |
+| Docker environment | MongoDB 8 monitoring target |
+
+PostgreSQL Exporter belongs to the WSL2 PostgreSQL destination. Any PostgreSQL Exporter installation retained on Hyper-V is a legacy component and is not part of the current monitoring topology. This documentation update does not remove or disable that installation.
 
 The original WSL2 MySQL service is stopped and disabled. The original Hyper-V PostgreSQL 18-main cluster is stopped and configured for manual start. Original packages and data directories remain available for rollback.
 
@@ -33,8 +35,8 @@ The PostgreSQL destination on WSL2 is the approved sole application database for
 
 The other database engines have separate monitoring roles:
 - MySQL on Hyper-V: monitoring-only target.
-- MongoDB in Docker: monitoring-only target.
-- Microsoft SQL Server on Windows 11: monitoring-only target.
+- MongoDB 8 in Docker: monitoring-only target.
+- Microsoft SQL Server 2025 on Windows 11: monitoring-only target.
 
 See [Database topology and responsibilities](../DATABASE-TOPOLOGY.md).
 
@@ -146,12 +148,12 @@ The existing `playbooks/audit_postgresql.yml` uses the `postgresql_audit` role. 
 
 ## 8. Rollback and data-retention policy
 
-- Keep the source PostgreSQL and MySQL instances unchanged until cutover is accepted.
+- Preserve the source PostgreSQL and MySQL packages, data directories and configuration until cutover is accepted. Keep their services stopped unless rollback is required.
 - Keep verified backups outside the database data directories.
 - Do not use a raw copy of `/var/lib/postgresql` or `/var/lib/mysql` as a cross-host migration method.
 - Do not run source and destination as writable primaries for the same application at the same time.
 - Record the exact point at which clients are redirected.
-- If validation fails, redirect clients to the unchanged source instance and investigate the destination separately.
+- If validation fails, restore the required source services to operation, validate database availability and connectivity, and then redirect clients to the source instances. Investigate the destination separately.
 - Delete the source database only after an explicit approval and a verified recovery point.
 
 **Current state:** the PostgreSQL/MySQL relocation, restore and structural validation are complete. The audit commands above are retained as historical operational documentation. Application schema creation, backend integration and application cutover remain separate future work. Source package removal and data deletion are not authorised by this runbook.

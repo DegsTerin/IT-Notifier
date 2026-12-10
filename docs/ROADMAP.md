@@ -7,7 +7,7 @@
 
 1. The PWA is the only planned client.
 2. The backend uses TypeScript and Node.js on an always-on Linux server.
-3. The current monitoring scope must be preserved, not expanded.
+3. Implement the complete approved monitoring scope defined by ADR-012. Preserve the existing monitoring platform and avoid unrelated observability features.
 4. Monitoring must continue when every PWA client is closed.
 5. PostgreSQL is the central source of truth.
 6. The WPF application is archived as a historical reference and is not an active development target.
@@ -22,7 +22,7 @@
 - [x] Approve GitHub Pages as the frontend host.
 - [x] Approve PostgreSQL as central persistence.
 - [x] Approve Cloudflare Tunnel for API routing.
-- [x] Freeze the monitoring scope to existing WPF behaviour.
+- [x] Approve the monitoring target categories defined by ADR-012.
 - [x] Archive WPF source, tests, Windows CI workflow and validation records.
 - [x] Update README and project documentation.
 - [ ] Reconcile and mark older .NET/Tauri draft PRs as superseded.
@@ -55,19 +55,25 @@
 - [ ] Create shared contracts, domain, application and infrastructure packages.
 - [ ] Configure runtime environment validation and structured logging.
 - [ ] Create PostgreSQL development service and versioned SQL migrations.
+- [ ] Prepare the initial persistence model for monitoring sources, environments and registered targets.
 - [ ] Add health and readiness endpoints.
 - [ ] Add unit and integration test workflows.
 
 **Exit criteria:** API and Worker can run independently against a clean PostgreSQL database. No monitoring integration is claimed until live tests pass.
 
-## Phase 3: Port existing monitoring behaviour
+## Phase 3: Implement monitoring sources and registered-target health checks
 
 **Status: [PLANNED]**
 
-- [ ] Implement Prometheus read-only adapter using the existing alert API.
+- [ ] Implement Prometheus read-only integration for the existing alert and metric signals required by target evaluation.
 - [ ] Implement Grafana read-only adapter using the existing alert API.
 - [ ] Poll the two sources independently.
 - [ ] Track source availability and last-success timestamps.
+- [ ] Implement target registration, inventory lifecycle and coverage validation using the persistence model prepared in Phase 2.
+- [ ] Implement configured health checks for registered services, system components, hosted systems, applications and APIs.
+- [ ] Apply explicit expected-state rules to intentionally stopped or disabled targets.
+- [ ] Keep child target health independent from parent operating-system health.
+- [ ] Track health-check availability and freshness separately from target health.
 - [ ] Implement per-source baseline handling.
 - [ ] Implement normalisation and cross-source deduplication.
 - [ ] Implement firing, escalation, recovery and unknown/stale handling.
@@ -76,7 +82,7 @@
 - [ ] Implement Transactional Outbox for notification dispatch.
 - [ ] Test Worker restart and source outage/recovery.
 
-**Exit criteria:** the Worker processes only the existing sources and preserves the baseline behaviour with all clients disconnected.
+**Exit criteria:** the Worker evaluates every target in the approved inventory using its configured monitoring method, including existing Prometheus/Grafana signals and direct health checks where configured. It distinguishes source and check availability from target health, applies expected-state and parent/child rules, and preserves baseline behaviour with all clients disconnected.
 
 ## Phase 4: API and PWA integration
 
@@ -134,7 +140,13 @@
 **Status: [BLOCKED UNTIL PHASES 2-6 PASS]**
 
 - [ ] Confirm every required feature from the archived WPF inventory is mapped or explicitly excluded as native-Windows-only.
-- [ ] Verify overall/source/environment/service state.
+- [ ] Verify overall, source and environment status.
+- [ ] Verify operating-system and service/system-component status.
+- [ ] Verify hosted-system, application and API health checks.
+- [ ] Verify database engine and instance status.
+- [ ] Verify expected-state rules for intentionally stopped or disabled targets.
+- [ ] Verify child-target health independently from parent operating-system health.
+- [ ] Verify source and health-check availability separately from target health.
 - [ ] Verify alert baseline, deduplication, escalation and recovery.
 - [ ] Verify incident history and retention.
 - [ ] Verify PWA preferences and supported notifications.

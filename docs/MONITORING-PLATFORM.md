@@ -48,9 +48,9 @@ These are independent targets. A host exporter does not replace a service check,
 | Environment | Operating-system target | Services, systems, applications and APIs | Database target | Current status |
 |---|---|---|---|---|
 | WSL 2 Ubuntu | Ubuntu OS; Node Exporter provides supporting metrics | All relevant systemd services, including Prometheus, Grafana, Loki and exporters; registered APIs and hosted applications | PostgreSQL 18.7; PostgreSQL Exporter provides supporting metrics | OS and PostgreSQL collection paths active and validated. Service/API inventory and health checks require implementation. |
-| Hyper-V Ubuntu Server | Ubuntu Server OS; Node Exporter provides supporting metrics | All relevant systemd services, including SSH and exporters; registered APIs and hosted applications | MySQL 8.4.13; MySQL Exporter provides supporting metrics | OS and MySQL collection paths active and validated. Service/API inventory and health checks require implementation. |
-| Windows 11 host | Windows 11 OS; Windows Exporter provides supporting metrics | All relevant Windows services, applications and hosted APIs; Docker Desktop service when configured | Microsoft SQL Server; Windows Exporter MSSQL collector | Windows OS monitoring configured; MSSQL collector and service/API health checks require validation or implementation. |
-| Docker Desktop | No separate internal Linux OS target by default | Registered containerised services, systems, applications and APIs; Docker Desktop/Engine service when configured | MongoDB 8; MongoDB Exporter | MongoDB exporter integration requires configuration and validation. Container/service/API health checks require implementation. |
+| Hyper-V Ubuntu Server | Ubuntu Server OS; Node Exporter provides supporting metrics | All relevant systemd services, including SSH and exporters; registered APIs and hosted applications | MySQL 8.4.13; MySQL Exporter provides supporting metrics | Node Exporter and MySQL Exporter are configured. Current collection is unavailable while the Hyper-V guest is powered off. Service/API inventory and health checks require implementation. |
+| Windows 11 host | Windows 11 OS; Windows Exporter provides supporting metrics | All relevant Windows services, applications and hosted APIs; Docker Desktop service when configured | Microsoft SQL Server 2025; Windows Exporter MSSQL collector | Windows OS monitoring configured; MSSQL collector and service/API health checks require validation or implementation. |
+| Docker Desktop | No separate internal Linux OS target by default | Registered containerised services, systems, applications and APIs; Docker Desktop/Engine service when configured | MongoDB 8; MongoDB Exporter | MongoDB Exporter and its Prometheus/Grafana integration were validated end to end when Docker Desktop was running. Current availability depends on Docker Desktop running. Container/service/API health checks require implementation. |
 
 The Docker Desktop environment does not make its internal Linux operating system an automatic target. MongoDB remains a database target. Docker Desktop/Engine, containerised services and APIs may be registered as individual service/application/API targets when an appropriate health check is configured; that does not create a separate target for Docker's internal Linux OS.
 
@@ -58,7 +58,7 @@ Prometheus scrapes configured exporters. The future Worker reads Prometheus and 
 
 The PostgreSQL application database is also monitored. Use a separate read-only exporter account. Do not reuse the API/Worker database credentials.
 
-A catalogue entry is not proof that a collector is enabled or that a Prometheus target is healthy. The MongoDB exporter and Windows Exporter MSSQL collector remain subject to explicit configuration and target validation.
+A catalogue entry is not proof that a collector is enabled or that a Prometheus target is currently healthy. MongoDB Exporter has historical end-to-end validation evidence; its target is unavailable while Docker Desktop is stopped. The Windows Exporter MSSQL collector and its Prometheus target still require validation.
 
 See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) for the database ownership and connection matrix, and [Complete infrastructure diagram](INFRASTRUCTURE-DIAGRAM.md) for both monitoring layers in the full lab topology.
 

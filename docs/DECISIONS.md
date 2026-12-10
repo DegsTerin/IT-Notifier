@@ -54,7 +54,7 @@ This log records the approved product and architecture decisions. A planned comp
 - **Date:** 4 December 2026
 - **Status:** Accepted
 - **Decision:** Use PostgreSQL 18 on WSL 2 as the sole application database for incident records, state transitions, source health, preferences, push subscriptions and notification delivery state.
-- **Consequences:** The PWA does not access the database directly. API and Worker are the only application components that access PostgreSQL for application persistence. MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are monitoring-only targets. The backend must not connect directly to those three engines. Existing WPF SQLite history may be imported after a tested mapping and reconciliation plan is approved.
+- **Consequences:** The PWA does not access the database directly. API and Worker are the only application components that access PostgreSQL for application persistence. MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server 2025 on Windows 11 are monitoring-only targets. The backend must not connect directly to those three engines. Existing WPF SQLite history may be imported after a tested mapping and reconciliation plan is approved.
 
 ## ADR-008: Preserve the existing monitoring behaviour and source platform
 
@@ -74,7 +74,7 @@ This log records the approved product and architecture decisions. A planned comp
 
 - **Date:** 9 December 2026
 - **Status:** Accepted
-- **Context:** The lab contains PostgreSQL on WSL 2, MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11. These engines have different operational roles.
+- **Context:** The lab contains PostgreSQL on WSL 2, MySQL on Hyper-V, MongoDB 8 in Docker and Microsoft SQL Server 2025 on Windows 11. These engines have different operational roles.
 - **Decision:** PostgreSQL 18 on WSL 2 is the only database used by the IT-Notifier API and Worker for application persistence. MySQL, MongoDB and SQL Server are independent monitoring-only targets.
 - **Consequences:**
   - The API and Worker persist all IT-Notifier application data in PostgreSQL.
@@ -82,7 +82,7 @@ This log records the approved product and architecture decisions. A planned comp
   - Prometheus exporters/collectors expose metrics from monitored databases.
   - The Worker reads Prometheus and Grafana APIs. It does not connect directly to MySQL, MongoDB or SQL Server.
   - Monitoring credentials remain separate and least-privileged.
-  - MongoDB exporter and Windows Exporter MSSQL collector paths must be validated before being described as operational.
+  - The MongoDB Exporter and Prometheus/Grafana integration were subsequently validated end to end when Docker Desktop was running. Current availability depends on Docker Desktop. The Windows Exporter MSSQL collector path still requires validation.
   - See [Database topology and responsibilities](DATABASE-TOPOLOGY.md).
 
 ## ADR-011: IT-Notifier reports operating-system and database status only

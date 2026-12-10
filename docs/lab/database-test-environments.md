@@ -1,26 +1,34 @@
 # Database test environments for IT-Notifier
 
-**Status:** Proposed lab plan; no database engine has been installed by this document.  
-**Reference date:** 29 November 2026  
-**Purpose:** Add realistic database workloads to the existing infrastructure-monitoring lab and validate exporter, Prometheus, Grafana and Windows Notifier behaviour.
+**Status:** Historical proposal, superseded by the database relocation completed on 9 December 2026. Retained for reference; do not use its original host assignments as the current topology.
+**Original reference date:** 29 November 2026
+**Original purpose:** Plan database workloads for the infrastructure-monitoring lab and validate exporter, Prometheus, Grafana and Windows Notifier behaviour.
 
-## 1. Existing lab topology
+## 1. Current topology after the relocation
 
-The technical dossier records three monitored hosts:
+The current database placement is:
 
-| Environment | Current role | Existing monitoring |
+| Environment | Current database role | Monitoring status |
 |---|---|---|
-| Windows 11 Enterprise | Physical laptop / Windows host | Windows Exporter 0.32.1 on TCP 9182 |
-| Ubuntu 24.04.5 WSL2 | Monitoring control plane | Prometheus 3.16.0, Grafana OSS 13.3.2, Loki and Node Exporter |
-| Ubuntu Server 24.04.5 on Hyper-V | Remote Linux host | Node Exporter |
+| Ubuntu 24.04.5 WSL2 | PostgreSQL 18.7; sole IT-Notifier application database | PostgreSQL Exporter configured |
+| Ubuntu Server 24.04.5 on Hyper-V | MySQL 8.4.13; monitoring-only target | MySQL Exporter configured |
+| Windows 11 | Microsoft SQL Server 2025; monitoring-only target | Windows Exporter MSSQL collector validation pending |
+| Docker Desktop | MongoDB 8; monitoring-only target | MongoDB Exporter integration historically validated; runtime depends on Docker Desktop |
 
-The Windows host has an Intel Core i5-10300H, 16 GB RAM and SSD storage. WSL2 and the Hyper-V VM share those physical resources, so engines should be introduced one at a time and resource use observed before adding more databases.
+| Environment | Host role | Existing monitoring components |
+|---|---|---|
+| Windows 11 Enterprise | Physical laptop and Hyper-V host | Windows Exporter 0.32.1 on TCP 9182 |
+| Ubuntu 24.04.5 WSL2 | Monitoring control plane and PostgreSQL 18.7 host | Prometheus, Grafana, Loki, Node Exporter and PostgreSQL Exporter |
+| Ubuntu Server 24.04.5 on Hyper-V | Remote Linux host and MySQL 8.4.13 host | Node Exporter and MySQL Exporter |
+| Docker Desktop | Container runtime on Windows 11 | MongoDB 8 and MongoDB Exporter; historical end-to-end validation |
+
+Historical planning context: the Windows host has an Intel Core i5-10300H, 16 GB RAM and SSD storage. WSL2 and the Hyper-V VM share those physical resources. The original proposal therefore recommended introducing database engines one at a time and observing resource use before adding more databases.
 
 The real Ansible inventory, local variables, addresses, credentials and SSH keys remain untracked. Never copy private host details into this plan or publish them in a Git commit.
 
-## 2. Recommended first matrix
+## 2. Historical proposal: initial database matrix
 
-Start with one database engine per existing environment. This exercises Linux service management, WSL2 networking and Windows-native service/collector behaviour without creating another VM.
+The following matrix records the original proposal. It is superseded and must not be used to infer current database placement.
 
 | Host | Database | Initial target | Monitoring integration |
 |---|---|---|---|
@@ -37,11 +45,11 @@ Official platform and product references:
 - [SQL Server downloads](https://www.microsoft.com/en-us/sql-server/sql-server-downloads) provides SQL Server 2025 Standard Developer for non-production development and testing.
 - [SQL Server 2025 hardware and software requirements](https://learn.microsoft.com/en-us/sql/sql-server/install/hardware-and-software-requirements-for-installing-sql-server-2025) documents Windows 11 edition compatibility and minimum/recommended memory.
 
-## 3. Exporters and monitoring path
+## 3. Historical exporter and monitoring proposal
 
-IT-Notifier currently polls Prometheus `/api/v1/alerts` and Grafana Alertmanager's API. It does not connect to database engines directly. A database will become visible to the application only after its metrics are scraped by Prometheus, an alert rule is evaluated and the alert appears in Prometheus or Grafana Alertmanager.
+The original Windows Notifier implementation polled Prometheus `/api/v1/alerts` and Grafana Alertmanager's API. It did not connect to database engines directly. Under that original design, a database became visible to the application only after its metrics were scraped by Prometheus, an alert rule was evaluated and the alert appeared in Prometheus or Grafana Alertmanager.
 
-### PostgreSQL on Hyper-V Ubuntu
+### Historical proposal: PostgreSQL on Hyper-V Ubuntu
 
 - Install PostgreSQL 18 from the official PGDG APT repository for Ubuntu 24.04.
 - Create a dedicated read-only monitoring account for `postgres_exporter`; do not use the PostgreSQL superuser.
@@ -51,7 +59,7 @@ IT-Notifier currently polls Prometheus `/api/v1/alerts` and Grafana Alertmanager
 
 The PostgreSQL exporter documentation describes collection of server statistics through a regular database user: [postgres_exporter documentation](https://github.com/prometheus-community/postgres_exporter).
 
-### MySQL on WSL2
+### Historical proposal: MySQL on WSL2
 
 - Install MySQL Community Server 8.4 LTS using the supported Ubuntu 24.04 package path.
 - Keep the database listener local to WSL2 unless a specific remote test requires otherwise.
@@ -112,7 +120,7 @@ The alert payload should include `alertname`, `severity`, `monitor_host`, `datab
 - Keep the SQL Server Developer installation strictly non-production.
 - Back up any existing lab configuration before changing Ansible roles or Prometheus scrape jobs.
 
-## 7. Rollout sequence
+## 7. Historical rollout proposal
 
 | Phase | Work | Exit condition |
 |---|---|---|

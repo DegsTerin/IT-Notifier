@@ -1,7 +1,7 @@
 # IT-Notifier feature inventory
 
-**Status:** existing monitoring and WPF functional baseline; PWA/backend migration in progress by plan.  
-**Last reviewed:** 4 December 2026.  
+**Status:** existing monitoring infrastructure remains active; PWA/backend implementation is in progress. The approved monitoring scope is defined by ADR-012.
+**Last reviewed:** 9 December 2026.
 **Documentation language:** English (UK).
 
 This document records existing behaviour to preserve. Status labels describe evidence, not promises.
@@ -30,7 +30,10 @@ IT-Notifier monitors the health status of supported operating systems, their ser
 | Windows service and Linux systemd unit monitoring | [PLANNED] | Register and evaluate service state independently from the parent operating system. |
 | Hosted system/application monitoring | [PLANNED] | Monitor the availability state of registered applications hosted by managed environments. |
 | Hosted API health monitoring | [PLANNED] | Check registered API health endpoints or an approved equivalent; do not expose response bodies or detailed telemetry. |
-| Current database checks | [PARTIAL] | Preserve only the integrations already present and validated in the current lab. |
+| PostgreSQL 18 monitoring | [IMPLEMENTED] | PostgreSQL Exporter is configured. Its Prometheus target was observed UP in the latest runtime inspection. |
+| MySQL 8.4 monitoring | [PARTIAL] | MySQL Exporter is configured. Current runtime availability cannot be verified while the Hyper-V host is intentionally powered off. |
+| MongoDB 8 monitoring | [VALIDATED] | MongoDB Exporter and its Prometheus/Grafana integration have historical end-to-end validation evidence. Current availability depends on Docker Desktop. |
+| SQL Server 2025 monitoring | [PLANNED] | Windows Exporter MSSQL collector and its Prometheus target still require validation. |
 | Additional target categories | [OUT OF SCOPE] | Do not add categories beyond operating systems, hosted services/systems/applications/APIs and database engines without a separate decision. |
 
 ## 2. Existing WPF baseline (archived)
