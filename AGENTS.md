@@ -55,7 +55,7 @@ The goal is to provide one PWA-based IT-Notifier experience across Windows, iOS,
 
 The project is also a full-stack learning project. TypeScript is the primary language across the frontend and backend. Python is optional and must only be added when a specific task demonstrates a need.
 
-The monitoring scope is fixed to the functionality already present in the maintained WPF MVP. Do not add new monitoring sources, exporters, databases, network devices or alert classes as part of this migration.
+The approved monitoring scope is defined by ADR-012 in docs/DECISIONS.md. It covers operating systems, their services and system components, hosted systems and applications, APIs, and database engines. Preserve the existing Prometheus, Grafana, Loki, exporter and Ansible infrastructure unless a separately approved task requires a change. Do not add unrelated network-device monitoring, SNMP discovery, generic port scanning, arbitrary external endpoint checks or general-purpose observability.
 
 The WPF application, shared C# core, tests, Windows CI workflow and validation evidence are archived under `archive/wpf/`. The archived source is for historical reference only. No new WPF or Tauri client is planned.
 
@@ -76,7 +76,7 @@ Do not claim native Windows tray, hide-to-tray or arbitrary background audio par
 
 ## 2.2. Scope boundary
 
-The migration changes the client and backend architecture. It does not expand monitoring coverage. Prometheus, Grafana, Loki, exporters, Ansible roles and current scrape jobs remain the existing monitoring platform unless a separate approved task requires a change.
+The PWA/backend migration changes the client and backend architecture. The approved monitoring coverage is defined by ADR-012, not limited to the archived WPF implementation. Prometheus, Grafana, Loki, exporters, Ansible roles and current scrape jobs remain the existing monitoring platform unless a separately approved task requires an infrastructure change.
 
 # 3. Current and target architecture
 
@@ -84,7 +84,7 @@ The migration changes the client and backend architecture. It does not expand mo
 
 The existing Ansible, Prometheus, Grafana and Loki environment remains active. Prometheus collects the current targets. Grafana provides dashboards, alert rules and its existing alert API. Loki retains Grafana alert-state history.
 
-The active IT-Notifier backend will read only the existing Prometheus and Grafana APIs. It must not add monitoring integrations as part of this migration.
+The active IT-Notifier backend must use the existing Prometheus and Grafana APIs as its initial monitoring sources. It may also consume explicitly configured and validated health-check results for registered services, systems, applications and APIs, as required by ADR-012. Do not introduce a second monitoring platform or unrelated monitoring integrations without a separate approved decision.
 
 ## 3.2. Approved target architecture
 
@@ -727,7 +727,7 @@ Grafana alert rules and Loki-backed state history are provisioned from version-c
 - Use one authenticated API and one central PostgreSQL database for all devices.
 - Run monitoring independently of the PWA and browser sessions.
 - Preserve the monitoring and alert behaviour already present in the archived WPF MVP.
-- Do not expand monitoring sources or integrations.
+- Preserve the existing Prometheus and Grafana monitoring sources. Implement the additional registered-target health checks approved by ADR-012 without introducing an unapproved monitoring platform, exporter or unrelated integration.
 - Treat push as best-effort; central incident history remains authoritative.
 
 ## 10.2. Backend technology
@@ -1026,7 +1026,7 @@ The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring plat
 
 ## 13.6. Scope
 
-Do not add monitoring integrations, new exporters or new monitored resource types as part of this migration.
+Do not introduce a second monitoring platform, unapproved exporters or unrelated monitoring integrations as part of this migration. Implement the target categories and configured health checks approved by ADR-012 using the existing monitoring platform and explicitly approved mechanisms.
 
 # 14. Development and release plan
 

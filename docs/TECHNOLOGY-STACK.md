@@ -122,7 +122,7 @@ The backend must not be described as deployed until its code, tests, service dep
 | Windows Exporter | Windows host metrics, including SQL Server metrics when its MSSQL collector is enabled. | Existing/configured lab |
 | PostgreSQL Exporter | PostgreSQL metrics. | Existing/configured lab |
 | MySQL Exporter | MySQL metrics. | Existing/configured lab |
-| MongoDB Exporter | Technical health signals from the MongoDB lab database. | Monitoring integration to configure and validate |
+| MongoDB Exporter | Technical health signals from the MongoDB 8 lab database. | Historically validated end-to-end; current availability depends on Docker Desktop |
 | Windows service / Linux systemd checks | Availability of registered operating-system services. | Check method and target inventory to implement |
 | HTTP(S) API health checks | Availability of registered APIs hosted on monitored environments. | Check method and target inventory to implement |
 | Application/system checks | Availability of registered applications and system components. | Check method and target inventory to implement |
@@ -131,8 +131,8 @@ The backend must not be described as deployed until its code, tests, service dep
 
 - WSL 2 Ubuntu: monitor Ubuntu OS, registered systemd units, Prometheus/Grafana/Loki services and APIs, PostgreSQL, and other registered applications/APIs. Node Exporter and PostgreSQL Exporter provide supporting signals and may also be monitored as services when configured.
 - Hyper-V Ubuntu Server: monitor Ubuntu Server OS, registered systemd units such as SSH and exporter services, MySQL, and other registered applications/APIs. Node Exporter and MySQL Exporter provide supporting signals and may also be monitored as services when configured.
-- Windows 11: monitor Windows OS, registered Windows services, applications and APIs, and Microsoft SQL Server. The MSSQL collector must be confirmed in the actual configuration.
-- Docker: monitor MongoDB and any registered containerised services/APIs. Docker Desktop/Engine may be monitored as an application/service target. Do not infer that Docker's internal Linux OS is a monitored operating system.
+- Windows 11: monitor Windows OS, registered Windows services, applications and APIs, and Microsoft SQL Server 2025. The MSSQL collector must be confirmed in the actual configuration.
+- Docker: monitor MongoDB 8 and any registered containerised services/APIs. Docker Desktop/Engine may be monitored as an application/service target. Do not infer that Docker's internal Linux OS is a monitored operating system.
 
 The catalogue is a compatibility boundary. An operating-system, service, application, API, database or exporter entry does not prove that a target is healthy or that its check is active.
 
@@ -161,8 +161,8 @@ See [Monitoring platform](MONITORING-PLATFORM.md), [Database topology](DATABASE-
 |---|---|---|---|
 | PostgreSQL 18.7 | WSL 2 Ubuntu | Sole application persistence and monitored database | Destination restored and validated; application schema/backend integration pending |
 | MySQL Community Server 8.4.13 | Hyper-V Ubuntu Server | Monitoring-only target | Destination restored and validated |
-| MongoDB | Docker container in the Windows 11 lab | Monitoring-only target | Container lab; exporter integration to validate |
-| Microsoft SQL Server | Windows 11 | Monitoring-only target | Windows Exporter MSSQL collector must be validated |
+| MongoDB 8 | Docker container in the Windows 11 lab | Monitoring-only target | MongoDB Exporter and Prometheus/Grafana integration historically validated end-to-end; current availability depends on Docker Desktop |
+| Microsoft SQL Server 2025 | Windows 11 | Monitoring-only target | Windows Exporter MSSQL collector and Prometheus target validation pending |
 
 The PostgreSQL/MySQL relocation completed on 9 December 2026. The original source services are stopped and configured not to start automatically. Their packages and data directories remain available for rollback and have not been removed.
 

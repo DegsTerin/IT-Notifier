@@ -17,10 +17,10 @@ The Windows host is also a monitored environment. It runs Windows services and t
 
 | Environment | Operating system | Main responsibilities | State |
 |---|---|---|---|
-| Physical notebook | Windows 11 Enterprise on Dell G3 3500 | Hyper-V host, Windows administration, OpenSSH Server, Windows Exporter, SQL Server monitoring target and Docker host for the MongoDB lab container | In use |
+| Physical notebook | Windows 11 Enterprise on Dell G3 3500 | Hyper-V host, Windows administration, OpenSSH Server, Windows Exporter, SQL Server 2025 monitoring target and Docker host for the MongoDB lab container | In use |
 | WSL 2 distribution | Ubuntu 24.04 | Ansible control node, PostgreSQL 18.7 application database, Prometheus, Grafana, Loki, Node Exporter and PostgreSQL Exporter; temporary SSH tunnel to Hyper-V MySQL | In use |
-| Hyper-V guest | Ubuntu Server 24.04 | MySQL 8.4 monitoring target, Node Exporter and MySQL Exporter; legacy PostgreSQL source stopped and retained | In use |
-| Docker Desktop | Windows 11 host | MongoDB 8 monitoring-only container; MongoDB exporter integration pending | Container lab active |
+| Hyper-V guest | Ubuntu Server 24.04 | MySQL 8.4 monitoring target, Node Exporter and MySQL Exporter; legacy PostgreSQL source stopped and retained | Configured; guest currently powered off intentionally |
+| Docker Desktop | Windows 11 host | MongoDB 8 monitoring-only container; MongoDB Exporter and Prometheus/Grafana integration historically validated | Configured; Docker Desktop currently stopped intentionally |
 | Mobile validation device | iPhone 12 | PWA Home Screen installation and mobile UI validation | Manually tested |
 
 The PWA is hosted separately by GitHub Pages. The planned API and Worker will run on an always-on Linux host. The exact final Linux placement must be confirmed before deployment.
@@ -31,7 +31,7 @@ The canonical end-to-end view is maintained in [Complete infrastructure diagram]
 
 The diagram intentionally separates the active destination topology from retained migration sources. It does not include the obsolete MySQL Exporter on WSL 2 or PostgreSQL Exporter on Hyper-V as active components. Their removal is outside the scope of this documentation change.
 
-The MongoDB exporter integration and the Windows Exporter MSSQL collector remain subject to configuration and validation. Dashed paths in the diagram identify planned or unverified integrations. They do not prove that a Prometheus target is operational.
+MongoDB Exporter and its Prometheus/Grafana integration have historical end-to-end validation evidence. Current availability depends on Docker Desktop running. The Windows Exporter MSSQL collector remains pending validation. Dashed paths in the diagram identify planned or unverified integrations. They do not prove that a Prometheus target is currently operational.
 
 The actual network addressing belongs in the private Ansible inventory. Do not add private IP addresses, port-proxy mappings, credentials or key paths to the public repository.
 
@@ -216,8 +216,8 @@ A named Tunnel is a future option only if a domain becomes available. It is not 
 |---|---|---|---|
 | PostgreSQL 18.7 | Ubuntu 24.04 on WSL 2 | Sole application database and monitored service | Yes |
 | MySQL 8.4.13 | Ubuntu Server 24.04 on Hyper-V | Monitoring-only target | No |
-| MongoDB | Docker container in the Windows 11 lab | Monitoring-only target | No |
-| Microsoft SQL Server | Windows 11 host | Monitoring-only target | No |
+| MongoDB 8 | Docker container in the Windows 11 lab | Monitoring-only target | No |
+| Microsoft SQL Server 2025 | Windows 11 host | Monitoring-only target | No |
 
 PostgreSQL on WSL 2 is the only database that the future API and Worker may use for IT-Notifier application persistence. The PWA accesses it only through the backend API.
 
@@ -232,7 +232,7 @@ The PostgreSQL/MySQL relocation completed on 9 December 2026:
 
 The audited source and destination application databases contained no application tables, views, routines or triggers to transfer. PostgreSQL also had no application sequences. The relocation validated database setup, roles/grants, encoding/locale and connectivity. It did not migrate existing IT-Notifier business records.
 
-The application schema, backend integration and application cutover remain pending. MongoDB exporter and Windows Exporter MSSQL collector configuration must be validated before claiming those monitoring integrations are operational.
+The application schema, backend integration and application cutover remain pending. MongoDB Exporter and its Prometheus/Grafana integration have historical end-to-end validation evidence, subject to Docker Desktop availability. The Windows Exporter MSSQL collector still requires configuration and validation before its monitoring integration can be described as operational.
 
 See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) and [Database migration runbook](lab/database-migration-runbook.md).
 

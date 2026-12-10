@@ -62,7 +62,7 @@ These topology cards are descriptive inventory, not independent health checks. T
 
 Use vendor colours only as brand accents on the identity marks and compact surfaces. Continue to use the semantic Healthy, Warning, Critical and Unknown palette for operational status. Brand orange or blue must never substitute for an alert severity.
 
-Asset source notes and trademark considerations are recorded in [Brand assets](../../windows/IT-Notifier/Assets/BrandAssets.md).
+Asset source notes and trademark considerations are recorded in [Brand assets](../../archive/wpf/windows/IT-Notifier/Assets/BrandAssets.md).
 
 ## Application shell
 

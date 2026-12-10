@@ -16,8 +16,8 @@ The other database engines are independent laboratory targets. IT-Notifier monit
 |---|---|---|---|
 | PostgreSQL 18 | Ubuntu 24.04 on WSL 2 | Application persistence and database monitoring | **Yes. The only application database.** |
 | MySQL 8.4 | Ubuntu Server 24.04 on Hyper-V | External database monitoring target | No |
-| MongoDB | Docker container in the Windows 11 lab | External database monitoring target | No |
-| Microsoft SQL Server | Windows 11 | External database monitoring target | No |
+| MongoDB 8 | Docker container in the Windows 11 lab | External database monitoring target | No |
+| Microsoft SQL Server 2025 | Windows 11 | External database monitoring target | No |
 
 The monitoring role does not make the external databases application dependencies.
 
@@ -31,12 +31,16 @@ flowchart TB
   PG[(PostgreSQL 18<br/>WSL 2<br/>Application data)]
   PROM[Prometheus]
   GRAF[Grafana]
+  PGEXP[PostgreSQL Exporter]
+  MYEXP[MySQL Exporter]
+  MONGOEXP[MongoDB Exporter]
+  WINEXP[Windows Exporter]
   LOKI[Loki]
 
   subgraph Targets[Monitoring-only database targets]
     MYSQL[(MySQL 8.4<br/>Hyper-V)]
-    MONGO[(MongoDB<br/>Docker)]
-    MSSQL[(Microsoft SQL Server<br/>Windows 11)]
+    MONGO[(MongoDB 8<br/>Docker)]
+    MSSQL[(Microsoft SQL Server 2025<br/>Windows 11)]
   end
 
   PWA -->|HTTPS REST / WebSocket| API
@@ -44,14 +48,18 @@ flowchart TB
   WORKER --> PG
   WORKER -->|Read monitoring APIs| PROM
   WORKER -->|Read alert API| GRAF
-  PROM -->|Scrape configured exporters| PG
-  PROM -->|Scrape configured exporters| MYSQL
-  PROM -.->|Exporter integration to validate| MONGO
-  PROM -.->|Windows Exporter MSSQL collector, if enabled| MSSQL
+  PROM -->|Scrape| PGEXP
+  PGEXP -->|Collect metrics| PG
+  PROM -->|Scrape| MYEXP
+  MYEXP -->|Collect metrics| MYSQL
+  PROM -->|Scrape; historically validated| MONGOEXP
+  MONGOEXP -->|Collect metrics| MONGO
+  PROM -->|Scrape Windows Exporter| WINEXP
+  WINEXP -.->|MSSQL collector; validation pending| MSSQL
   GRAF --> LOKI
 ```
 
-The dotted MongoDB and SQL Server paths indicate that the required exporter/collector configuration must be verified. A database appearing in the lab inventory does not prove that its metrics are already being scraped.
+The MongoDB Exporter connects to MongoDB and exposes metrics for Prometheus to scrape. This integration was validated end to end when Docker Desktop was running. Current availability depends on Docker Desktop. The dotted SQL Server path indicates that the Windows Exporter MSSQL collector still requires validation. A database appearing in the lab inventory does not by itself prove current runtime availability.
 
 ## 3. Data ownership and connection rules
 
@@ -79,7 +87,7 @@ The dotted MongoDB and SQL Server paths indicate that the required exporter/coll
 |---|---|---|---|---|
 | API application persistence | Read/write | No connection | No connection | No connection |
 | Worker application persistence | Read/write | No connection | No connection | No connection |
-| Database metrics collection | PostgreSQL Exporter | MySQL Exporter | MongoDB exporter, once configured and validated | Windows Exporter MSSQL collector, when enabled |
+| Database metrics collection | PostgreSQL Exporter | MySQL Exporter | MongoDB Exporter; historically validated, subject to Docker Desktop availability | Windows Exporter MSSQL collector; validation pending |
 | Prometheus | Scrapes metrics | Scrapes metrics | Scrapes metrics when target is configured | Scrapes Windows Exporter metrics |
 | PWA | Backend API only | No direct connection | No direct connection | No direct connection |
 

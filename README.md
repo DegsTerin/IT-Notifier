@@ -195,14 +195,14 @@ The monitoring design has separate target categories: operating systems, operati
 |---|---|---|
 | WSL 2 Ubuntu | PostgreSQL 18 is the only IT-Notifier application database. | Ubuntu OS; registered systemd services, monitoring services and hosted APIs/applications; PostgreSQL database. Node Exporter and PostgreSQL Exporter provide supporting signals. |
 | Hyper-V Ubuntu Server | MySQL 8.4 is a monitoring-only target. | Ubuntu Server OS; registered systemd services and hosted APIs/applications; MySQL database. Node Exporter and MySQL Exporter provide supporting signals. |
-| Windows 11 host | SQL Server is a monitoring-only target. | Windows OS; registered Windows services, applications and hosted APIs; SQL Server database. Windows Exporter MSSQL collector requires validation. |
-| Docker environment | MongoDB is a monitoring-only target. | MongoDB database and any individually registered containerised applications/APIs. Docker Desktop/Engine may be monitored as a service; its internal Linux OS is not an automatic target. MongoDB exporter integration requires validation |
+| Windows 11 host | Microsoft SQL Server 2025 is a monitoring-only target. | Windows OS; registered Windows services, applications and hosted APIs; SQL Server 2025 database. Windows Exporter MSSQL collector requires validation. |
+| Docker environment | MongoDB 8 is a monitoring-only target. | MongoDB database and individually registered containerised applications/APIs. MongoDB Exporter and its Prometheus/Grafana integration were validated end to end when Docker Desktop was running. The target is expected to be DOWN while Docker Desktop is intentionally stopped. Docker Engine monitoring must be validated separately. |
 
 The future backend Worker consumes Prometheus and Grafana APIs. It does not connect directly to MySQL, MongoDB or SQL Server.
 
 The PostgreSQL database used by the application is also monitored. Its exporter account must remain separate from the API/Worker database account.
 
-MongoDB and SQL Server monitoring paths must not be described as operational until their exporter/collector configuration and Prometheus targets have been validated.
+MongoDB Exporter and its Prometheus/Grafana integration have historical end-to-end validation evidence. Current MongoDB availability depends on Docker Desktop running. The SQL Server 2025 monitoring path must not be described as operational until the Windows Exporter MSSQL collector and its Prometheus target have been validated.
 
 ### 5.3. Status semantics
 
@@ -276,8 +276,8 @@ See [Cloudflare Tunnel setup](docs/CLOUDFLARE-TUNNEL.md).
 |---|---|---|---|
 | PostgreSQL 18 | WSL 2 Ubuntu | Application persistence and monitoring | **Yes, exclusively** |
 | MySQL 8.4 | Hyper-V Ubuntu Server | Monitoring-only target | No |
-| MongoDB | Docker container | Monitoring-only target | No |
-| Microsoft SQL Server | Windows 11 | Monitoring-only target | No |
+| MongoDB 8 | Docker container | Monitoring-only target | No |
+| Microsoft SQL Server 2025 | Windows 11 | Monitoring-only target | No |
 
 The backend must not connect directly to MySQL, MongoDB or SQL Server. Prometheus collects metrics through exporters/collectors. The Worker reads Prometheus and Grafana APIs and persists resulting incident state in PostgreSQL.
 

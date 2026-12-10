@@ -24,7 +24,7 @@ flowchart TB
     WIN["Windows 11"]
     WINEXP["Windows Exporter<br/>Windows OS metrics"]
     WINTARGETS["Registered Windows services,<br/>systems, applications and APIs"]
-    SQL["Microsoft SQL Server<br/>Monitoring-only database"]
+    SQL["Microsoft SQL Server 2025<br/>Monitoring-only database"]
 
     subgraph HYPERV["Hyper-V virtual machine"]
       UBUNTUVM["Ubuntu Server 24.04"]
@@ -43,8 +43,8 @@ flowchart TB
     subgraph DOCKER["Docker Desktop"]
       DOCKERTARGETS["Registered containerised services,<br/>systems and APIs"]
       MONGO["MongoDB 8<br/>Monitoring-only database"]
-      MONGOEXP["MongoDB Exporter<br/>MongoDB database metrics; pending validation"]
-      MONGOEXP -.->|"Metrics integration pending"| MONGO
+      MONGOEXP["MongoDB Exporter<br/>MongoDB database metrics; historically validated"]
+      MONGOEXP -->|"Validated metrics integration; requires Docker Desktop"| MONGO
     end
 
     WIN --- WINEXP
@@ -88,8 +88,8 @@ flowchart TB
   PROM -->|"Scrape"| NODEVM
   PROM -->|"Scrape"| MYEXP
   PROM -->|"Scrape Windows OS and enabled MSSQL metrics"| WINEXP
-  PROM -.->|"Scrape after exporter setup"| MONGOEXP
-  SQL -.->|"MSSQL collector; validation pending"| WINEXP
+  PROM -->|"Scrape; validated when Docker Desktop runs"| MONGOEXP
+  WINEXP -.->|"MSSQL collector; validation pending"| SQL
 
   ANSIBLE -->|"SSH"| UBUNTUVM
   ANSIBLE -->|"SSH / PowerShell"| WIN
@@ -99,11 +99,11 @@ flowchart TB
 ### Diagram interpretation
 
 - **PostgreSQL 18.7 on WSL 2** is the only database that stores IT-Notifier application data.
-- **MySQL 8.4.13 on Hyper-V, MongoDB in Docker Desktop and SQL Server on Windows 11** are monitoring-only targets.
+- **MySQL 8.4.13 on Hyper-V, MongoDB in Docker Desktop and SQL Server 2025 on Windows 11** are monitoring-only targets.
 - The backend API and Worker must not connect directly to MySQL, MongoDB or SQL Server. The Worker reads Prometheus and Grafana APIs.
 - PostgreSQL Exporter belongs with PostgreSQL on WSL 2. MySQL Exporter belongs with MySQL on Hyper-V.
 - Node Exporter provides operating-system metrics for Ubuntu on WSL 2 and Ubuntu Server on Hyper-V. Windows Exporter provides Windows operating-system metrics. Registered Windows services, Linux systemd units, hosted applications and APIs are separate monitored targets.
-- Database metrics are collected separately from operating-system metrics. PostgreSQL Exporter and MySQL Exporter are mapped to their destination databases. MongoDB Exporter and the Windows Exporter MSSQL collector still require validation. Dashed paths must not be interpreted as operational Prometheus targets.
+- Database metrics are collected separately from operating-system metrics. PostgreSQL Exporter and MySQL Exporter are mapped to their destination databases. MongoDB Exporter and its Prometheus/Grafana integration were validated end to end when Docker Desktop was running. Its current availability depends on Docker Desktop. The Windows Exporter MSSQL collector still requires validation. Dashed paths identify integrations that remain pending.
 - The SSH forwarding path is a private management/database-access path. The temporary tunnel process is active; its persistent systemd service is enabled but inactive and has not yet taken over. It is not the application database path and does not make MySQL an application dependency.
 - The API, Worker and Cloudflare Quick Tunnel are approved target components. They are not deployed.
 
@@ -111,10 +111,10 @@ flowchart TB
 
 | Environment | Database placement | Operating-system and component targets | Role and state |
 |---|---|---|---|
-| Windows 11 Enterprise | Microsoft SQL Server | Windows OS; registered Windows services, applications and APIs; Docker Desktop service where configured | Physical host. MSSQL collector status requires validation. |
+| Windows 11 Enterprise | Microsoft SQL Server 2025 | Windows OS; registered Windows services, applications and APIs; Docker Desktop service where configured | Physical host. MSSQL collector status requires validation. |
 | WSL 2 Ubuntu 24.04 | PostgreSQL 18.7 | Ubuntu OS; registered systemd services, monitoring-stack services/APIs and hosted applications | Active monitoring platform and sole application database. |
-| Hyper-V Ubuntu Server 24.04 | MySQL 8.4.13 | Ubuntu Server OS; registered systemd services, SSH/exporter services and hosted applications/APIs | Active Linux guest and monitoring-only database target. |
-| Docker Desktop | MongoDB 8 | Registered containerised services/APIs; Docker Desktop/Engine service if configured. No automatic internal Linux OS target. | MongoDB container is part of the lab. Monitoring integration is not yet validated. |
+| Hyper-V Ubuntu Server 24.04 | MySQL 8.4.13 | Ubuntu Server OS; registered systemd services, SSH/exporter services and hosted applications/APIs | Configured Linux guest and monitoring-only database target; runtime availability depends on the guest being powered on. |
+| Docker Desktop | MongoDB 8 | Registered containerised services/APIs; Docker Desktop/Engine service if configured. No automatic internal Linux OS target. | MongoDB Exporter and Prometheus/Grafana integration were validated when Docker Desktop was running. Current availability depends on Docker Desktop. |
 | GitHub Pages | No database | Published React PWA | Static frontend hosting. The live backend integration is pending. |
 | Future Linux application runtime | Uses PostgreSQL on WSL 2 | Fastify API and independent Worker | Approved target. Runtime placement and deployment are pending. |
 
@@ -128,8 +128,8 @@ The raw metrics and detailed health-check responses are internal inputs to statu
 |---|---|---|---|
 | WSL 2 Ubuntu 24.04 | Ubuntu OS, using Node Exporter | Registered systemd services, Prometheus/Grafana/Loki services and APIs, and other hosted applications/APIs when configured | PostgreSQL 18.7, using PostgreSQL Exporter |
 | Hyper-V Ubuntu Server 24.04 | Ubuntu Server OS, using Node Exporter | Registered systemd services, MySQL/SSH/exporter services and other hosted applications/APIs when configured | MySQL 8.4.13, using MySQL Exporter |
-| Windows 11 | Windows OS, using Windows Exporter | Registered Windows services, applications, Docker Desktop service and hosted APIs when configured | Microsoft SQL Server, MSSQL collector pending validation |
-| Docker Desktop | No separate internal Linux OS target by default | Registered containerised services and APIs; Docker Desktop/Engine may be registered as a service target when its health check is configured | MongoDB 8, MongoDB Exporter pending validation |
+| Windows 11 | Windows OS, using Windows Exporter | Registered Windows services, applications, Docker Desktop service and hosted APIs when configured | Microsoft SQL Server 2025; MSSQL collector pending validation |
+| Docker Desktop | No separate internal Linux OS target by default | Registered containerised services and APIs; Docker Desktop/Engine may be registered as a service target when its health check is configured | MongoDB 8; MongoDB Exporter historically validated, availability depends on Docker Desktop |
 
 A service, system, application or API is monitored independently from its parent operating system. A child target failure does not automatically mean that the host OS is down. Exporter status and the health of the system/database it measures are separate states.
 
@@ -143,21 +143,21 @@ Prometheus scrapes the host and database exporters as separate collection target
 |---|---|---:|---|
 | PostgreSQL 18.7 | WSL 2 Ubuntu | **Yes. Sole application database.** | PostgreSQL Exporter |
 | MySQL 8.4.13 | Hyper-V Ubuntu Server | No | MySQL Exporter |
-| MongoDB 8 | Docker Desktop | No | MongoDB exporter integration pending |
-| Microsoft SQL Server | Windows 11 | No | Windows Exporter MSSQL collector requires validation |
+| MongoDB 8 | Docker Desktop | No | MongoDB Exporter historically validated; runtime availability depends on Docker Desktop |
+| Microsoft SQL Server 2025 | Windows 11 | No | Windows Exporter MSSQL collector requires validation |
 
 The PWA must access application data only through the backend API. The API and Worker use PostgreSQL for application persistence. Prometheus remains responsible for metrics collection, and Grafana remains responsible for dashboards and its alert API.
 
 ## 5. Current, retained and pending components
 
-### Active destination topology
+### Configured destination topology
 
 - WSL 2 PostgreSQL 18.7 is active and is the only approved application database.
 - WSL 2 Prometheus, Grafana, Loki, Node Exporter and PostgreSQL Exporter are part of the monitoring platform.
-- Hyper-V MySQL 8.4.13, Node Exporter and MySQL Exporter are active.
-- Windows 11 hosts Windows Exporter and Microsoft SQL Server.
+- Hyper-V MySQL 8.4.13, Node Exporter and MySQL Exporter are configured. Runtime availability depends on the Hyper-V guest being powered on.
+- Windows 11 hosts Windows Exporter and Microsoft SQL Server 2025.
 - The current MySQL SSH tunnel uses a temporary process. Its enabled systemd unit remains inactive until the persistent handover is completed.
-- MongoDB runs in the Docker Desktop lab.
+- MongoDB 8 is configured in the Docker Desktop lab. Docker Desktop is currently stopped intentionally, so its monitoring target is expected to be unavailable.
 
 ### Retained migration sources
 
@@ -169,7 +169,7 @@ The exporters left on the former source environments are intentionally excluded 
 
 | Component | State |
 |---|---|
-| MongoDB Exporter and Prometheus target | Configuration and validation pending |
+| MongoDB Exporter and Prometheus target | Historically validated end to end; runtime depends on Docker Desktop availability |
 | Windows Exporter MSSQL collector | Enablement and metric validation pending |
 | Node.js API and independent Worker | Approved target; not implemented |
 | PostgreSQL application schema and backend integration | Pending |

@@ -1,6 +1,6 @@
 # IT-Notifier operational workflow
 
-**Reference date:** 6 December 2026  
+**Reference date:** 9 December 2026
 **Audience:** Project maintainers and operators.  
 **Purpose:** Define the safe workflow for infrastructure changes, monitoring, database migration and application delivery.
 
@@ -138,41 +138,38 @@ Do not add new exporters or monitoring products as part of the PWA/backend migra
 
 ## 6. Database migration controls
 
-### 6.1. Current migration direction
+### 6.1. Completed migration and current topology
 
-| Engine | Source | Destination |
-|---|---|---|
-| PostgreSQL 18.7 | Hyper-V Ubuntu Server | WSL 2 Ubuntu |
-| MySQL 8.4.13 | WSL 2 Ubuntu | Hyper-V Ubuntu Server |
-| Microsoft SQL Server | Windows host | Monitoring only; not part of this migration |
+The PostgreSQL/MySQL relocation was completed on 9 December 2026. Each engine was moved to its destination environment without conversion to another database product.
 
-The PostgreSQL/MySQL migration is a move of each engine, not a conversion between engines.
+| Engine | Former source | Current destination | Current role |
+|---|---|---|---|
+| PostgreSQL 18.7 | Hyper-V Ubuntu Server | WSL 2 Ubuntu | Sole IT-Notifier application database |
+| MySQL 8.4.13 | WSL 2 Ubuntu | Hyper-V Ubuntu Server | Monitoring-only target |
+| Microsoft SQL Server 2025 | Windows 11 | Unchanged | Monitoring-only target |
 
-The PostgreSQL 18.7 destination service is installed and active in WSL 2, but restore and cutover are not complete. The PostgreSQL source remains on Hyper-V. The MySQL source remains on WSL 2 and the Hyper-V destination has not yet been installed.
+The former WSL 2 MySQL service is stopped and disabled. The former Hyper-V PostgreSQL cluster is stopped and configured for manual start. Their packages and data directories remain in place for rollback. They have not been uninstalled or deleted.
 
-### 6.2. Required stages
+The relocation validated database setup, roles and grants, encoding and locale, and connectivity. The audited databases contained no IT-Notifier application tables, views, routines or triggers to transfer. PostgreSQL also had no application sequences. No existing IT-Notifier business records were migrated.
 
-1. Read-only source and destination audit.
-2. Review versions, schemas, objects, roles, grants, encodings, collations, storage and capacity.
-3. Resolve any incomplete audit query without weakening authentication.
-4. Prepare backups and verify that they can be read.
-5. Prepare destination services through Ansible.
-6. Restore to destination.
-7. Compare schema/object inventories, roles, grants and application connectivity.
-8. Update exporter and monitoring configuration.
-9. Obtain explicit cutover approval.
-10. Keep source instances and verified backups for rollback.
-11. Retire the source only after a separate approval and stable observation period.
+### 6.2. Migration controls and retained sources
 
-### 6.3. Current audit facts and limitations
+1. Keep the former source instances and their data available for rollback.
+2. Do not remove packages or data directories as part of routine documentation or monitoring work.
+3. Retire a former source only after a separate approval and a stable observation period.
+4. Keep exporter credentials separate from application credentials.
+5. Update monitoring configuration when the active database destination changes.
+6. Do not treat database relocation as implementation of the IT-Notifier application schema or backend.
 
-The read-only audit completed with no Ansible changes or failed hosts. PostgreSQL metadata was inspected on the Hyper-V source. The MySQL administrative metadata query using local root socket authentication without a password returned an authentication error.
+### 6.3. Historical audit facts and limitations
 
-That MySQL error means the audit query could not authenticate. It does not prove that MySQL is unavailable. Do not reset credentials or weaken authentication to make the audit pass. Resolve the audit path through the existing secure administrative credential mechanism.
+The earlier read-only audit completed without Ansible changes or failed hosts. At that time, PostgreSQL metadata was inspected on the Hyper-V source. The MySQL administrative metadata query using local root socket authentication without a password returned an authentication error.
 
-No database cutover or source retirement is authorised by the audit.
+That error meant the audit query could not authenticate. It did not prove that MySQL was unavailable. The migration was subsequently completed and validated through the destination procedures recorded in the database migration runbook.
 
-See [Database migration runbook](lab/database-migration-runbook.md) for exact procedures and baseline details.
+The earlier audit did not authorise source retirement. The former source services remain stopped and retained for rollback, as described above.
+
+See [Database migration runbook](lab/database-migration-runbook.md) for the operational record and validation details.
 
 ## 7. Git and GitHub workflow
 

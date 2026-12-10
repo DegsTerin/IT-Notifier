@@ -12,44 +12,7 @@
       "services": [
         {
           "id": "node-exporter",
-          "name": "Node Exporter",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
-        },
-        {
-          "id": "postgresql-exporter",
-          "name": "PostgreSQL Exporter",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
-        },
-        {
-          "id": "postgresql",
-          "name": "PostgreSQL",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
-        }
-      ]
-    },
-    {
-      "id": "ubuntu-wsl2",
-      "monitorHost": "Ubuntu 24.04 - WSL2",
-      "status": "UNKNOWN",
-      "targetCount": 0,
-      "healthyTargetCount": 0,
-      "detail": "Waiting for backend configuration.",
-      "services": [
-        {
-          "id": "node-exporter",
-          "name": "Node Exporter",
+          "name": "Linux Exporter",
           "status": "UNKNOWN",
           "targetCount": 0,
           "healthyTargetCount": 0,
@@ -73,6 +36,25 @@
           "healthyTargetCount": 0,
           "isAvailable": false,
           "detail": "Waiting for backend configuration."
+        }
+      ]
+    },
+    {
+      "id": "ubuntu-wsl2",
+      "monitorHost": "Ubuntu 24.04 - WSL2",
+      "status": "UNKNOWN",
+      "targetCount": 0,
+      "healthyTargetCount": 0,
+      "detail": "Waiting for backend configuration.",
+      "services": [
+        {
+          "id": "node-exporter",
+          "name": "Linux Exporter",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
         },
         {
           "id": "prometheus-api",
@@ -86,6 +68,24 @@
         {
           "id": "grafana-api",
           "name": "Grafana API",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        },
+        {
+          "id": "postgresql-exporter",
+          "name": "PostgreSQL Exporter",
+          "status": "UNKNOWN",
+          "targetCount": 0,
+          "healthyTargetCount": 0,
+          "isAvailable": false,
+          "detail": "Waiting for backend configuration."
+        },
+        {
+          "id": "postgresql",
+          "name": "PostgreSQL",
           "status": "UNKNOWN",
           "targetCount": 0,
           "healthyTargetCount": 0,
@@ -150,7 +150,7 @@
         },
         {
           "id": "mongodb",
-          "name": "MongoDB 8",
+          "name": "MongoDB",
           "status": "UNKNOWN",
           "targetCount": 0,
           "healthyTargetCount": 0,
