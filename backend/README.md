@@ -1,6 +1,7 @@
 # IT-Notifier backend
 
-This private npm workspace contains the first Phase 2 increment, B2-IMP-01.
+This private npm workspace contains the Phase 2 foundation (B2-IMP-01)
+and a consumer that checks the compiled contracts (B2-IMP-02).
 Its only package is `@it-notifier/contracts`. It exports the frozen
 `healthRoutes` collection (`live` = `/health/live`, `ready` = `/health/ready`)
 and the literal types `HealthRouteName` and `HealthRoute`. No server runs here.
@@ -26,17 +27,30 @@ Keep the frontend installation separate. Use the single lockfile in this directo
 ```bash
 npm ci
 npm ls --workspaces --depth=0
-npm run typecheck
-npm run build
-npm run test:unit
+npm run validate
 ```
 
-The type check covers source, tests and the Vitest configuration without
-emitting files. The build follows the project references in `tsconfig.json`
-and emits ESM and declarations to `packages/contracts/dist/`. To compile
-only the contracts package, run `./node_modules/.bin/tsc -b packages/contracts`.
-Vitest runs the unit tests against the public source exports. Run the type
-check as well to verify the literal types.
+## Workspace validation
+
+`npm run validate` runs the following steps in order and stops at the first failure.
+
+1. `npm run typecheck` checks the source, unit tests and Vitest configuration
+   without emitting files. This step checks the literal types in the unit tests.
+2. `npm run test:unit` runs Vitest against the source exports. These tests
+   can run before the package is built.
+3. `npm run test:contracts` runs `npm run build`, checks the TypeScript
+   consumer without emitting files, then runs the ESM consumer in Node.js.
+
+Both consumers in `test/contracts-consumer/` import `@it-notifier/contracts`
+by name. TypeScript checks the public declarations, including invalid names,
+invalid paths and attempts to write to a readonly property. Node.js checks
+that the package resolves to the compiled entry point and that the route
+values remain frozen.
+
+You can run `npm run test:contracts` on its own. The build follows the project
+references in `tsconfig.json` and writes ESM files, declarations and incremental
+build information to `packages/contracts/dist/`. To compile only the contracts
+package, run `./node_modules/.bin/tsc -b packages/contracts`.
 
 ## Deferred work
 
