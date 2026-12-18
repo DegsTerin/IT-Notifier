@@ -1,10 +1,25 @@
 # IT-Notifier backend
 
-This private npm workspace contains the Phase 2 foundation (B2-IMP-01)
-and a consumer that checks the compiled contracts (B2-IMP-02).
-Its only package is `@it-notifier/contracts`. It exports the frozen
-`healthRoutes` collection (`live` = `/health/live`, `ready` = `/health/ready`)
-and the literal types `HealthRouteName` and `HealthRoute`. No server runs here.
+This private Phase 2 npm workspace contains two independent packages.
+Neither imports the other. No server runs here.
+
+- `@it-notifier/contracts` (B2-IMP-01) exports the frozen `healthRoutes`
+  collection (`live` = `/health/live`, `ready` = `/health/ready`) and the
+  literal types `HealthRouteName` and `HealthRoute`. B2-IMP-02 added checks
+  for consumers of the compiled package.
+- `@it-notifier/domain` (B2-IMP-03) exports the frozen `targetStatuses`
+  collection and the `TargetStatus` type derived from it. The four values
+  describe a monitored target. Their order carries no priority or severity.
+
+| Target status | Meaning |
+| --- | --- |
+| `UP` | The target is healthy. |
+| `DEGRADED` | The target is available with a degraded condition. |
+| `DOWN` | The target is confirmed unavailable. |
+| `UNKNOWN` | There is insufficient fresh evidence to assess the target. |
+
+The domain package defines the vocabulary only. It does not evaluate
+observations, decide transitions or recovery, or aggregate statuses.
 
 ## Local development
 
@@ -36,25 +51,25 @@ npm run validate
 
 1. `npm run typecheck` checks the source, unit tests and Vitest configuration
    without emitting files. This step checks the literal types in the unit tests.
-2. `npm run test:unit` runs Vitest against the source exports. These tests
-   can run before the package is built.
-3. `npm run test:contracts` runs `npm run build`, checks the TypeScript
-   consumer without emitting files, then runs the ESM consumer in Node.js.
+2. `npm run test:unit` runs Vitest against both packages' source exports.
+   These tests can run before either package is built.
+3. `npm run test:contracts` builds both packages, then checks the TypeScript
+   and ESM consumers in `test/contracts-consumer/`.
+4. `npm run test:domain:compiled` reuses that build to check the TypeScript
+   and ESM consumers in `test/domain-consumer/`.
 
-Both consumers in `test/contracts-consumer/` import `@it-notifier/contracts`
-by name. TypeScript checks the public declarations, including invalid names,
-invalid paths and attempts to write to a readonly property. Node.js checks
-that the package resolves to the compiled entry point and that the route
-values remain frozen.
+Each consumer imports its package by name. TypeScript checks the public
+declarations, including rejection of invalid literals and readonly writes.
+Node.js checks the compiled entry point, exported values and immutability.
 
-You can run `npm run test:contracts` on its own. The build follows the project
-references in `tsconfig.json` and writes ESM files, declarations and incremental
-build information to `packages/contracts/dist/`. To compile only the contracts
-package, run `./node_modules/.bin/tsc -b packages/contracts`.
+Before running `npm run test:domain:compiled` separately, run `npm run build`.
+The build follows the project references in `tsconfig.json` and writes ESM
+files, declarations and incremental build information to
+`packages/contracts/dist/` and `packages/domain/dist/`.
 
 ## Deferred work
 
-The domain, application and infrastructure packages, API and Worker are
+The application and infrastructure packages, API and Worker are
 planned. HTTP handlers, health responses and status codes, database access,
 migrations, monitoring, deployment and PWA integration are outside this
-increment. Building and testing contracts requires no running services.
+increment. Building and testing the packages requires no running services.
