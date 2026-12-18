@@ -18,7 +18,8 @@
     "test:contracts": "npm run build && tsc --project test/contracts-consumer/tsconfig.json --noEmit && node test/contracts-consumer/runtime.mjs",
     "test:domain:compiled": "tsc --project test/domain-consumer/tsconfig.json --noEmit && node test/domain-consumer/runtime.mjs",
     "test:application:compiled": "tsc --project test/application-consumer/tsconfig.json --noEmit && node test/application-consumer/runtime.mjs",
-    "validate": "npm run typecheck && npm run test:unit && npm run test:contracts && npm run test:domain:compiled && npm run test:application:compiled"
+    "test:infrastructure:compiled": "tsc --project test/infrastructure-consumer/tsconfig.json --noEmit && node test/infrastructure-consumer/runtime.mjs",
+    "validate": "npm run typecheck && npm run test:unit && npm run test:contracts && npm run test:domain:compiled && npm run test:application:compiled && npm run test:infrastructure:compiled"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

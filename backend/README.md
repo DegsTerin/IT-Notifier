@@ -1,6 +1,6 @@
 # IT-Notifier backend
 
-This private Phase 2 npm workspace contains three independent packages.
+This private Phase 2 npm workspace contains four independent packages.
 No server runs here.
 
 - `@it-notifier/contracts` (B2-IMP-01) exports the frozen `healthRoutes`
@@ -12,6 +12,9 @@ No server runs here.
   describe a monitored target. Their order carries no priority or severity.
 - `@it-notifier/application` (B2-IMP-04) exports `checkReadiness` and the
   types `ReadinessProbe` and `ReadinessResult`.
+- `@it-notifier/infrastructure` (B2-IMP-05) exports `loadApiConfig`,
+  `loadWorkerConfig` and the types `RuntimeEnvironment`, `ApiConfig` and
+  `WorkerConfig`.
 
 | Target status | Meaning |
 | --- | --- |
@@ -33,6 +36,32 @@ are independent of monitored target statuses and HTTP routes.
 
 Checks share no state. There is no caching, retry or timeout. A pending
 probe keeps its check pending. Future adapters must bound their own work.
+
+## Runtime configuration
+
+Both loaders take an explicit map of environment variables and return a
+new frozen object. They never read `process.env` or load files themselves.
+
+| Loader | Required variables | Returned properties |
+| --- | --- | --- |
+| `loadApiConfig` | `DATABASE_URL`, `API_PORT` | `databaseUrl`, `host` fixed at `127.0.0.1`, numeric `port` |
+| `loadWorkerConfig` | `DATABASE_URL` | `databaseUrl` only |
+
+Both loaders check `DATABASE_URL` first. Supply a `postgres://` or
+`postgresql://` URL with a host, a single database name and an optional
+port from 1 to 65535. Outer whitespace, control characters and fragments
+are invalid. The original URL is preserved, including any query string.
+`TEST_DATABASE_URL` is never a fallback.
+
+The API requires decimal digits representing a port from 1 to 65535,
+with no default. The Worker ignores `API_PORT`. Missing or invalid settings
+throw an error identifying only the variable and the failure category.
+Never log the returned configuration or the environment. The database
+URL may contain credentials.
+
+Validation checks syntax only. It opens no connection and establishes
+neither database availability nor application readiness. The workspace
+tests use synthetic inputs and require no environment configuration.
 
 ## Local development
 
@@ -64,28 +93,31 @@ npm run validate
 
 1. `npm run typecheck` checks the source, unit tests and Vitest configuration
    without emitting files. This step checks the literal types in the unit tests.
-2. `npm run test:unit` runs Vitest against all three packages' source exports.
+2. `npm run test:unit` runs Vitest against all four packages' source exports.
    These tests can run before the packages are built.
-3. `npm run test:contracts` builds all three packages, then checks the TypeScript
+3. `npm run test:contracts` builds all four packages, then checks the TypeScript
    and ESM consumers in `test/contracts-consumer/`.
 4. `npm run test:domain:compiled` reuses that build to check the TypeScript
    and ESM consumers in `test/domain-consumer/`.
 5. `npm run test:application:compiled` reuses the same build to check the
    TypeScript and ESM consumers in `test/application-consumer/`.
+6. `npm run test:infrastructure:compiled` reuses the same build to check the
+   TypeScript and ESM consumers in `test/infrastructure-consumer/`.
 
 Each consumer imports its package by name. TypeScript checks the public
 declarations, including rejection of invalid literals, readonly writes
 and invalid probe signatures. Node.js checks the compiled entry points,
-frozen collections and readiness outcomes.
+frozen collections, readiness outcomes and runtime configuration.
 
-Run `npm run build` before running either `:compiled` script separately.
+Run `npm run build` before running any `:compiled` script separately.
 The build follows the project references in `tsconfig.json` and writes ESM
 files, declarations and incremental build information to
-`packages/contracts/dist/`, `packages/domain/dist/` and `packages/application/dist/`.
+`packages/contracts/dist/`, `packages/domain/dist/`, `packages/application/dist/`
+and `packages/infrastructure/dist/`.
 
 ## Deferred work
 
-The infrastructure package, API and Worker are
-planned. HTTP handlers, health responses and status codes, database access,
-migrations, monitoring, deployment and PWA integration are outside this
-increment. Building and testing the packages requires no running services.
+The API and Worker are planned. HTTP handlers, health responses and status
+codes, database access, migrations, monitoring, deployment and PWA integration
+are outside this increment. Building and testing the packages requires no
+running services.
