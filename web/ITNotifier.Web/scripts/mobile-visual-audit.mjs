@@ -312,6 +312,7 @@ async function inspectPage(page) {
     return {
       pwaIcons: pwaIconMetadata,
       title: document.title,
+      apiState: document.querySelector('.api-liveness')?.dataset.state,
       pageHeading: document.querySelector('.page-heading h1')?.textContent?.trim() ?? null,
       viewport: {
         innerWidth: window.innerWidth,
@@ -439,19 +440,22 @@ function assertCase(profile, metrics) {
   add(metrics.footerInfo?.storeText?.includes('Waiting for backend connection.'), 'footer must show local incident store status');
   add(metrics.footerInfo?.copyright === 'Copyright (c) 2026 DegsTerin. All rights reserved.', 'footer must show the requested copyright');
   if (metrics.pageHeading === 'Infrastructure overview') {
-    add(metrics.environmentCards?.length === 3, 'infrastructure footprint must show all three configured environments');
+    add(['Online', 'Unavailable', 'Unconfigured'].includes(metrics.apiState),
+      'the API liveness check must settle independently of monitoring');
+    add(metrics.environmentCards?.length === 4, 'infrastructure footprint must show all four configured environments');
 
     const expectedServices = {
-      'ubuntu-hyperv': ['node-exporter', 'postgresql', 'postgresql-exporter'],
-      'ubuntu-wsl2': ['grafana-api', 'mysql', 'mysql-exporter', 'node-exporter', 'prometheus-api'],
+      'ubuntu-hyperv': ['node-exporter', 'mysql', 'mysql-exporter'],
+      'ubuntu-wsl2': ['grafana-api', 'postgresql', 'postgresql-exporter', 'node-exporter', 'prometheus-api'],
       'windows-notebook': ['mssql-server', 'windows-exporter'],
+      'docker-desktop': ['docker-engine', 'mongodb-exporter', 'mongodb'],
     };
 
     for (const [environmentId, serviceIds] of Object.entries(expectedServices)) {
       const environment = metrics.environmentCards?.find(card => card.id === environmentId);
       add(Boolean(environment), `${environmentId} environment card must be present`);
       add(serviceIds.every(id => environment?.services.some(service => service.id === id)),
-        `${environmentId} must expose every WPF service slot`);
+        `${environmentId} must expose every configured service slot`);
       add(serviceIds.every(id => environment?.services.find(service => service.id === id)?.status === 'UNKNOWN'),
         `${environmentId} service slots must start as UNKNOWN until backend data arrives`);
       const serviceNames = environment?.services.map(service => service.name) ?? [];
@@ -539,6 +543,7 @@ for (const profile of profiles) {
     await page.evaluate(() => document.fonts?.ready);
     await page.waitForTimeout(300);
 
+    await page.locator('.api-liveness:not([data-state="Checking"])').waitFor({ timeout: 10000 });
     const overview = await inspectPage(page);
     const checks = assertCase(profile, overview);
 

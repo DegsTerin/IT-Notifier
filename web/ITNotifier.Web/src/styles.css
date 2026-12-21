@@ -1523,3 +1523,45 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
     text-align: center;
   }
 }
+
+.last-refresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+.api-liveness {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 16px;
+  background: var(--neutral-bg);
+  color: var(--neutral);
+  font-weight: 650;
+}
+
+.api-liveness::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.api-liveness[data-state="Online"] {
+  background: var(--healthy-bg);
+  color: var(--healthy);
+}
+
+.api-liveness[data-state="Unavailable"] {
+  background: var(--critical-bg);
+  color: var(--critical);
+}
+
+@media (max-width: 820px) {
+  .last-refresh { max-width: 100%; margin: 0; }
+}
