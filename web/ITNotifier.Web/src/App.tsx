@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useApiLiveness } from './services/use-api-liveness';
 import { buildEnvironmentCards, statusTone } from './services/monitoring-adapter';
 import type { EnvironmentCardModel, MonitoringSnapshot } from './types/monitoring';
 
@@ -125,7 +126,7 @@ export default function App() {
   const [page, setPage] = useState<Page>('overview');
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('it-notifier-theme') as Theme) || 'system');
-  const [notice, setNotice] = useState('');
+  const api = useApiLiveness();
   // Backend integration point: supply the latest MonitoringSnapshot here when the API is available.
   const monitoringSnapshot: MonitoringSnapshot | null = null;
   const environmentCards = [...buildEnvironmentCards(monitoringSnapshot)].sort((left, right) =>
@@ -142,7 +143,6 @@ export default function App() {
     setMenuOpen(false);
   };
 
-  const refresh = () => setNotice('Backend not connected. No monitoring refresh was performed.');
   const cycleTheme = () => setTheme(current => current === 'system' ? 'light' : current === 'light' ? 'dark' : 'system');
   const themeLabel = theme === 'system' ? 'Follow Windows' : theme === 'light' ? 'Light' : 'Dark';
   const themeIcon = theme === 'system' ? 'monitor' : theme === 'light' ? 'sun' : 'moon';
@@ -176,7 +176,14 @@ export default function App() {
         <button className="toolbar-icon-button" type="button" onClick={cycleTheme} aria-label={`Appearance: ${themeLabel}. Change theme`} title={`Appearance: ${themeLabel}`}>
           <Icon name={themeIcon} size={19} />
         </button>
-        <button className="toolbar-icon-button refresh-button" type="button" onClick={refresh} aria-label="Refresh monitoring status" title="Refresh">
+        <button
+          className="toolbar-icon-button refresh-button"
+          type="button"
+          onClick={api.refresh}
+          disabled={api.state === 'Unconfigured'}
+          aria-label="Check API availability"
+          title="Check API availability"
+        >
           <Icon name="refresh" size={19} />
         </button>
       </div>
@@ -197,7 +204,10 @@ export default function App() {
       <main className="main-content">
         <header className="page-heading">
           <div><h1>{pages[page].title}</h1><p>{pages[page].subtitle}</p></div>
-          <span className="last-refresh">Last checked: waiting for first poll</span>
+          <div className="last-refresh">
+            <span className="api-liveness" data-state={api.state} role="status">API {api.state}</span>
+            {api.checkedAt && <time dateTime={api.checkedAt.toISOString()}>Checked {api.checkedAt.toLocaleTimeString()}</time>}
+          </div>
         </header>
 
         {page === 'overview' && <div className="overview-page">
@@ -240,7 +250,7 @@ export default function App() {
           </article>
           <article className="detail-panel polling-panel">
             <h2>Polling configuration</h2>
-            <p>The Windows client polls Prometheus and Grafana every 15 seconds. Browser-based polling is not implemented yet. The PWA will show monitoring data after the backend integration is available and connected.</p>
+            <p>When configured, the browser checks the IT-Notifier API every 15 seconds while this page is visible. API availability is independent of database readiness and monitoring data.</p>
             <p className="local-dashboard-note">The dashboard address is local to the device that opens this browser. On a mobile device, 127.0.0.1 refers to that mobile device.</p>
             <a className="secondary-button dashboard-link" href="http://127.0.0.1:3000/" target="_blank" rel="noreferrer"><Icon name="arrow" size={15} />Open local Grafana dashboard</a>
           </article>
@@ -285,6 +295,5 @@ export default function App() {
         <span className="footer-copyright">Copyright (c) 2026 DegsTerin. All rights reserved.</span>
       </div>
     </footer>
-    {notice && <div className="toast" role="status"><Icon name="alert" size={17} />{notice}<button onClick={() => setNotice('')} aria-label="Dismiss notification">×</button></div>}
   </div>;
 }

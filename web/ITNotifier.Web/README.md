@@ -12,7 +12,7 @@ The PWA does not:
 - own continuous monitoring or alert processing;
 - contain server credentials or private keys.
 
-The backend is not implemented yet. The current project includes the UI shell, monitored-environment catalogue and monitoring snapshot contract. Live API data, authentication, WebSocket updates and push delivery remain pending.
+The PWA checks API liveness independently of monitoring. The current project includes the UI shell, monitored-environment catalogue and monitoring snapshot contract. Live API data, authentication, WebSocket updates and push delivery remain pending.
 
 ## Requirements
 
@@ -49,11 +49,11 @@ The workflow validates pull requests and deploys after changes reach `main`.
 
 ## Backend configuration
 
-Set `VITE_API_BASE_URL` as a repository Actions variable when the Node.js API has a stable HTTPS hostname.
+Set `VITE_API_BASE_URL` to the HTTPS origin of the current Quick Tunnel in the repository Actions variables. Redeploy Pages after each hostname change. This integration accepts only a single subdomain of `trycloudflare.com`.
 
-Example:
+The PWA requests `GET /health/live` on opening, on returning to the page and every 15 seconds while visible. The refresh button repeats the check. Only HTTP 200 with a JSON status of `live` indicates availability. A five-second timeout, a redirect or an invalid response makes the API unavailable. A missing or invalid origin leaves the indicator unconfigured.
 
-`https://api.example.com`
+The public route must contain no private data. CORS limits browser access and does not authenticate callers. Keep readiness, monitoring services and databases private. This check leaves target states unknown.
 
 Vite embeds this value into the public frontend bundle. It must contain only the API base URL. Never place credentials, API tokens, private keys or other secrets in `VITE_*` variables.
 
