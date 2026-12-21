@@ -2,8 +2,8 @@ import { Socket } from 'node:net';
 import type { RuntimeEnvironment } from './runtime-config.js';
 import type { RuntimeLimits } from './runtime-limits.js';
 import type { Report } from './runtime-events.js';
-import { assertCleanEnvironment } from './connection-policy.js';
-import { Acquisition, ClientGuard, managePool, poolOptions, type Database } from './postgres.js';
+import type { Purpose } from './connection-policy.js';
+import { Acquisition, ClientGuard, managePool, preparePool, type Database } from './postgres.js';
 
 export type { Database } from './postgres.js';
 export { runProcess, type Compose, type RuntimeService } from './lifecycle.js';
@@ -34,19 +34,38 @@ class StartupSocket extends Socket {
   }
 }
 
-export async function createDatabase(
+// The entry point binds the purpose. The original four-argument factory has
+// no persistent authority, even when called from JavaScript with extra args.
+export function createDatabaseFor(purpose: Purpose): typeof createDatabase {
+  if (purpose !== 'api' && purpose !== 'worker') throw new Error('Invalid database purpose.');
+  return (url, env, limits, report) => openDatabase(url, env, limits, report, purpose);
+}
+
+export function createDatabase(
   databaseUrl: string,
   env: RuntimeEnvironment,
   limits: RuntimeLimits,
   report: Report,
 ): Promise<Database> {
-  const { connectionTimeoutMillis: clientConnectionTimeoutMillis, ...options } = poolOptions(databaseUrl, env, limits);
+  return openDatabase(databaseUrl, env, limits, report);
+}
+
+async function openDatabase(
+  databaseUrl: string,
+  env: RuntimeEnvironment,
+  limits: RuntimeLimits,
+  report: Report,
+  purpose?: Purpose,
+): Promise<Database> {
+  const prepared = preparePool(databaseUrl, env, limits, purpose);
+  const { assertAccess } = prepared;
+  const { connectionTimeoutMillis: clientConnectionTimeoutMillis, ...options } = prepared.options;
   if (!Number.isInteger(clientConnectionTimeoutMillis) || clientConnectionTimeoutMillis < 1 ||
       clientConnectionTimeoutMillis > 2147483647) {
     throw new Error('Invalid DB_CONNECT_TIMEOUT_MS.');
   }
   const { Pool, Client } = await import('pg');
-  assertCleanEnvironment(env);
+  assertAccess();
   type PhysicalClient = InstanceType<typeof Client>;
   const guard = new ClientGuard();
   const transports = new Map<PhysicalClient, PromiseWithResolvers<void>>();
@@ -76,13 +95,13 @@ export async function createDatabase(
         const candidate = reserved!;
         reserved = undefined;
         try {
-          assertCleanEnvironment(env);
+          assertAccess();
         } catch {
           candidate.refused = true;
         }
         return candidate;
       }
-      assertCleanEnvironment(env);
+      assertAccess();
       let supplied = false;
       const socket = new StartupSocket();
       super({
@@ -163,7 +182,7 @@ export async function createDatabase(
         waiting.delete(start);
         delete this.ticket.onCancel;
         try {
-          assertCleanEnvironment(env);
+          assertAccess();
         } catch {
           this.refused = true;
         }
@@ -224,5 +243,5 @@ export async function createDatabase(
       if (reserved === candidate) reserved = undefined;
     }
   }
-  return managePool(pool, env, limits, report, transports, acquire, guard);
+  return managePool(pool, env, limits, report, transports, acquire, guard, assertAccess);
 }

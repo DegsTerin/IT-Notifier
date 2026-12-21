@@ -106,7 +106,14 @@ it('holds both MessagePorts until shutdown and drains the dedicated pool in isol
       assert.equal(probes, 1);
       console.log('drained');
     });
-  `], { env: {}, timeout: 4000, encoding: 'utf8' });
+  `], {
+    env: { OPENSSL_CONF: '' },
+    timeout: 4000,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  expect(result.error).toBeUndefined();
+  expect(result.signal).toBeNull();
   expect(result.status, result.stderr).toBe(0);
   expect(result.stderr).toBe('');
   const lines = result.stdout.trim().split('\n');

@@ -123,7 +123,10 @@ workspace writes JavaScript, declarations and build metadata to its own
 `dist/`. The public consumers resolve package exports by name.
 
 This validation uses synthetic configuration, injected probes and Fastify
-injection. It starts no listener or application process and needs no database.
+injection. The authorisation tests also use disposable local directories,
+hard links, directory synchronisation and /usr/bin/flock on Linux. They need
+no elevated privileges. Validation starts no listener or application process
+and needs no database.
 It cannot establish functional acceptance against PostgreSQL.
 
 ## Runtime processes
@@ -149,14 +152,188 @@ event only. Request logging is disabled.
 
 ### Effective database policy
 
-The runtime applies stricter checks after the existing syntax loaders.
-Supply a URL with explicit user, password, host, port, database and exactly
-one query parameter, `sslmode=verify-full`. Percent-encode reserved characters
-in credentials. The only exception is `sslmode=disable` with
-`RUNTIME_PROFILE=isolated-test` on loopback (`127.0.0.1` or `[::1]`).
-Never target the protected `it_notifier` database. The adapter rejects
-that name after decoding. Operators must also isolate the destination and
-exclude aliases, proxies and credentials that could reach protected data.
+Select `RUNTIME_PROFILE` explicitly. Missing and unknown profiles fail closed.
+The syntax loaders above do not grant access. The adapter requires a
+`postgres://` or `postgresql://` URL with explicit credentials, a canonical
+loopback address and decimal port, a single literal database segment and
+exactly one `sslmode` parameter. Percent-encode reserved credential characters.
+A rejected target is never retried with a different identity, database or TLS mode.
+
+**Persistent pilot.** Only `persistent-local` can use `127.0.0.1:5432/it_notifier`.
+The API entry point binds `createDatabaseFor('api')` to `it_notifier_api`.
+The Worker binds `createDatabaseFor('worker')` to `it_notifier_worker`.
+Use separate credentials, process environments and pools. The four-argument
+`createDatabase` has no persistent authority. A profile or URL alone cannot
+authorise an operation. Keep the runtime account unprivileged.
+
+Provide these local settings separately from the URL. Keep actual deployment
+values, grants and certificates out of the repository.
+
+| Setting | Required value for the pilot |
+| --- | --- |
+| `DB_API_AUTHORIZATION_FILE` | API only. Explicit path `/etc/it-notifier/api.json`. |
+| `DB_WORKER_AUTHORIZATION_FILE` | Worker only. Explicit path `/etc/it-notifier/worker.json`. |
+| `DB_TLS_SERVERNAME` | Approved DNS SAN, independent of the TCP address. |
+| `DB_TLS_CERT_SHA256` | Independently approved uppercase colon-separated SHA-256 fingerprint of the DER certificate. |
+| `DB_TLS_CERT_FILE` | Absolute canonical path to a regular public PEM file containing exactly one certificate. |
+| `DB_RUNTIME_REVISION` | Lowercase 40-digit Git SHA supplied by the trusted launcher. |
+
+Each entry point requires its own path setting. The two paths are allowlisted
+by purpose. An omitted setting, an alias or the other process's path cannot
+select a file. A profile alone never supplies approval. Keep both authorisation
+settings out of disposable test environments.
+
+The maintainer must separately approve each process and its release. The
+launcher must verify the deployed revision. The runtime compares the declared
+revision with the approval and cannot attest the running code. It reads
+`/etc/it-notifier/api.json` or `/etc/it-notifier/worker.json` according to the
+bound purpose. The directory and file must be root-owned and must not allow
+group or other writes. Neither may be a symlink. Keep these local files on a
+trusted filesystem. The runtime never creates them or changes permissions.
+
+Each grant is one JSON object with exactly these fields (no credentials).
+
+| Fields | Required contents |
+| --- | --- |
+| `approvalId`, `generation` | Fresh UUID v4 and increasing positive safe integer for this purpose, supplied by the administrator tool. |
+| `approvedBy`, `operation`, `profile` | Non-empty maintainer identifier, `readiness`, `persistent-local`. |
+| `purpose`, `user` | `api` or `worker` and its corresponding PostgreSQL role. |
+| `host`, `port`, `database` | `127.0.0.1`, numeric `5432`, `it_notifier`. |
+| `servername`, `fingerprint`, `file`, `revision` | Exact matches for the four local settings above, respectively. |
+| `validFrom`, `validUntil` | UTC timestamps in `YYYY-MM-DDTHH:mm:ss.sssZ` format, inclusive start and exclusive end. |
+
+Use compact UTF-8 JSON as emitted by `JSON.stringify` without indentation.
+Surrounding whitespace is allowed. Duplicate keys and extra fields are
+invalid. Use a maintainer ID of 1 to 64 ASCII letters, digits, dots, hyphens
+or underscores, starting with a letter or digit. Never store connection URLs,
+passwords or private keys in a grant. The administrator controls approver
+identity through file ownership. The ID is an audit label, not a signature.
+
+Synthetic field examples for an offline review include `approvedBy=reviewer-1`,
+`servername=db.invalid`, `file=/synthetic/db.pem` and
+`validFrom=2030-01-01T00:00:00.000Z`, `validUntil=2030-01-01T01:00:00.000Z`.
+These examples do not constitute a grant. The approved fingerprint and
+revision must come from independent local review.
+
+The grant, state and public PEM are each limited to 16 KiB. The process checks the
+grant before opening the pool, on physical connection and around each checkout
+and probe. A missing, expired or changed grant blocks new work. A late client
+is discarded and an invalidated result cannot report readiness. This does not
+retract a query already sent. Only a new policy instance can adopt a new
+approval. Restart the affected process under separate authorisation after
+reviewing the deployment. Retain each human decision and result separately.
+
+#### Persistent authorisation and recovery
+
+The runtime has read-only access. It never issues, repairs or revokes a grant
+on disk. A successful administrative revocation persists across policy
+recreation and process restarts. Expiry ends the validity window according
+to the local clock. A failed check, including temporary file unavailability,
+permanently blocks the observing pool. Only an administrative decision records
+a revocation for all processes. Checks run at use time. There is no watcher,
+forced termination of idle sessions or immediate cancellation of in-flight work.
+
+The common directory is `/var/lib/it-notifier/authorization`. Provisioning it
+and operating the administrator tool require separate explicit permission.
+Neither action authorises a PostgreSQL connection, a probe or process startup.
+
+| Local resource | Required setup |
+| --- | --- |
+| Common directory, its `bindings/` subdirectory and `/etc/it-notifier` | Root-owned local directories on the same Linux mount, mode `0750`, with traversal for a dedicated shared reader group. All ancestors must be root-owned directories without group or other writes. No symlinks. |
+| `state.json` | Root-owned, mode `0640`, group inherited from the common directory. Give the shared group only to authorised runtime accounts. |
+| `administration.lock` | Stable, root-only file, mode `0600`. Never replace it while administrators may be active. |
+| `bindings/api.json` and `bindings/worker.json` | Each is a hard link to its corresponding grant in `/etc/it-notifier`. Use mode `0640` and a separate purpose-specific reader group for each pair. Neither runtime may write these files or directories. |
+
+The version 1 state contains `schemaVersion`, a positive `stateVersion`,
+`purposes` with exactly `api` and `worker`, and a SHA-256 `checksum` of the
+compact JSON preceding the checksum field (the complete object without that
+field). This detects accidental corruption. Protection against unauthorised
+writers depends on OS permissions. Each purpose has a `generation`, `status`,
+`approvalId` and `grantSha256`. A revoked decision has two null identity fields.
+An approved decision must match the grant ID, generation and SHA-256 of the
+exact file bytes. Legacy grants are rejected and require fresh approval.
+
+Each check reads the common state before and after the grant and checks
+the decision for the requested purpose. A change to the other purpose alone
+does not revoke a healthy pool. Checks include the two open files' device,
+inode, link count and stable metadata. Removing a grant and copying back
+identical bytes breaks the physical link. An in-place edit changes both names
+and fails the approved digest check. Never edit a grant directly or restore
+links to re-enable access. An administrator who puts the original inode back
+without recording a revocation can undo a temporary absence for a new reader.
+
+Restoring the configuration directory alone cannot reverse a recorded
+revocation. Rolling back all local state together, including both links,
+can reproduce a previously valid decision. There is no independent monotonic
+anchor. A privileged operator can bypass local controls. After a suspected
+rollback keep processes stopped, reconcile with the independent decision
+record, revoke both purposes and require new approvals before reuse.
+The checks use synchronous local I/O and can delay readiness. They narrow
+the race between validation and use without making a database operation
+atomic with a filesystem update. They do not attest the running artefacts.
+
+#### Offline administrator contract
+
+The separate compiled entry point is
+`packages/infrastructure/dist/authorization-admin.js`. Use only a trusted,
+reviewed, root-controlled installation with a clean environment. Never run a
+user-writable build as root. The tool takes no arguments and reads one compact
+JSON object from standard input. It requires Linux `/usr/bin/flock`, hard links,
+atomic rename and file and directory synchronisation. It accepts no path
+override for the authority and never starts the runtime or opens PostgreSQL.
+
+| Action | Required input fields in addition to `action` | Effect |
+| --- | --- | --- |
+| `initialise` | None | Only for an empty installation with pre-provisioned directories. Both purposes start revoked at version 1. |
+| `revoke` | `expectedVersion`, `purpose` | Select `api`, `worker` or `both`. Advance the selected generations and publish one state replacement before removing bindings. |
+| `approve` | `expectedVersion`, `purpose`, `groupId`, `grant` | One explicit decision for `api` or `worker`. Provide the reviewed grant fields above, excluding the tool-generated ID and generation, and the numeric GID of its dedicated group. |
+| `recover` | `versionFloor` | Only for missing or unreadable state. Use a separately verified upper bound on all previous versions and generations. Both purposes are revoked above that bound. |
+
+Writers take an exclusive non-blocking lock. Review the current state version
+before a decision. A stale request or competing writer fails. Approval first
+publishes a denial, then prepares and verifies a fresh grant and binding, then
+publishes the approval. Each publication advances the common version and the
+affected generation. The tool synchronises temporary files before rename and
+directories afterwards. A successful result reports the action, new version
+and both statuses. Preserve it with the approver, purpose, time and reviewed
+release in the independent administrative record. Never include secrets.
+
+Missing, malformed, unsafe, inconsistent or inaccessible state denies use.
+A failed write before publication can leave the previous decision in force.
+A failure after rename can leave a visible but unconfirmed decision. On any
+failure keep affected processes stopped, verify the protected state and
+bindings and record the outcome. Never assume revocation succeeded on error.
+When state is readable, repeat the reviewed revocation against its current
+version. When state is lost, require explicit recovery and new approvals.
+If the version bound is unknown, keep access disabled pending reconciliation.
+Never recreate approval from the old JSON, a temporary file or a backup.
+
+#### Transport and test profiles
+
+Use only `sslmode=verify-full` for the pilot. The adapter checks validity,
+DNS SAN and fingerprint, then supplies the approved public certificate as
+the sole TLS anchor for this pool. It requires native chain and DNS validation
+and pins the peer fingerprint. It never changes global trust. Obtain separate
+approval for certificate rotation and recheck the certificate actually served
+before using credentials. Never derive the approved fingerprint from a new
+certificate automatically.
+
+Require SCRAM-SHA-256 on the server. Operational acceptance must independently
+confirm TLS, destination and the actual authentication method for **each**
+role. The driver is not restricted to SCRAM by a client option. Readiness
+alone cannot establish these facts. Only login and database connectivity
+are needed for the probe. Review inherited privileges and PUBLIC grants.
+Do not grant table access, ownership, schema changes or administrative rights.
+
+**Disposable tests.** Only `isolated-test` admits literal loopback
+(`127.0.0.1` or `[::1]`) and names matching
+`^it_notifier_test_[a-z0-9_]{1,40}$`. Persistent roles are forbidden.
+This profile accepts `verify-full` or `disable`. Only the latter is used by
+the separate IPv4 harness below. That harness checks the explicit opt-in
+before launching children. It does not forward the opt-in flag. Children
+check profile and target but cannot prove who launched them. A matching
+name cannot establish physical isolation. Never run the harness against
+the persistent cluster or use a proxy to a protected destination.
 
 Any environment key starting with `PG` (case-insensitive, even if empty)
 blocks pool creation. The adapter checks both the supplied map and the real

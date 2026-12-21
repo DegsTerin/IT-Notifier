@@ -104,7 +104,14 @@ it.each([
       assert.equal(drains, scenario === 'composition' ? 0 : 1);
       assert.deepEqual(listeners(), baseline);
     }
-  `, scenario], { encoding: 'utf8', env: {}, timeout: 4000 });
+  `, scenario], {
+    encoding: 'utf8',
+    env: { OPENSSL_CONF: '' },
+    timeout: 4000,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  expect(result.error).toBeUndefined();
+  expect(result.signal).toBeNull();
   expect(result.status, result.stderr).toBe(code);
   expect(result.stderr).toBe('');
   expect(result.stdout).not.toContain('synthetic detail');
@@ -139,7 +146,14 @@ it.each(['blocked', 'in-time', 'repeated'])('checks the monotonic shutdown deadl
     assert.deepEqual([closes, forced, terminations], ok ? [1, 0, 0] : [1, 1, 1]);
     assert.deepEqual(events, ['runtime.shutdown_started', ok ? 'runtime.shutdown_completed' : 'runtime.shutdown_failed']);
     console.log('verified');
-  `, scenario], { encoding: 'utf8', env: {}, timeout: 4000 });
+  `, scenario], {
+    encoding: 'utf8',
+    env: { OPENSSL_CONF: '' },
+    timeout: 4000,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  expect(child.error).toBeUndefined();
+  expect(child.signal).toBeNull();
   expect(child.status, child.stderr).toBe(scenario === 'in-time' ? 0 : 1);
   expect(child.stderr).toBe('');
   expect(child.stdout.trim()).toBe('verified');

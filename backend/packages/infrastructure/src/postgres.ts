@@ -1,4 +1,4 @@
-import { assertCleanEnvironment, connectionOptions } from './connection-policy.js';
+import { assertCleanEnvironment, prepareConnection, type Purpose } from './connection-policy.js';
 import type { RuntimeEnvironment } from './runtime-config.js';
 import type { RuntimeLimits } from './runtime-limits.js';
 import type { Report } from './runtime-events.js';
@@ -27,13 +27,21 @@ export interface Database {
 }
 
 export function poolOptions(url: string, env: RuntimeEnvironment, limits: RuntimeLimits) {
+  return preparePool(url, env, limits).options;
+}
+
+export function preparePool(url: string, env: RuntimeEnvironment, limits: RuntimeLimits, purpose?: Purpose) {
+  const { options, assertAccess } = prepareConnection(url, env, purpose);
   return {
-    ...connectionOptions(url, env),
-    max: limits.poolMax,
-    connectionTimeoutMillis: limits.connectMs,
-    statement_timeout: limits.statementMs,
-    query_timeout: limits.queryMs,
-    idleTimeoutMillis: limits.idleMs,
+    assertAccess,
+    options: {
+      ...options,
+      max: limits.poolMax,
+      connectionTimeoutMillis: limits.connectMs,
+      statement_timeout: limits.statementMs,
+      query_timeout: limits.queryMs,
+      idleTimeoutMillis: limits.idleMs,
+    },
   };
 }
 
@@ -58,7 +66,9 @@ export class ClientGuard {
   }
 }
 
-function check(client: Client, ms: number, signal: AbortSignal, guard: ClientGuard): Promise<boolean> {
+function check(
+  client: Client, ms: number, signal: AbortSignal, guard: ClientGuard, assertAccess: () => void,
+): Promise<boolean> {
   const deadline = performance.now() + ms;
   const eligible = () => !signal.aborted && !guard.failed(client) && performance.now() < deadline;
   return new Promise((resolve, reject) => {
@@ -87,8 +97,12 @@ function check(client: Client, ms: number, signal: AbortSignal, guard: ClientGua
     signal.addEventListener('abort', interrupt, { once: true });
     if (!eligible()) return interrupt();
     try {
+      assertAccess();
+      if (!eligible()) return interrupt();
       void client.query('SELECT 1').then(({ rows }) => {
-        if (finished || !eligible()) return interrupt();
+        if (finished) return;
+        assertAccess();
+        if (!eligible()) return interrupt();
         finish(rows.length === 1 && rows[0]?.['?column?'] === 1);
       }).catch(interrupt);
     } catch {
@@ -117,6 +131,7 @@ export function managePool(
   transports: ReadonlyMap<object, PromiseWithResolvers<void>> = new Map(),
   acquire: (ticket: Acquisition) => Promise<Client> = () => pool.connect(),
   guard = new ClientGuard(),
+  assertAccess: () => void = () => assertCleanEnvironment(env),
 ): Database {
   pool.on('error', () => report('database.pool_error'));
   // Own the wait queue. A pg-pool waiter can time out during a replacement
@@ -158,7 +173,7 @@ export function managePool(
 
   async function probe(): Promise<boolean> {
     if (closing) return false;
-    assertCleanEnvironment(env);
+    assertAccess();
     const ticket = new Acquisition(limits.connectMs);
     const result = Promise.withResolvers<boolean>();
     const timer = setTimeout(expire, limits.connectMs);
@@ -176,7 +191,8 @@ export function managePool(
     async function execute() {
       let client: Client;
       try {
-        assertCleanEnvironment(env);
+        assertAccess();
+        if (performance.now() >= ticket.deadline) return expire();
         client = await acquire(ticket);
       } catch {
         expire();
@@ -190,7 +206,8 @@ export function managePool(
         return;
       }
       try {
-        assertCleanEnvironment(env);
+        assertAccess();
+        if (performance.now() >= ticket.deadline) throw new Error();
       } catch {
         client.release(true);
         expire();
@@ -201,7 +218,7 @@ export function managePool(
       // A deferred checkout has left the native queue. Admit other free slots.
       dispatch();
       try {
-        result.resolve(await check(client, limits.queryMs, operation.signal, guard));
+        result.resolve(await check(client, limits.queryMs, operation.signal, guard, assertAccess));
       } catch {
         result.reject(new Error('Database check failed.'));
       } finally {

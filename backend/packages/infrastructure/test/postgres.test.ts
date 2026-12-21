@@ -2,10 +2,12 @@ import { spawnSync } from 'node:child_process';
 import { Client, Pool } from 'pg';
 import { createShutdown } from '../src/lifecycle.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { AuthorizationStore, type State } from '../src/authorization-state.js';
 import { managePool, poolOptions } from '../src/postgres.js';
 
 const limits = { poolMax: 2, connectMs: 30, statementMs: 40, queryMs: 50, idleMs: 60, shutdownMs: 70 };
-const url = 'postgres://tester:synthetic@db.invalid:5555/example?sslmode=verify-full';
+const testProfile = { RUNTIME_PROFILE: 'isolated-test' };
+const url = 'postgres://tester:synthetic@127.0.0.1:5555/it_notifier_test_pool?sslmode=verify-full';
 const valid = { rows: [{ '?column?': 1 }] };
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -24,8 +26,8 @@ function fixture() {
 }
 
 it('supplies explicit pool settings without a second source of connection parameters', () => {
-  expect(poolOptions(url, {}, limits)).toEqual({
-    host: 'db.invalid', user: 'tester', password: 'synthetic', port: 5555, database: 'example',
+  expect(poolOptions(url, testProfile, limits)).toEqual({
+    host: '127.0.0.1', user: 'tester', password: 'synthetic', port: 5555, database: 'it_notifier_test_pool',
     ssl: { rejectUnauthorized: true }, max: 2, connectionTimeoutMillis: 30,
     statement_timeout: 40, query_timeout: 50, idleTimeoutMillis: 60,
   });
@@ -42,10 +44,103 @@ it('refuses acquisition when an override appears after pool initialisation', asy
 });
 
 it('keeps API and Worker limits independent and additive', () => {
-  const api = poolOptions(url, {}, limits);
-  const worker = poolOptions(url, {}, { ...limits, poolMax: 3 });
+  const api = poolOptions(url, testProfile, limits);
+  const worker = poolOptions(url, testProfile, { ...limits, poolMax: 3 });
   expect(api.max + worker.max).toBe(5);
   expect([api.max, worker.max]).toEqual([2, 3]);
+});
+
+it('discards a checkout delivered after revocation without running a query', async () => {
+  const client = { query: vi.fn(async () => valid), release: vi.fn(), on: vi.fn(), off: vi.fn() };
+  const held = Promise.withResolvers<typeof client>();
+  const pool = { connect: vi.fn(() => held.promise), end: vi.fn(async () => {}), on: vi.fn() };
+  let authorised = true;
+  const db = managePool(pool, {}, limits, vi.fn(), undefined, undefined, undefined, () => {
+    if (!authorised) throw new Error('Database access denied.');
+  });
+  const pending = expect(db.probe()).rejects.toThrow('acquisition interrupted');
+  authorised = false;
+  held.resolve(client);
+  await pending;
+  expect(client.release.mock.calls).toEqual([[true]]);
+  expect(client.query).not.toHaveBeenCalled();
+  await expect(db.probe()).rejects.toThrow('access denied');
+  expect(pool.connect).toHaveBeenCalledTimes(1);
+  await db.close();
+});
+
+it('rejects queued work on expiry and discards an in-flight result exactly once', async () => {
+  const response = Promise.withResolvers<typeof valid>();
+  const client = { query: vi.fn(() => response.promise), release: vi.fn(), on: vi.fn(), off: vi.fn() };
+  const pool = { connect: vi.fn(async () => client), end: vi.fn(async () => {}), on: vi.fn() };
+  const end = Date.now() + 5;
+  const db = managePool(pool, {}, { ...limits, poolMax: 1 }, vi.fn(), undefined, undefined, undefined, () => {
+    if (Date.now() >= end) throw new Error('Database access denied.');
+  });
+  const first = expect(db.probe()).rejects.toThrow('Database check failed');
+  await vi.advanceTimersByTimeAsync(0);
+  const queued = expect(db.probe()).rejects.toThrow('acquisition interrupted');
+  await vi.advanceTimersByTimeAsync(5);
+  response.resolve(valid);
+  await Promise.all([first, queued]);
+  expect(pool.connect).toHaveBeenCalledTimes(1);
+  expect(client.query).toHaveBeenCalledTimes(1);
+  expect(client.release.mock.calls).toEqual([[true]]);
+  await db.close();
+});
+
+it.each(['checkout', 'before-query', 'result'] as const)(
+  'rechecks a shared revocation at %s, discards once and stops queued work', async phase => {
+    const store = new AuthorizationStore();
+    const decision: State = { schemaVersion: 1, stateVersion: 1, purposes: {
+      api: { generation: 1, status: 'approved', approvalId: '11111111-1111-4111-8111-111111111111',
+        grantSha256: 'a'.repeat(64) },
+      worker: { generation: 1, status: 'revoked', approvalId: null, grantSha256: null },
+    } };
+    const revoke = () => {
+      decision.stateVersion++;
+      decision.purposes.api = { generation: 2, status: 'revoked', approvalId: null, grantSha256: null };
+    };
+    // Keep the real two-read decision check and replace only local storage.
+    vi.spyOn(store, 'readState').mockImplementation(() => structuredClone(decision));
+    vi.spyOn(store, 'readGrant').mockImplementation((_purpose, current) => {
+      if (current.status !== 'approved') throw new Error('Revoked decision.');
+      return 'original';
+    });
+    const response = Promise.withResolvers<typeof valid>();
+    const client = { query: vi.fn(() => response.promise), release: vi.fn(), on: vi.fn(), off: vi.fn() };
+    const checkout = Promise.withResolvers<typeof client>();
+    const pool = { connect: vi.fn(() => checkout.promise), end: vi.fn(async () => {}), on: vi.fn() };
+    const check = () => { store.readApproval('api'); };
+    const db = managePool(pool, {}, { ...limits, poolMax: 1 }, vi.fn(), undefined, undefined, undefined, check);
+    check();
+    const first = expect(db.probe()).rejects.toThrow(phase === 'checkout' ? 'acquisition interrupted' : 'check failed');
+    const queued = expect(db.probe()).rejects.toThrow('acquisition interrupted');
+    if (phase === 'checkout') revoke();
+    if (phase === 'before-query') client.on.mockImplementationOnce(revoke);
+    checkout.resolve(client);
+    if (phase === 'result') {
+      await vi.advanceTimersByTimeAsync(0);
+      expect(client.query).toHaveBeenCalledTimes(1);
+      revoke();
+      response.resolve(valid);
+    }
+    await Promise.all([first, queued]);
+    expect(check).toThrow('Revoked decision');
+    expect(client.query).toHaveBeenCalledTimes(phase === 'result' ? 1 : 0);
+    expect(client.release.mock.calls).toEqual([[true]]);
+    expect(pool.connect).toHaveBeenCalledTimes(1);
+    await db.close();
+  },
+);
+
+it('does not retry a failed TLS checkout or disclose its cause', async () => {
+  const { db, pool, client } = fixture();
+  pool.connect.mockRejectedValueOnce(new Error('synthetic untrusted certificate'));
+  await expect(db.probe()).rejects.toThrow(/^Database acquisition interrupted\.$/);
+  expect(pool.connect).toHaveBeenCalledTimes(1);
+  expect(client.query).not.toHaveBeenCalled();
+  await db.close();
 });
 
 it('checks a single result before releasing a healthy client', async () => {
@@ -163,7 +258,7 @@ function instrumented(delay: 'replacement' | 'end' | 'initial') {
 
   class SyntheticClient extends Client {
     constructor() {
-      super(poolOptions(url, {}, settings));
+      super(poolOptions(url, testProfile, settings));
       const id = connected.length + 1;
       Object.assign(this, {
         connect(done: () => void) {
@@ -184,7 +279,7 @@ function instrumented(delay: 'replacement' | 'end' | 'initial') {
     }
   }
 
-  const pool = new Pool({ ...poolOptions(url, {}, settings), Client: SyntheticClient });
+  const pool = new Pool({ ...poolOptions(url, testProfile, settings), Client: SyntheticClient });
   pool.on('release', (error) => released.push(Boolean(error)));
   const db = managePool(pool, {}, settings, (event) => events.push(event));
   const stop = createShutdown({ ...db, start: async () => {} }, settings.shutdownMs,
@@ -280,7 +375,7 @@ it('waits for a failed connection to emit end even after the driver has rejected
       failed = this;
       setImmediate(() => callback(new Error('synthetic failure')));
     };
-    const db = await createDatabase(${JSON.stringify(url)}, {}, ${JSON.stringify(limits)}, () => {});
+    const db = await createDatabase(${JSON.stringify(url)}, ${JSON.stringify(testProfile)}, ${JSON.stringify(limits)}, () => {});
     await assert.rejects(db.probe(), /acquisition interrupted/);
     let closed = false;
     const stopping = db.close().then(() => { closed = true; });
@@ -290,8 +385,16 @@ it('waits for a failed connection to emit end even after the driver has rejected
     await stopping;
     assert.equal(closed, true);
     console.log('drained');
-  `], { encoding: 'utf8', env: {}, timeout: 4000 });
+  `], {
+    encoding: 'utf8',
+    env: { OPENSSL_CONF: '' },
+    timeout: 4000,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  expect(child.error).toBeUndefined();
+  expect(child.signal).toBeNull();
   expect(child.status, child.stderr).toBe(0);
+  expect(child.stderr).toBe('');
   expect(child.stdout.trim()).toBe('drained');
 });
 
@@ -354,7 +457,7 @@ it.each(['idle-loss', 'saturation', 'physical-timeout', 'late', 'late-error', 's
           else setImmediate(finish);
         };
       }
-      const db = await createDatabase(${JSON.stringify(url)}, {}, settings, () => {});
+      const db = await createDatabase(${JSON.stringify(url)}, ${JSON.stringify(testProfile)}, settings, () => {});
       const interrupted = () => assert.rejects(db.probe(), /acquisition interrupted/);
       const empty = () => assert.deepEqual([pool.totalCount, pool.idleCount, pool.waitingCount], [0, 0, 0]);
       if (physical) {
@@ -435,7 +538,14 @@ it.each(['idle-loss', 'saturation', 'physical-timeout', 'late', 'late-error', 's
         empty();
       }
       console.log('drained');
-    `, scenario], { encoding: 'utf8', env: {}, timeout: 4000 });
+    `, scenario], {
+      encoding: 'utf8',
+      env: { OPENSSL_CONF: '' },
+      timeout: 4000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    expect(child.error).toBeUndefined();
+    expect(child.signal).toBeNull();
     expect(child.status, child.stderr).toBe(0);
     expect(child.stderr).toBe('');
     expect(child.stdout.trim()).toBe('drained');
@@ -457,7 +567,7 @@ function isolated(script: string, scenario: string) {
       idleMs: 10000, shutdownMs: 3000 };
     const events = [];
     const database = () => createDatabase(
-      'postgres://tester:synthetic@127.0.0.1:5555/example?sslmode=disable',
+      'postgres://tester:synthetic@127.0.0.1:5555/it_notifier_test_pool?sslmode=disable',
       { RUNTIME_PROFILE: 'isolated-test' }, settings, event => events.push(event));
     let pool, peakQueue = 0;
     const releases = [];
@@ -475,7 +585,14 @@ function isolated(script: string, scenario: string) {
     if (pool) assert.deepEqual([pool.totalCount, pool.idleCount, pool.waitingCount], [0, 0, 0]);
     assert.ok(events.every(event => event === 'database.pool_error'));
     console.log('drained');
-  `, scenario], { encoding: 'utf8', env: {}, timeout: 10000 });
+  `, scenario], {
+    encoding: 'utf8',
+    env: { OPENSSL_CONF: '' },
+    timeout: 10000,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  expect(child.error).toBeUndefined();
+  expect(child.signal).toBeNull();
   expect(child.status, child.stderr).toBe(0);
   expect(child.stderr).toBe('');
   expect(child.stdout.trim()).toBe('drained');
@@ -1253,8 +1370,8 @@ it.each([
     };
 
     const db = scenario === 'tls-throw'
-      ? await createDatabase('postgres://tester:synthetic@db.invalid:5555/example?sslmode=verify-full',
-          {}, settings, event => events.push(event))
+      ? await createDatabase(${JSON.stringify(url)},
+          ${JSON.stringify(testProfile)}, settings, event => events.push(event))
       : await database();
     const wave = () => Promise.all(Array.from({ length: max }, () => db.probe()));
     const rejected = () => assert.rejects(db.probe(), /^Error: Database acquisition interrupted\.$/);
