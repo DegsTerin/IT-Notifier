@@ -1,7 +1,7 @@
 # IT-Notifier architecture
 
-**Status:** approved target architecture; implementation is pending.  
-**Reference date:** 4 December 2026.  
+**Status:** API liveness is connected. Monitoring and persistence are target architecture.<br>
+**Reference date:** 21 December 2026.<br>
 **Product model:** PWA-first, one client, one Node.js backend.
 
 ## 1. Architecture goals
@@ -39,7 +39,7 @@ The current lab is retained as supporting infrastructure:
 - Prometheus collects technical health signals from the existing Linux, Windows and database exporters and evaluates the current rules.
 - Grafana provides its existing operator dashboards, alerting and alert API.
 - Loki stores Grafana alert-state history.
-- The IT-Notifier backend reads the existing Prometheus and Grafana APIs and the configured health-check results to determine the status of operating systems, hosted services/systems/applications/APIs and database targets.
+- The planned monitoring Worker will read the existing Prometheus and Grafana APIs and the configured health-check results to determine the status of operating systems, hosted services/systems/applications/APIs and database targets.
 
 The collection platform may contain more detail than the product needs. IT-Notifier presents target status only. Every relevant service, system, application and API on a managed environment belongs in the target inventory. A target's raw metrics, time-series, logs and detailed performance data are not product features.
 
@@ -50,7 +50,7 @@ The current source API baseline is:
 | Prometheus | `GET /api/v1/alerts` | Read active Prometheus alert instances. |
 | Grafana | `GET /api/alertmanager/grafana/api/v2/alerts` | Read active Grafana/Alertmanager-compatible alert instances. |
 
-The backend polls these sources independently. A successful empty response means the source is healthy and has no active alerts. An HTTP error, timeout or connection failure means the source is unavailable.
+The monitoring Worker must poll these sources independently. A successful empty response means the source is healthy and has no active alerts. An HTTP error, timeout or connection failure means the source is unavailable.
 
 Do not add a second monitoring platform or a general-purpose telemetry pipeline as part of this migration. Health checks for registered services, applications and APIs are in scope; their check mechanism must be selected and validated without exposing detailed telemetry in the product.
 
@@ -66,10 +66,8 @@ flowchart TB
 
   PAGES[GitHub Pages
 React + TypeScript + Vite PWA]
-  EDGE[Cloudflare edge
-HTTPS]
-  TUNNEL[Cloudflare Tunnel
-cloudflared connector]
+  EDGE[Cloudflare Worker + VPC Service]
+  TUNNEL[Private Cloudflare Tunnel]
 
   subgraph Host[Always-on Linux server]
     subgraph Apps[Docker Compose application network]
@@ -95,7 +93,7 @@ Node.js + TypeScript]
   WIN --> PAGES
   IOS --> PAGES
   AND --> PAGES
-  PAGES -->|HTTPS REST and WebSocket| EDGE
+  PAGES -->|Browser GET /health/live| EDGE
   EDGE --> TUNNEL
   TUNNEL --> CF
   WORKER -->|Read-only API| PROM
@@ -108,7 +106,8 @@ Node.js + TypeScript]
 |---|---|
 | GitHub Pages | Host the static PWA build. |
 | PWA | Display the current status of operating systems, services, systems, applications, APIs and databases, plus status changes and related notifications. Manage user preferences. Do not display raw metrics or performance dashboards. |
-| Cloudflare Tunnel | Initially use a temporary Quick Tunnel URL; a named tunnel is a future option if a domain becomes available. |
+| Cloudflare Worker | Check the exact request and map the response to a single liveness result. |
+| Cloudflare Tunnel | Carry private HTTP traffic from the VPC Service to the loopback listener. |
 | Fastify API | Validate requests, authenticate users/devices, expose status snapshots and status history, and manage real-time connections. |
 | Monitoring Worker | Poll Prometheus and Grafana independently, evaluate registered operating-system, service, system, application, API and database targets, detect status changes and persist them. |
 | PostgreSQL | Store authoritative monitored-target status, target identity/type, status changes, source health, preferences, push subscriptions and outbox records. |
@@ -139,31 +138,13 @@ GitHub Actions builds the Vite project and publishes the generated `dist/` direc
 
 ### 5.2. Backend
 
-The backend runs on an always-on Linux server. Docker Compose is the recommended first deployment model for the API, Worker and PostgreSQL.
-
-The API is published on a loopback-only host port, for example:
-
-`127.0.0.1:3000`
-
-PostgreSQL is kept inside the private Compose network and does not publish a public port. The Worker has no public HTTP endpoint.
+The current WSL 2 deployment runs a restricted Fastify listener at `127.0.0.1:41827`. Its launcher uses the compiled API without starting PostgreSQL access or the monitoring Worker. The diagram also shows the future always-on Linux deployment. Docker Compose remains an option for that deployment.
 
 ### 5.3. Cloudflare Tunnel
 
-The initial project route is a Quick Tunnel. It generates a temporary hostname such as:
+The stable HTTPS origin belongs to the Cloudflare Worker. Its `API` binding addresses a private Workers VPC Service attached to the remotely managed tunnel `it-notifier`. The connector establishes outbound QUIC sessions. It requires no public DNS record for the tunnel, inbound port forwarding or purchased domain. The Worker and connector have independent lifecycles.
 
-`https://random-words.trycloudflare.com`
-
-The Quick Tunnel forwards requests to:
-
-`http://127.0.0.1:3000`
-
-Quick Tunnel requires no Cloudflare account and no domain. The Linux host initiates the tunnel connection to Cloudflare. Router port forwarding and a public IP address are not required. The URL exists only while the `cloudflared` process runs and changes when a new Quick Tunnel is created.
-
-Quick Tunnel is for development and testing. It has no uptime guarantee, supports up to 200 in-flight requests, returns HTTP 429 for excess concurrency and does not support Server-Sent Events. Cloudflare supports WebSockets; the project's WebSocket integration must be tested through the Quick Tunnel before it is relied on.
-
-A named Tunnel is the future alternative if a domain becomes available. It provides a stable hostname such as `https://api.example.com`. Cloudflare Tunnel is available on the Free plan, but a named public hostname requires a domain configured in Cloudflare. The domain registration or renewal can have an external cost. The project currently has no domain and will not purchase one.
-
-See [Cloudflare Tunnel setup](CLOUDFLARE-TUNNEL.md) for both setup procedures.
+See the [Cloudflare Tunnel runbook](CLOUDFLARE-TUNNEL.md) for deployment, limits and recovery.
 
 ## 6. Request and data flows
 
@@ -184,10 +165,10 @@ See [Cloudflare Tunnel setup](CLOUDFLARE-TUNNEL.md) for both setup procedures.
 
 1. The user opens the PWA from GitHub Pages.
 2. The PWA reads its public API base URL from `VITE_API_BASE_URL`.
-3. The browser calls the API hostname over HTTPS.
-4. Cloudflare routes the request through the active Quick Tunnel to the local API.
-5. The API authenticates and authorises the request, validates inputs and queries PostgreSQL.
-6. The PWA renders the response and connects to the WebSocket endpoint for live updates where supported.
+3. The browser requests `GET /health/live` from the permitted Worker origin without credentials.
+4. The Worker checks the path, method and Pages origin and issues a fixed private request through the VPC Service and tunnel.
+5. The loopback listener applies the same restrictions and Fastify returns its liveness result.
+6. The PWA updates API availability independently of the monitoring catalogue. Future authenticated snapshots and WebSocket updates require separate routes and review.
 
 The PWA must display a disconnected or stale state when the API is unreachable. Cached application files do not mean that live monitoring data is available offline.
 
@@ -225,7 +206,7 @@ The initial backend uses TypeScript and Node.js. The proposed HTTP framework is 
 
 ### Public surface
 
-Only the IT-Notifier API may be published through Cloudflare Tunnel. With Quick Tunnel, the random public URL is accessible to anyone who knows it.
+Only `GET /health/live` is public. Keep all other API paths and internal systems private.
 
 Do not publish:
 - PostgreSQL port 5432.
@@ -237,7 +218,7 @@ Do not publish:
 
 ### API
 
-Cloudflare Tunnel is a network transport, not an application authentication system. The API must enforce authentication and authorisation before it is exposed publicly.
+The tunnel provides connectivity. Require authentication and per-operation authorisation before exposing any application data or actions.
 
 Required controls:
 - HTTPS from the browser to the public hostname.
@@ -250,7 +231,7 @@ Required controls:
 - No internal credentials in client responses.
 - Read-only source credentials where possible.
 
-An optional Quick Tunnel email restriction can be evaluated for interactive browser access, but it may not fit background API fetches from the PWA. It does not replace backend authentication. Cloudflare Access can also be evaluated later, subject to plan terms and browser testing.
+The Pages origin check applies to the entire GitHub Pages origin. Other clients can set an Origin header. Never rely on that header for access to private data.
 
 ### Secrets
 
@@ -327,7 +308,7 @@ The active product does not require WPF to be restored or maintained during this
 | Persistence | PostgreSQL |
 | Monitoring sources | Existing Prometheus and Grafana only |
 | Real-time transport | WebSocket |
-| External API routing | Cloudflare Tunnel |
+| External API routing | Cloudflare Worker, Workers VPC and Cloudflare Tunnel |
 | Windows desktop client | None in the target product |
 | WPF | Archived |
 | Python | Optional; not required initially |

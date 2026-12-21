@@ -1,0 +1,15 @@
+[Unit]
+Description=IT-Notifier Cloudflare Tunnel
+After=network-online.target it-notifier-live.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/it-notifier/cloudflared tunnel --no-autoupdate --protocol quic --metrics 127.0.0.1:20245 run --token-file %h/.local/share/it-notifier/tunnel.token
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

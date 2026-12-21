@@ -1,7 +1,7 @@
 # IT-Notifier roadmap
 
 **Status:** migration plan. Items are not complete merely because they are documented.  
-**Reference date:** 4 December 2026.
+**Reference date:** 21 December 2026.
 
 ## Guiding rules
 
@@ -11,7 +11,7 @@
 4. Monitoring must continue when every PWA client is closed.
 5. PostgreSQL is the central source of truth.
 6. The WPF application is archived as a historical reference and is not an active development target.
-7. Use Quick Tunnel first. It requires no Cloudflare account or domain. A named tunnel is a future option and requires a domain, which may cost money.
+7. Use the [persistent Cloudflare Tunnel](CLOUDFLARE-TUNNEL.md) through a restricted Worker origin. Keep all other routes private.
 
 ## Phase 0: Architecture and repository transition
 
@@ -32,18 +32,16 @@
 
 ## Phase 1: Prepare Cloudflare and Linux host
 
-**Status: [PLANNED]**
+**Status: [PARTIAL]**
 
-- [ ] Install `cloudflared` on the Linux host from the official package repository.
-- [ ] Start a Quick Tunnel to a local test service.
-- [ ] Record the generated `trycloudflare.com` URL without committing it.
-- [ ] Confirm that the local API port is bound to loopback only.
-- [ ] Confirm that no inbound router port is required.
-- [ ] Document and test how to update `VITE_API_BASE_URL` and redeploy GitHub Pages when the tunnel URL changes.
-- [ ] Define the Linux host backup and availability approach.
-- [ ] Keep the named-tunnel/domain procedure documented as a future option; do not purchase a domain.
+- [x] Install `cloudflared` and enable the API and connector as WSL user services.
+- [x] Restrict the VPC Service to Fastify on loopback without opening inbound ports.
+- [x] Serve only `GET /health/live` through the Worker and confirm that the address survives a connector restart.
+- [x] Document the Worker origin, `VITE_API_BASE_URL` and Pages deployment.
+- [ ] Validate unattended recovery and backups on the final always-on host.
+- [ ] Review Workers VPC beta terms and capacity before production.
 
-**Exit criteria:** a Quick Tunnel reaches only a protected local test service. No monitoring API or database is exposed. The temporary hostname and restart limitations are understood.
+**Exit criteria:** the liveness path survives host recovery and no monitoring or database service is exposed.
 
 ## Phase 2: Backend foundation
 
@@ -89,12 +87,12 @@
 **Status: [PLANNED]**
 
 - [ ] Define and version the REST API contract.
-- [ ] Implement authentication and authorisation before public exposure.
-- [ ] Restrict CORS to the GitHub Pages origin.
+- [ ] Require authentication and per-operation authorisation before exposing any application data or actions.
+- [x] Restrict liveness CORS to the GitHub Pages origin.
 - [ ] Implement snapshot, active alerts and paginated incident history endpoints.
 - [ ] Implement user/device preferences.
 - [ ] Implement WebSocket updates.
-- [ ] Connect the PWA through `VITE_API_BASE_URL`.
+- [x] Connect the liveness indicator through `VITE_API_BASE_URL`.
 - [ ] Add stale/disconnected states and reconnect handling.
 - [ ] Verify the PWA does not call monitoring sources directly.
 - [ ] Validate the same central state on Windows, iPhone and Android browsers.
@@ -125,7 +123,7 @@
 - [ ] Finalise Docker Compose for API, Worker and PostgreSQL.
 - [ ] Restrict API host port to loopback.
 - [ ] Keep PostgreSQL private to the Compose network.
-- [ ] Configure the Quick Tunnel to the API only; retain named-tunnel migration as a future option.
+- [ ] Review the public Worker allow-list before adding authenticated API routes.
 - [ ] Add backup and restore procedures.
 - [ ] Test clean installation and upgrade migrations.
 - [ ] Test backend/database restart and host reboot.

@@ -95,7 +95,7 @@ The backend adapters must:
 - preserve source identity and labels required for deduplication;
 - never return source credentials to the PWA.
 
-These adapters are target work. The live Node.js backend is not implemented yet.
+These adapters are planned. The [API availability check](CLOUDFLARE-TUNNEL.md) exercises Fastify without contacting monitoring sources.
 
 ## 6. Source health and target status
 
@@ -178,7 +178,7 @@ Database service ports:
 - MongoDB: commonly 27017 when configured with the default listener; verify the actual container mapping.
 - Microsoft SQL Server: commonly 1433 for a default TCP instance; verify the actual instance configuration.
 
-Confirm the actual listener and firewall configuration on each host. These services must remain on private/local interfaces and must not be published through the public Quick Tunnel.
+Confirm the actual listener and firewall configuration on each host. These services must remain on private/local interfaces and must not be published through Cloudflare Tunnel or the public Worker.
 
 ## 10. Operational validation
 

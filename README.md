@@ -1,13 +1,13 @@
 # IT-Notifier
 
-**IT-Notifier is a PWA-first status-monitoring and notification project.** It monitors operating systems, the services, systems, applications and APIs hosted on those environments, and database engines. It uses the existing Prometheus, Grafana and Loki lab as supporting infrastructure, with an installable React PWA and a planned TypeScript/Node.js backend.
+**IT-Notifier is a PWA-first status-monitoring and notification project.** It monitors operating systems, the services, systems, applications and APIs hosted on those environments, and database engines. It uses the existing Prometheus, Grafana and Loki lab as supporting infrastructure, with an installable React PWA and a TypeScript/Node.js backend in development.
 
 The project also serves as a practical infrastructure automation and full-stack engineering lab. It documents Linux and Windows administration, Hyper-V and WSL 2 networking, Ansible automation, database operations, monitoring, GitHub workflows and the proposed Terraform layer.
 
 > [!IMPORTANT]
 > **PostgreSQL 18 on WSL 2 is the only application database.** The backend API and Worker will use it for all IT-Notifier application data. MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are independent monitoring targets only. The backend will consume Prometheus/Grafana monitoring APIs and will not connect directly to those three databases.
 >
-> **The published PWA is not yet the complete monitoring product.** The React PWA shell and monitoring catalogue are published. The live Node.js API, independent Worker, PostgreSQL application schema, authentication, WebSocket updates and Web Push delivery are target components and are not yet implemented. Existing Prometheus, Grafana, Loki and Ansible infrastructure is separate and already present in the lab.
+> **The PWA checks the real API at `GET /health/live`.** An Online indicator confirms that Fastify answered through Cloudflare Tunnel. The 13 service entries still show `UNKNOWN` until monitoring snapshots are available. Application persistence, authentication, real-time updates and notification delivery remain separate milestones.
 
 **Repository:** https://github.com/DegsTerin/IT-Notifier  
 **Published PWA:** https://degsterin.github.io/IT-Notifier/
@@ -70,7 +70,7 @@ The product output is the status of each monitored target and its status-change 
 - A new WPF client or a new Tauri desktop shell.
 - Making the PWA responsible for continuous monitoring.
 - Publishing database, monitoring, exporter, Docker or SSH endpoints directly to the public Internet.
-- Purchasing a domain or requiring a paid Cloudflare plan for the initial Quick Tunnel workflow.
+- Purchasing a domain or requiring a paid plan for the current liveness check.
 
 The former WPF implementation is retained under `archive/wpf/` as historical reference only.
 
@@ -89,8 +89,8 @@ flowchart TB
   end
 
   PAGES[GitHub Pages<br/>React + TypeScript + Vite]
-  EDGE[Cloudflare edge<br/>HTTPS]
-  TUNNEL[Cloudflare Quick Tunnel<br/>cloudflared]
+  EDGE[Cloudflare Worker + VPC Service]
+  TUNNEL[Cloudflare Tunnel<br/>cloudflared]
 
   subgraph LINUX[Always-on Linux host]
     API[Fastify API<br/>Node.js + TypeScript]
@@ -110,7 +110,7 @@ flowchart TB
   DESKTOP --> PAGES
   IOS --> PAGES
   ANDROID --> PAGES
-  PAGES -->|HTTPS REST and WebSocket| EDGE
+  PAGES -->|Browser GET /health/live| EDGE
   EDGE --> TUNNEL
   TUNNEL --> API
   WORKER -->|Read-only API| PROM
@@ -124,15 +124,15 @@ This is the approved target, not a statement that every component is deployed.
 | Component | Responsibility | State |
 |---|---|---|
 | GitHub Pages | Host the static PWA build. | Implemented |
-| React PWA | Display operating-system, service, system, application, API and database status, status changes and related notifications. | Shell published; live backend integration pending |
+| React PWA | Display operating-system, service, system, application, API and database status, status changes and related notifications. | Published with API liveness only |
 | Prometheus | Collect supporting health signals and evaluate existing status rules. | Existing lab |
 | Grafana | Existing monitoring source and separate operator dashboard platform. | Existing lab |
 | Loki | Existing Grafana alert-state history source. | Existing lab |
 | Ansible | Configure Linux and Windows hosts, services, exporters and monitoring. | Existing automation |
-| Fastify API | Authenticated REST API and real-time client connections. | Approved; not implemented |
+| Fastify API | Answer the liveness check. Authenticated business routes are planned. | Liveness only |
 | Node.js Worker | Evaluate operating-system, service, system, application, API and database status, and process status changes independently of clients. | Approved; not implemented |
 | PostgreSQL application store | Persist incidents, transitions, preferences and notification work. | Planned for application; database migration is separate |
-| Cloudflare Quick Tunnel | Publish only the protected local API during initial development. | Selected; setup pending |
+| Cloudflare Tunnel | Connect a private HTTP VPC Service to Fastify over outbound QUIC. | Active for liveness |
 | Terraform Hyper-V provider | Discover and later manage approved Hyper-V resources. | Proposed in open PR #69; live validation pending |
 
 ### 3.3. Monitoring and application flow
@@ -157,7 +157,7 @@ The detailed inventory, version notes and implementation states are maintained i
 |---|---|---|
 | Frontend | HTML5, CSS3, JavaScript, TypeScript, React 19, Vite 6, vite-plugin-pwa | PWA shell implemented |
 | PWA | Web App Manifest, Service Worker, Workbox precaching, responsive layout | Shell implemented; notification delivery pending |
-| Backend | Node.js, TypeScript, Fastify, REST API, Worker, WebSocket | Approved target; not implemented |
+| Backend | Node.js, TypeScript, Fastify | Liveness available. Monitoring API and WebSocket delivery pending |
 | Data | PostgreSQL 18, MySQL 8.4, MongoDB, Microsoft SQL Server | PostgreSQL is the only application database; the other engines are monitoring-only targets |
 | Monitoring | Prometheus, PromQL, Grafana, Loki | Existing lab |
 | Exporters | Node Exporter, Windows Exporter, PostgreSQL Exporter, MySQL Exporter | Existing/configured in lab |
@@ -165,7 +165,7 @@ The detailed inventory, version notes and implementation states are maintained i
 | Infrastructure as Code | Terraform and `windsorcli/hyperv` provider | Proposed in PR #69; not merged or live-validated |
 | Virtualisation | Hyper-V, WSL 2, Ubuntu Server and Ubuntu | Existing lab |
 | Networking | SSH, OpenSSH, virtual switches, NAT, firewall rules, port forwarding and routing | Lab configuration; details kept out of public inventory |
-| Connectivity | Cloudflare Quick Tunnel / Cloudflare Tunnel | Quick Tunnel selected; not yet configured |
+| Connectivity | Cloudflare Worker, Workers VPC and Cloudflare Tunnel | Stable public origin for liveness |
 | Source control | Git, GitHub, branches, commits, Pull Requests and reviews | In use |
 | CI/CD | GitHub Actions, GitHub Pages deployment and mobile visual audit | Workflows present |
 | Validation | TypeScript type-check, Vite build, Playwright browser audit, Ansible syntax and read-only audits | Used where configured |
@@ -254,17 +254,11 @@ Do not publish real addresses, private port-proxy mappings or firewall details i
 
 ### 7.3. Cloudflare
 
-The initial external route is Cloudflare Quick Tunnel:
+The [published PWA](https://degsterin.github.io/IT-Notifier/) calls `GET /health/live` at `https://it-notifier-api.degsterin.workers.dev`. The public Worker reaches one loopback listener through a private Workers VPC binding and the named Cloudflare Tunnel `it-notifier`. The Worker and the planned Node.js monitoring Worker have separate responsibilities.
 
-- no domain is required;
-- no inbound router port forwarding is required;
-- the hostname is temporary;
-- the tunnel exists while the `cloudflared` process runs;
-- only the protected IT-Notifier API may be routed through it.
+The address survives connector restarts. Windows, WSL 2, the API and `cloudflared` must remain running for the check to succeed. The route requires neither a purchased domain nor an inbound router port. Workers Free limits apply and Workers VPC pricing may change after beta.
 
-A named Tunnel and stable custom hostname are future options only if a domain becomes available. Tunnel connectivity does not replace API authentication.
-
-See [Cloudflare Tunnel setup](docs/CLOUDFLARE-TUNNEL.md).
+See the [setup, verification and recovery guide](docs/CLOUDFLARE-TUNNEL.md).
 
 ## 8. Databases and migration
 
@@ -327,9 +321,9 @@ The approved backend is TypeScript on Node.js, hosted on an always-on local Linu
 | Monitoring Worker | Independent polling, source health, alert normalisation, deduplication and incident lifecycle |
 | PostgreSQL | Incidents, events, source state, preferences, push subscriptions and transactional outbox |
 | Docker Compose | Recommended deployment model for API, Worker and PostgreSQL |
-| Cloudflare Tunnel | External HTTPS route to the API only |
+| Cloudflare Worker and Tunnel | HTTPS liveness through a private VPC Service |
 
-The backend is not implemented yet. Docker Compose is a recommended deployment model, not a currently deployed stack. WebSocket and Web Push are planned and require end-to-end validation.
+The liveness listener runs independently of PostgreSQL. Docker Compose, WebSocket and Web Push remain deployment or integration targets.
 
 See [Backend design](docs/BACKEND.md), [Notifications](docs/NOTIFICATIONS.md) and [Architecture](docs/ARCHITECTURE.md).
 
@@ -394,8 +388,8 @@ Git, GitHub branches, commits and Pull Requests are used for version control and
 2. Keep SSH host-key verification enabled.
 3. Prefer least privilege and read-only monitoring credentials.
 4. Do not expose database, monitoring, exporter, Docker or SSH ports publicly.
-5. Expose only the intended API through Cloudflare Tunnel.
-6. Require application authentication and authorisation before public API exposure.
+5. Expose only the exact liveness check through the Cloudflare Worker.
+6. Require authentication and per-operation authorisation before exposing any application data or actions.
 7. Treat every `VITE_*` value as public.
 8. Keep read-only discovery separate from state-changing automation.
 9. Validate configuration before reloading or restarting a service.
@@ -431,7 +425,7 @@ The production site is hosted at:
 
 `https://degsterin.github.io/IT-Notifier/`
 
-Set `VITE_API_BASE_URL` as a GitHub Actions repository variable only when the backend API is ready. It must contain a public API URL, never a credential or token.
+Set the Actions repository variable `VITE_API_BASE_URL` to `https://it-notifier-api.degsterin.workers.dev`. Vite embeds it at build time. Redeploy Pages for an origin change. Keep credentials out of public builds.
 
 ## 15. Repository structure
 
@@ -447,11 +441,12 @@ Set `VITE_API_BASE_URL` as a GitHub Actions repository variable only when the ba
 │   └── assets/                    # Documentation images
 ├── inventory/                     # Ansible inventory examples and local private inventory
 ├── playbooks/                     # Ansible automation and audit playbooks
+├── ops/cloudflare/                # Worker, liveness launcher and systemd units
 ├── roles/                         # Reusable Ansible roles and templates
 └── web/ITNotifier.Web/             # Active React + TypeScript PWA
 ```
 
-The backend and deployment directories remain planned. Do not create placeholder folders or describe them as implemented until their code exists.
+The Fastify implementation currently lives on [the backend branch](https://github.com/DegsTerin/IT-Notifier/tree/feat/backend-phase-2/backend). The launcher in `ops/cloudflare/` requires its compiled API.
 
 ## 16. Documentation index
 
@@ -465,7 +460,7 @@ The backend and deployment directories remain planned. Do not create placeholder
 | [Operations](docs/OPERATIONS.md) | Safe change workflow, validation, database migration controls and recovery |
 | [Architecture](docs/ARCHITECTURE.md) | System boundaries, data flows, security and target deployment |
 | [Backend design](docs/BACKEND.md) | Node.js/TypeScript API, Worker, persistence and processing rules |
-| [Cloudflare Tunnel](docs/CLOUDFLARE-TUNNEL.md) | Quick Tunnel setup and future named-tunnel option |
+| [Cloudflare Tunnel](docs/CLOUDFLARE-TUNNEL.md) | Private routing, Worker deployment, checks and recovery |
 | [Architecture decisions](docs/DECISIONS.md) | Approved decisions and superseded proposals |
 | [Feature inventory](docs/FEATURES.md) | Functional baseline and migration requirements |
 | [Notifications](docs/NOTIFICATIONS.md) | Notification events, platform limits and reliability |
@@ -488,11 +483,11 @@ The backend and deployment directories remain planned. Do not create placeholder
 | Monitoring lab | Existing | Prometheus, Grafana, Loki and exporters |
 | Ansible automation | Existing | Playbooks, roles and read-only audits |
 | Monitoring API integration | Pending | Contract exists; live backend consumption is not complete |
-| Node.js API | Planned | Fastify and TypeScript |
+| Node.js API | Partial | Fastify liveness only |
 | Monitoring Worker | Planned | Must run independently of clients |
 | PostgreSQL app persistence | Planned | Requires schema, migrations and application integration |
-| Quick Tunnel | Selected, pending setup | Temporary hostname; no domain required |
-| API authentication | Pending | Required before public exposure |
+| Cloudflare Tunnel | Configured | Persistent connector and workers.dev origin |
+| API authentication | Pending | Required for application data and actions |
 | WebSocket | Planned | Must be tested end to end |
 | Web Push and sound notification workflow | Pending | Platform-specific support and delivery need validation |
 | PostgreSQL/MySQL relocation | Restore and structural validation complete | Original services stopped; packages/data retained. Application schema and backend cutover pending |
@@ -504,7 +499,7 @@ The backend and deployment directories remain planned. Do not create placeholder
 2. Finish the read-only database baseline and resolve the MySQL administrative audit access without resetting credentials.
 3. Prepare and verify database backups before any migration.
 4. Implement the Node.js API and Worker with PostgreSQL migrations and tests.
-5. Configure Quick Tunnel to a protected test API only.
+5. Verify continuous host availability and keep the public route limited to liveness.
 6. Connect the PWA to authenticated API snapshots and real-time updates.
 7. Implement and test supported notification delivery.
 8. Complete backup/restore, outage, restart and end-to-end acceptance tests.
@@ -531,7 +526,7 @@ A milestone is complete only when implementation, validation evidence, operation
 - [Vite PWA plugin](https://vite-pwa-org.netlify.app/)
 - [Node.js release schedule](https://nodejs.org/en/about/previous-releases)
 - [Fastify documentation](https://fastify.dev/)
-- [Cloudflare Tunnel documentation](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
+- [Cloudflare Tunnel documentation](https://developers.cloudflare.com/tunnel/)
 - [GitHub Actions documentation](https://docs.github.com/actions)
 - [GitHub Pages documentation](https://docs.github.com/pages)
 

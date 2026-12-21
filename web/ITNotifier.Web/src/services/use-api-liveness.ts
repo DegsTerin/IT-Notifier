@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 
 const base = import.meta.env.VITE_API_BASE_URL?.trim() ?? '';
-const endpoint = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/?$/.test(base)
+const origin = 'https://it-notifier-api.degsterin.workers.dev';
+const endpoint = base === origin || base === origin + '/'
   ? new URL('/health/live', base).href
   : null;
 

@@ -5,10 +5,10 @@
 **Project:** IT-Notifier  
 **Product:** IT-Notifier  
 **Document:** Technical baseline, operating guide, rebuild plan and development guidance  
-**Document version:** 1.1.0  
-**Reference date:** 4 December 2026  
+**Document version:** 1.2.0<br>
+**Reference date:** 21 December 2026<br>
 **Language:** English (United Kingdom)  
-**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. Its live backend integration is not implemented. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. Quick Tunnel is the approved initial API route and requires no account or domain. A stable named tunnel is a future option; it requires a domain in Cloudflare and domain registration may cost money. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
+**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. It checks Fastify liveness through a Cloudflare Worker, Workers VPC and a persistent Cloudflare Tunnel. Monitoring data is still pending. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards, the PWA or backend.
 
@@ -51,7 +51,7 @@ Never change a [CREATED] or [PROPOSED] item to [VALIDATED] without evidence.
 
 # 2. Product overview
 
-The goal is to provide one PWA-based IT-Notifier experience across Windows, iOS, Android and desktop browsers. The PWA is hosted on GitHub Pages. A TypeScript/Node.js backend runs on an always-on local Linux server and owns monitoring, alert processing, persistence and notification orchestration.
+The goal is to provide one PWA-based IT-Notifier experience across Windows, iOS, Android and desktop browsers. The PWA is hosted on GitHub Pages. The target TypeScript/Node.js backend will run on an always-on local Linux server and own monitoring, alert processing, persistence and notification orchestration.
 
 The project is also a full-stack learning project. TypeScript is the primary language across the frontend and backend. Python is optional and must only be added when a specific task demonstrates a need.
 
@@ -96,7 +96,7 @@ flowchart TB
     AND[Android PWA]
   end
   PAGES[GitHub Pages - React + TypeScript PWA]
-  EDGE[Cloudflare HTTPS]
+  EDGE[Cloudflare Worker + VPC Service]
   TUNNEL[Cloudflare Tunnel]
   subgraph Linux[Always-on Linux server]
     API[Fastify API - Node.js + TypeScript]
@@ -111,7 +111,7 @@ flowchart TB
   WIN --> PAGES
   IOS --> PAGES
   AND --> PAGES
-  PAGES -->|REST / WebSocket over HTTPS| EDGE
+  PAGES -->|Browser GET /health/live| EDGE
   EDGE --> TUNNEL
   TUNNEL --> API
   WORKER --> PROM
@@ -147,13 +147,11 @@ Responsibilities:
 
 ## 3.4. Network path
 
-The PWA remains at `https://degsterin.github.io/IT-Notifier/`. Initially, it will call the current Quick Tunnel URL, which has a random `trycloudflare.com` hostname and forwards to the API listening on the Linux host at `http://127.0.0.1:3000`.
+The PWA at `https://degsterin.github.io/IT-Notifier/` may fetch only `GET /health/live` from `https://it-notifier-api.degsterin.workers.dev`. The public Cloudflare Worker uses its private `API` binding to reach the `it-notifier-api` VPC Service through the managed Cloudflare Tunnel `it-notifier`. Keep the connector and Fastify listener in the same Linux network namespace. The listener binds only to `127.0.0.1:41827`.
 
-Quick Tunnel requires no Cloudflare account and no domain. The `cloudflared` process establishes an outbound connection. No inbound router port forwarding is required. The URL changes when a new Quick Tunnel is created. Until runtime API URL configuration exists, update `VITE_API_BASE_URL` and redeploy GitHub Pages after a URL change.
+Keep the named tunnel private. Do not add public hostname routes, inbound port forwarding or wildcard proxies. Use the `cf` CLI for administration and keep connector tokens outside the repository. Restarting the connector leaves the Worker URL unchanged. Follow [the runbook](docs/CLOUDFLARE-TUNNEL.md) for deployment and recovery.
 
-A named Tunnel can provide a stable hostname later, but it requires a domain configured in Cloudflare. Domain registration or renewal may cost money. The project currently has no domain and will not buy one.
-
-Only the API may be exposed. PostgreSQL, Prometheus, Grafana, Loki and exporters remain private. Tunnel connectivity does not replace application authentication.
+The response establishes API process liveness only. Readiness, databases, monitoring systems, exporters and administrative endpoints stay private. CORS cannot authenticate users.
 
 ## 3.5. Reliability and security
 
@@ -166,7 +164,7 @@ Only the API may be exposed. PostgreSQL, Prometheus, Grafana, Loki and exporters
 - Keep credentials on the Linux server.
 - `VITE_*` values are public and must not contain secrets.
 - Restrict CORS to `https://degsterin.github.io`.
-- Require application authentication and authorisation before public API use.
+- Require authentication and per-operation authorisation before exposing any application data or actions.
 - Use WebSocket for live updates and REST snapshots as the reconnect recovery path.
 
 See `docs/ARCHITECTURE.md`, `docs/BACKEND.md` and `docs/CLOUDFLARE-TUNNEL.md`.
@@ -753,7 +751,7 @@ Poll independently. Preserve the initial baseline, empty-success response, cross
 
 ## 10.4. PWA integration
 
-The PWA reads the public API base URL from `VITE_API_BASE_URL`. The only permitted value in that variable is the HTTPS API URL. Never store credentials or tokens in Vite variables.
+Set the public GitHub Actions variable `VITE_API_BASE_URL` to the exact HTTPS Worker origin. Keep it aligned with the allow-list in `use-api-liveness.ts`. Never place secrets in Vite variables.
 
 The API must allow only the GitHub Pages origin. The PWA must render disconnected and stale states and recover by fetching a new snapshot after a reconnect.
 
@@ -1014,10 +1012,9 @@ The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring plat
 
 ## 13.4. Cloudflare
 
-- [x] Cloudflare Tunnel selected.
-- [ ] Quick Tunnel started against the loopback API.
-- [ ] `VITE_API_BASE_URL` updated and Pages redeployed after the Quick Tunnel URL changes.
-- [ ] Named tunnel/domain option reconsidered only if a domain becomes available.
+- [x] Use a remotely managed Cloudflare Tunnel and a private HTTP VPC Service.
+- [x] Limit the public Worker and the loopback API to the Pages liveness check.
+- [ ] Validate availability on an always-on host and review Workers VPC pricing before production.
 
 ## 13.5. WPF
 
@@ -1083,7 +1080,7 @@ Perform these in order:
 
 1. [x] Complete the archive move of WPF code, tests, workflow and validation evidence.
 2. [x] Check all active documentation links and references after the move.
-3. [ ] Install `cloudflared` and validate the Quick Tunnel route. Do not buy a domain. Keep the named-tunnel setup as a future option.
+3. [ ] Revalidate the Cloudflare route after any move to an always-on Linux host. Keep all services except liveness private.
 4. [ ] Confirm the Linux server is always-on and has a recovery/backup plan.
 5. [ ] Create the Node.js/TypeScript backend workspace.
 6. [ ] Implement PostgreSQL migrations and domain tests.
@@ -1142,3 +1139,4 @@ The versions documented in the infrastructure sections were observed in the lab 
 | 0.8.0 | 29/11/2026 | Recorded the completed GitHub repository rename to IT-Notifier and synchronised repository/clone references with the canonical URL. |\n| 0.9.0 | 29/11/2026 | Redesigned the WPF status dashboard, added Windows-aware System/Light/Dark themes and a custom status tray emblem, introduced isolated SQLite unit tests, updated Windows CI to run tests and added a manual acceptance plan. |
 | 1.0.0 | 30/11/2026 | Consolidated the maintained Windows application structure, archived the separate webhook prototype, retained a single Windows CI workflow and aligned repository documentation with the supported architecture and observed validation. |
 | 1.1.0 | 04/12/2026 | Approved a PWA-only product direction with a TypeScript/Node.js backend on Linux, PostgreSQL, GitHub Pages and Cloudflare Tunnel. Superseded the .NET/Tauri proposals and defined the WPF archive policy. |
+| 1.2.0 | 21/12/2026 | Replaced temporary public routing with a persistent private Cloudflare Tunnel and a fixed Worker origin for liveness. |

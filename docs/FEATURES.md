@@ -1,7 +1,7 @@
 # IT-Notifier feature inventory
 
 **Status:** existing monitoring infrastructure remains active; PWA/backend implementation is in progress. The approved monitoring scope is defined by ADR-012.
-**Last reviewed:** 9 December 2026.
+**Last reviewed:** 21 December 2026.
 **Documentation language:** English (UK).
 
 This document records existing behaviour to preserve. Status labels describe evidence, not promises.
@@ -72,10 +72,10 @@ Historical validation records are retained under `archive/wpf/docs/validation/`.
 | Home Screen icon for iOS | [VALIDATED] | Current icon safe-area change merged and verified by the user. |
 | Existing environment and service catalogue | [IMPLEMENTED] | Initial placeholder states are displayed. |
 | Monitoring snapshot TypeScript contract | [IMPLEMENTED] | `docs/MONITORING_CONTRACT.md`. |
-| Live backend API client | [PENDING] | PWA does not yet consume a working Node.js backend. |
+| Live backend API client | [PARTIAL] | The PWA polls Fastify liveness. Monitoring snapshots remain pending. |
 | Live incident history | [PENDING] | Requires API and PostgreSQL. |
 | WebSocket updates | [PENDING] | Requires backend implementation. |
-| User authentication | [PENDING] | Required before public API exposure. |
+| User authentication | [PENDING] | Required before publishing application data or actions. |
 | Web Push registration and dispatch | [PENDING] | Requires backend and platform testing. |
 
 The PWA must not call Prometheus, Grafana or PostgreSQL directly.
@@ -99,7 +99,7 @@ The migration moves the notifier behaviour to:
 - a Node.js/TypeScript backend on Linux;
 - PostgreSQL central persistence;
 - the existing React/TypeScript PWA;
-- Cloudflare Tunnel for remote API routing.
+- [Cloudflare Tunnel](CLOUDFLARE-TUNNEL.md) with a public Worker and private VPC Service for liveness only.
 
 The approved target categories are operating systems, their registered services and system components, hosted applications and APIs, and database engines. Targeted service-state and API health checks are in scope. Do not add unrelated network-device monitoring, SNMP discovery, generic port scanning, arbitrary external endpoint checks or a general-purpose observability platform.
 

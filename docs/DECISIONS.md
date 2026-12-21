@@ -41,13 +41,13 @@ This log records the approved product and architecture decisions. A planned comp
 - **Decision:** Run the Node.js API, Worker and PostgreSQL on a local Linux server that remains powered on and connected.
 - **Consequences:** Monitoring stops if that Linux host is powered off, suspended or disconnected. WSL2 on a laptop is not the preferred permanent host if the machine sleeps or shuts down.
 
-## ADR-006: Cloudflare Tunnel publishes only the API
+## ADR-006: Stable HTTPS liveness through Cloudflare Tunnel
 
-- **Date:** 4 December 2026
-- **Status:** Accepted
-- **Decision:** Use a Quick Tunnel initially. It requires no Cloudflare account or domain and provides a temporary HTTPS `trycloudflare.com` URL to the local API. Do not open inbound router ports.
-- **Cost:** Quick Tunnel is free. Cloudflare Tunnel is also available on the Free plan for named tunnels, but a stable named hostname requires a domain configured in Cloudflare. Cloudflare currently advertises first-year discounts for selected extensions, but these are not free registrations and renewals are charged at standard prices. The project currently owns no domain and will not buy one while there is no budget.
-- **Consequences:** The Linux connector initiates an outbound connection. Quick Tunnel hostnames change whenever a new tunnel is created and have no uptime guarantee. Until runtime API URL configuration exists, the GitHub Pages Actions variable `VITE_API_BASE_URL` must be updated and the PWA redeployed after a URL change. Only the IT-Notifier API is published. Tunnel connectivity does not replace application authentication.
+- **Date** 4 December 2026, revised 21 December 2026.
+- **Status** Accepted. This supersedes the temporary public hostname decision.
+- **Decision** Use the `it-notifier-api` Cloudflare Worker on `workers.dev`. Its VPC Service connects through the private named tunnel `it-notifier` to `127.0.0.1:41827`. Allow only the Pages request for `GET /health/live`.
+- **Cost** No purchased domain or paid upgrade is required for this configuration. Workers Free quotas apply. Reassess [VPC pricing](https://developers.cloudflare.com/workers-vpc/platform/pricing/) before beta ends.
+- **Consequences** The public origin survives connector restarts. WSL availability still matters. Keep the tunnel outbound-only and require authentication before adding any data routes. Changes to the public origin require a matching PWA allow-list, `VITE_API_BASE_URL` and Pages build. See the [runbook](CLOUDFLARE-TUNNEL.md).
 
 ## ADR-007: PostgreSQL is the central source of truth
 
@@ -68,7 +68,7 @@ This log records the approved product and architecture decisions. A planned comp
 - **Date:** 4 December 2026
 - **Status:** Accepted as the target transport
 - **Decision:** Use WebSocket for live PWA updates, with REST snapshots/history as the authoritative recovery path.
-- **Consequences:** The PWA must fetch a fresh snapshot after reconnecting. WebSocket delivery must not be the only place an incident is stored. Cloudflare supports WebSockets, but the route must be tested through Quick Tunnel. Quick Tunnel does not support SSE.
+- **Consequences:** The PWA must fetch a fresh snapshot after reconnecting. WebSocket delivery must not be the only place an incident is stored. The current public Worker accepts only liveness checks. Any future WebSocket route requires authentication and end-to-end validation.
 
 ## ADR-010: PostgreSQL is the only application database; other database engines are monitoring targets
 

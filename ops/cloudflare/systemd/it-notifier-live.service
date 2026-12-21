@@ -1,0 +1,14 @@
+[Unit]
+Description=IT-Notifier API liveness listener
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Projects/IT-Notifier-backend/backend
+ExecStart=%h/.nvm/versions/node/v26.15.1/bin/node %h/.local/share/it-notifier/pages-live.mjs
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target
