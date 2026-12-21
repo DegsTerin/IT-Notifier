@@ -1,6 +1,6 @@
 # IT-Notifier complete infrastructure diagram
 
-**Reference date:** 9 December 2026  
+**Reference date:** 21 December 2026<br>
 **Scope:** Physical and virtual environments, database placement, monitoring services, management paths and the approved application target.  
 **Security:** Private addresses, hostnames, credentials, firewall scopes and key paths are intentionally omitted.
 
@@ -70,14 +70,16 @@ flowchart TB
     PROM --> NODEWSL
   end
 
-  subgraph FUTURE["Approved application target: not deployed"]
-    EDGE["Cloudflare edge and Quick Tunnel<br/>Setup pending"]
-    API["Fastify API<br/>Node.js + TypeScript"]
-    WORKER["Monitoring Worker<br/>Node.js + TypeScript"]
-    EDGE -.-> API
+  subgraph LIVE["API availability"]
+    EDGE["Cloudflare Worker<br/>it-notifier-api"]
+    VPC["Private HTTP VPC Service"]
+    TUNNEL["Cloudflare Tunnel<br/>it-notifier"]
+    CF["cloudflared in WSL 2"]
+    API["Fastify liveness<br/>127.0.0.1:41827"]
+    EDGE --> VPC --> TUNNEL --> CF --> API
   end
-
-  PWA -.->|"Future HTTPS REST / WebSocket"| EDGE
+  PWA -->|"HTTPS GET /health/live"| EDGE
+  WORKER["Future Node.js monitoring Worker"]
   API -.->|"Application persistence"| PG
   WORKER -.->|"Application persistence"| PG
   WORKER -.->|"Read-only monitoring APIs"| PROM
@@ -105,7 +107,7 @@ flowchart TB
 - Node Exporter provides operating-system metrics for Ubuntu on WSL 2 and Ubuntu Server on Hyper-V. Windows Exporter provides Windows operating-system metrics. Registered Windows services, Linux systemd units, hosted applications and APIs are separate monitored targets.
 - Database metrics are collected separately from operating-system metrics. PostgreSQL Exporter and MySQL Exporter are mapped to their destination databases. MongoDB Exporter and its Prometheus/Grafana integration were validated end to end when Docker Desktop was running. Its current availability depends on Docker Desktop. The Windows Exporter MSSQL collector still requires validation. Dashed paths identify integrations that remain pending.
 - The SSH forwarding path is a private management/database-access path. The temporary tunnel process is active; its persistent systemd service is enabled but inactive and has not yet taken over. It is not the application database path and does not make MySQL an application dependency.
-- The API, Worker and Cloudflare Quick Tunnel are approved target components. They are not deployed.
+- The solid Cloudflare arrows show request flow. The WSL connector opens outbound QUIC connections. Only the liveness check is available. The dotted persistence and monitoring paths remain future work. See the [runbook](CLOUDFLARE-TUNNEL.md).
 
 ## 2. Environment inventory
 
@@ -115,7 +117,7 @@ flowchart TB
 | WSL 2 Ubuntu 24.04 | PostgreSQL 18.7 | Ubuntu OS; registered systemd services, monitoring-stack services/APIs and hosted applications | Active monitoring platform and sole application database. |
 | Hyper-V Ubuntu Server 24.04 | MySQL 8.4.13 | Ubuntu Server OS; registered systemd services, SSH/exporter services and hosted applications/APIs | Configured Linux guest and monitoring-only database target; runtime availability depends on the guest being powered on. |
 | Docker Desktop | MongoDB 8 | Registered containerised services/APIs; Docker Desktop/Engine service if configured. No automatic internal Linux OS target. | MongoDB Exporter and Prometheus/Grafana integration were validated when Docker Desktop was running. Current availability depends on Docker Desktop. |
-| GitHub Pages | No database | Published React PWA | Static frontend hosting. The live backend integration is pending. |
+| GitHub Pages | No database | Published React PWA | Checks API availability independently of monitoring. |
 | Future Linux application runtime | Uses PostgreSQL on WSL 2 | Fastify API and independent Worker | Approved target. Runtime placement and deployment are pending. |
 
 ## 3. Status monitoring scope
@@ -171,10 +173,10 @@ The exporters left on the former source environments are intentionally excluded 
 |---|---|
 | MongoDB Exporter and Prometheus target | Historically validated end to end; runtime depends on Docker Desktop availability |
 | Windows Exporter MSSQL collector | Enablement and metric validation pending |
-| Node.js API and independent Worker | Approved target; not implemented |
+| Node.js API and independent Worker | Fastify liveness only. Monitoring Worker pending |
 | PostgreSQL application schema and backend integration | Pending |
-| Cloudflare Quick Tunnel for the API | Selected; setup pending |
-| PWA live API integration | Pending |
+| Cloudflare Tunnel | Private VPC Service behind a public Worker |
+| PWA live API integration | Liveness available. Monitoring data pending |
 
 ## 6. Security and diagram boundaries
 

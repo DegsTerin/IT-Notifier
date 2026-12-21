@@ -212,7 +212,7 @@ Never commit:
 - real Ansible inventory files;
 - Ansible Vault passwords;
 - database credentials;
-- Cloudflare tunnel tokens;
+- Cloudflare Tunnel tokens and CLI credentials
 - API signing secrets;
 - private environment files;
 - Terraform state or saved plans;
@@ -222,10 +222,14 @@ Additional rules:
 - Keep `host_key_checking = True`.
 - Treat all `VITE_*` values as public.
 - Restrict API CORS to the exact GitHub Pages origin.
-- Require API authentication and authorisation before public exposure.
+- Require authentication and per-operation authorisation before exposing any application data or actions.
 - Do not publish database, monitoring, exporter, Docker or SSH endpoints.
 - Use read-only monitoring credentials where supported.
 - Redact secrets from application and automation logs.
+
+### Cloudflare Tunnel operations
+
+Use the [deployment and recovery guide](CLOUDFLARE-TUNNEL.md) to check Fastify, the WSL user services, the private VPC binding and the public Worker in order. A healthy connector alone does not prove API availability.
 
 ## 10. Backup, rollback and recovery
 

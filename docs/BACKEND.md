@@ -1,6 +1,6 @@
 # Backend design
 
-**Status:** approved design baseline; backend implementation has not started.  
+**Status:** Fastify liveness is available. The wider monitoring API remains a design target.<br>
 **Runtime:** Node.js 26 Active LTS on Linux.  
 **Language:** TypeScript.
 
@@ -201,7 +201,7 @@ If more than one Worker instance may run, use a database-backed claim/lease or a
 
 ## 8. Proposed API surface
 
-These paths are a starting contract, not implemented endpoints. Finalise the schema before connecting the PWA.
+Only `GET /health/live` is available to the PWA. Readiness stays private. The monitoring routes below are a proposed contract.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -248,15 +248,16 @@ See [NOTIFICATIONS.md](NOTIFICATIONS.md).
 
 ## 11. Linux deployment
 
-The initial deployment target is an always-on local Linux server.
+For continuous operation the target is an always-on Linux host. The current liveness listener runs under WSL 2.
 
 Docker Compose is the recommended arrangement:
-- API container publishes its port to host loopback only, for example `127.0.0.1:3000:3000`.
+- Reserve a dedicated loopback port for the API. Port 3000 already belongs to Grafana.
 - Worker container has no public port.
 - PostgreSQL container has no published host port and is reachable only on the private Compose network.
 - Persistent PostgreSQL volume stores the database.
 - Health checks control startup order but application retry logic is still required.
-- For initial Quick Tunnel testing, run `cloudflared tunnel --url http://127.0.0.1:3000` in a foreground terminal on the Linux host. It forwards the temporary public URL to the loopback API port. It does not require an account or domain. The process must remain running and the generated hostname changes after a new tunnel is created. A named Tunnel may later run as a Linux system service if a domain becomes available.
+
+The [Cloudflare Tunnel runbook](CLOUDFLARE-TUNNEL.md) describes the current user services. The launcher imports the compiled Fastify app, injects a disabled readiness probe, binds `127.0.0.1:41827` and rejects everything except the allowed liveness request before route handling. It starts neither the database runtime nor the monitoring Worker. Keep the connector token out of the API environment.
 
 Do not deploy this backend inside a laptop or WSL2 environment that routinely suspends if continuous monitoring is required.
 
@@ -278,7 +279,7 @@ Secret configuration:
 - Prometheus/Grafana credentials, if required.
 - Authentication signing keys or OIDC client secrets, depending on the selected model.
 - Web Push private key.
-- Cloudflare Tunnel token.
+- Cloudflare Tunnel token, restricted to the connector token file.
 
 Never use `VITE_*` for backend secrets. Vite embeds such values in public JavaScript bundles.
 

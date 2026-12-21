@@ -150,7 +150,8 @@ The following are standard service ports used in the current lab design. Actual 
 | Windows Exporter | TCP 9182 | Windows metrics | Monitoring network only |
 | PostgreSQL Exporter | TCP 9187 | PostgreSQL metrics | Monitoring network only |
 | MySQL Exporter | TCP 9104 | MySQL metrics | Monitoring network only |
-| Future IT-Notifier API | Dedicated port to be selected | PWA API | Loopback/private listener behind Cloudflare Tunnel; avoid port conflicts with existing services |
+| IT-Notifier API | 41827 | Fastify liveness only | Loopback on the WSL connector host |
+| cloudflared diagnostics | 20245 | Connector readiness and metrics | Loopback only, never routed through the Worker |
 
 Grafana currently uses TCP 3000 in the WSL 2 monitoring environment. The future API must use a separately selected port or an explicitly isolated network namespace/container binding. Do not assign the same host IP/port pair to both services.
 
@@ -173,42 +174,16 @@ Firewall and routing changes can interrupt management access or expose internal 
 
 Do not use broad firewall disabling as a connectivity troubleshooting method.
 
-## 9. Cloudflare Quick Tunnel boundary
+## 9. Cloudflare Tunnel boundary
 
-The initial public API route is a Cloudflare Quick Tunnel from the Linux host to Cloudflare.
+The PWA browser requests `GET /health/live` from the `it-notifier-api` Worker. Its private `API` binding reaches a single HTTP VPC Service through the managed tunnel `it-notifier`. The WSL connector contacts Fastify at `127.0.0.1:41827`. Both processes must share the same loopback interface.
 
-Target flow:
+- Allow outbound QUIC on UDP 7844 for the connector. Leave inbound router ports closed.
+- Keep tunnel credentials in a restricted file outside Git. Do not publish a hostname directly on the tunnel.
+- Leave readiness, PostgreSQL, SSH, Docker, monitoring and exporter ports private.
+- A stable public address survives restarts. Sleep, shutdown or loss of WSL connectivity still interrupts service.
 
-```text
-Browser / installed PWA
-    |
-    | HTTPS
-    v
-Cloudflare edge
-    |
-    v
-Quick Tunnel
-    |
-    | outbound connector from Linux
-    v
-cloudflared
-    |
-    | local HTTP
-    v
-IT-Notifier API (loopback listener)
-```
-
-Rules:
-- Route only the IT-Notifier API.
-- Do not route PostgreSQL, Prometheus, Grafana, Loki, exporters, SSH or Docker.
-- The API must enforce authentication and authorisation.
-- Restrict CORS to the exact PWA origin.
-- Treat the generated hostname as public.
-- Do not commit tunnel tokens or credentials.
-- Expect the Quick Tunnel hostname to change when recreated.
-- Quick Tunnel is for development and testing, not a production availability guarantee.
-
-A named Tunnel is a future option only if a domain becomes available. It is not required for the initial workflow.
+See [Cloudflare Tunnel operations](CLOUDFLARE-TUNNEL.md) for the service definitions, recovery and public checks.
 
 ## 10. Database placement and final responsibilities
 

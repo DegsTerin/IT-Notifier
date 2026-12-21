@@ -1,6 +1,6 @@
 # IT-Notifier technology and tooling inventory
 
-**Reference date:** 6 December 2026  
+**Reference date:** 21 December 2026<br>
 **Purpose:** Record the technologies, tools, methods and platform dependencies used or approved by the project.  
 **Language:** British English.
 
@@ -65,10 +65,10 @@ Implemented in the current frontend:
 - Configured production base path `/IT-Notifier/`.
 - Monitoring environment/service catalogue.
 - Monitoring snapshot types and adapter contract.
-- Public API base URL configuration through `VITE_API_BASE_URL`.
+- Public Worker origin configured through `VITE_API_BASE_URL` for Fastify liveness.
 
 Not yet implemented as a complete end-to-end feature:
-- Live API data consumption.
+- Live monitoring snapshot consumption.
 - Backend authentication.
 - Real-time WebSocket updates.
 - Persistent incident history backed by the new backend.
@@ -93,9 +93,9 @@ The GitHub Pages workflow currently uses Node.js 22. Revalidate and pin a suppor
 
 | Technology / method | Intended use | State |
 |---|---|---|
-| Node.js | Backend runtime. | Approved target; backend not implemented |
+| Node.js | Fastify liveness runtime. | Implemented for liveness |
 | TypeScript | API and Worker language. | Approved target |
-| Fastify | HTTP API framework. | Approved target |
+| Fastify | HTTP API framework. | Liveness available |
 | REST API | PWA-to-backend request/response contract. | Planned |
 | Node.js Worker | Independent monitoring and incident processing. | Planned |
 | WebSocket | Live client updates. | Planned |
@@ -238,7 +238,7 @@ Do not infer that Terraform is already the source of truth for existing infrastr
 | OpenSSH Server | Remote management transport |
 | SSH public-key authentication | Key-based management access |
 | SSH host-key verification | Server identity verification |
-| Cloudflare Quick Tunnel | Temporary external route to a protected local API |
+| Cloudflare Tunnel | Private outbound route to one loopback listener |
 | HTTPS | Encrypted client-to-edge transport |
 
 The Ansible control node initiates SSH sessions. Do not document this as unrestricted bidirectional administration between all hosts.
@@ -251,12 +251,12 @@ Actual IP addresses, port-proxy mappings, firewall rules, private keys and accou
 |---|---|---|
 | GitHub Pages | Static PWA hosting. | Implemented |
 | GitHub Actions | Build and deployment automation. | Implemented |
-| Cloudflare Tunnel | Route external API requests to the local Linux API. | Approved target |
-| Cloudflare Quick Tunnel | Initial temporary hostname without a domain. | Selected; setup pending |
-| Named Cloudflare Tunnel | Future stable hostname if a domain becomes available. | Optional future path |
+| Cloudflare Tunnel | Persistent outbound connector in WSL 2. | Active |
+| Workers VPC | Private HTTP service bound to the tunnel. | Active, open beta |
+| Cloudflare Worker | Stable HTTPS origin on workers.dev. Limits requests to liveness. | Active |
 | HTTPS | Secure browser-to-edge transport. | Required for public API |
 
-A Quick Tunnel does not require a Cloudflare account or a domain. Its hostname is temporary and exists only while the connector runs. A named public hostname requires a domain configured in Cloudflare and may incur domain registration or renewal costs.
+A Cloudflare account is required. The [current setup](CLOUDFLARE-TUNNEL.md) uses a workers.dev address without a separate domain. The `cf` CLI deploys the Worker. GitHub Actions builds and deploys only the PWA.
 
 Cloudflare Tunnel is a transport path. It does not replace API authentication or authorisation.
 

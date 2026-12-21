@@ -4,7 +4,7 @@
 
 This document defines the data contract expected by the PWA Infrastructure footprint cards. The environment and service identifiers preserve the existing monitored-environment catalogue and the former WPF behaviour as a compatibility reference.
 
-**The Node.js backend endpoint and live browser polling are not implemented yet.** The PWA currently renders a static target catalogue with `UNKNOWN` status. The approved product scope includes operating systems, services and system components running on those environments, hosted applications and APIs, and database engines. The current catalogue must be reviewed and each row classified by its actual role. An exporter or source API may be a monitored service/API in its own right, but it must not be confused with the operating system or database whose signals it provides.
+**Monitoring snapshot polling is pending.** The separate [liveness check](../../../docs/CLOUDFLARE-TUNNEL.md) cannot supply target status. The PWA currently renders a static target catalogue with `UNKNOWN` status. The approved product scope includes operating systems, services and system components running on those environments, hosted applications and APIs, and database engines. The current catalogue must be reviewed and each row classified by its actual role. An exporter or source API may be a monitored service/API in its own right, but it must not be confused with the operating system or database whose signals it provides.
 
 ## Product scope
 
