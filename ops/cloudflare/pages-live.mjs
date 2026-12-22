@@ -11,12 +11,10 @@ let start = performance.now();
 let requests = 0;
 
 app.addHook('onRequest', async (req, reply) => {
-  reply.header('Vary', 'Origin');
   if (req.raw.url !== '/health/live' || req.method !== 'GET') {
     return reply.code(404).send({ error: 'not-found' });
   }
   if (req.headers.origin !== origin) return reply.code(403).send({ error: 'forbidden' });
-  reply.header('Access-Control-Allow-Origin', origin);
   if (performance.now() - start >= 60000) {
     start = performance.now();
     requests = 0;

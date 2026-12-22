@@ -4,6 +4,44 @@
 **Audience:** Project maintainers and operators.  
 **Purpose:** Define the safe workflow for infrastructure changes, monitoring, database migration and application delivery.
 
+## Lab activation record
+
+On 22 December 2026, G04-B through G07 enabled real monitoring in Ubuntu WSL 2. G08 subsequently verified the private V2 projection through the public edge with manual GitHub authorisation.
+
+- The installed PostgreSQL 18/main database and dedicated schema are both named `it_notifier`. The owner is `it_notifier_app`. A protected custom-format dump was decoded offline before the role changes. The six checksummed transactions ran once as the owner. Their receipts are external. Never replay them on this database.
+- The runtime roles have SCRAM over TLS on IPv4 loopback only. Their specific TCP rules precede the generic rules. Socket peer rules remain. The database-level TEMPORARY privilege was removed from PUBLIC on this database alone. Existing non-owner consumers retained effective access via explicit grants. PUBLIC retains CONNECT and usage of the public schema, with no application schema privileges.
+- The system units `it-notifier-api.service` and `it-notifier-worker.service` use distinct non-login Linux users, separate reader groups and systemd LoadCredential files named `database-url`. No database password belongs in an environment file. Their protected launcher settings specify the release, TLS files and pins, limits, and one H02 path each. Only the Worker receives the approved Windows gateway label.
+- H01 covers Node, compiled code, the lockfile, production dependencies, the source inventory and the two public certificate files. Before each launch, run the independently installed verifier and [database preflight](../ops/systemd/preflight.mjs) as the service user. A failed preflight blocks startup. H02 binds the namespace and manifest to each capability. The initial grants expire on 21 January 2027 at 18:28 UTC. Schedule separately reviewed replacement grants and restart only the corresponding services. Never roll back revocation state from a backup.
+- Check `systemctl is-active it-notifier-api it-notifier-worker`, internal readiness at `http://127.0.0.1:41828/health/ready` and advancing common check times for 13 services. The user units for ingress and the connector are separate. The PostgreSQL exporter signal is independent of API readiness. A failed scrape establishes no database outage by itself.
+- The private API has the verified GitHub owner ID. G08 used a dedicated OAuth application and the private API environment file. The API alone uses IPv4 DNS lookups to avoid WSL resolver timeouts. A real sign-in, HTTP 200 snapshot and HTTP 204 logout were observed. The local session is invalidated on logout. No client secret was configured for provider-side token revocation. Never use another CLI's application or issue a test session on the running service.
+- G09 deployed the restricted Cloudflare Worker with the existing VPC binding. G10 checks the Pages build and deployment for the merged revision and repeats sign-in on the public site. Physical iPhone acceptance and G11 failure and recovery are separate checks.
+
+For recovery, retain the protected pre-change archive, separate H02 state and versioned migration receipts. Reconcile committed changes before any separately approved recovery. Reverting the ingress and Worker to the paired previous liveness release leaves database history intact. Do not restore the database or remove roles as a routine application rollback.
+
+## MVP-02 activation gates
+
+The following checklist describes the evidence required for each deployment. Stop at each independent approval boundary.
+
+| Gate | Required evidence before progressing |
+|---|---|
+| G03 | Explicit diagnostic connection approval for the designated cluster, real namespace and identities. No alternative database. |
+| G04 | Separate approval for any changes to effective privileges, SCRAM or certificate trust. |
+| G05 | External H01 verifier, protected manifests, H02 state and separate time-bounded grants. See [security](MVP-01-SECURITY.md). |
+| G06 | Verified backup, approved namespace, checksums, [manual migration order](../backend/migrations/README.md), inventory and effective privileges. |
+| G07 | Authorised private API and Worker connections. Verify polling with the PWA closed, committed timestamps and an authenticated read. |
+| G08 | Dedicated GitHub application and owner ID validation. Complete before testing real sign-in at G07. |
+| G09 | Approved switch from the liveness launcher to the reviewed loopback API, independent Node.js Worker service and restricted Cloudflare Worker. |
+| G10 | Explicit Git operations and protected Pages publication. Record the exact approved release revision before binding G05 grants. |
+| G11 | Separately authorised brief Linux Exporter interruption and restoration, or observation of a natural failure and recovery. |
+
+These identifiers name decisions, not an unconditional sequence. The private service must pass validation before widening the public allow-list. Test the correct origin, blocked readiness, 401 without a session, denied foreign identities and no duplicate CORS headers. Compare the original observation time, committed result, authenticated snapshot and visible service row on desktop and a physical iPhone. Test expiry, reconnection and a natural or separately approved failure and recovery. Host status stays unknown.
+
+Before G07, confirm the private Worker gateway label and the [13 mappings](BACKEND.md#local-mvp-02). Docker and Hyper-V recovery and MSSQL collector remediation require separate permission. Confirm real health endpoint responses and the exact database connectivity series with the corresponding exporters available. Review and implement the three missing direct rules before claiming 13/13. A confirmed DOWN counts as measured. Indirect, stale and missing evidence never count as current measurements.
+
+Check the entire flow with the PWA closed and again after resuming the installed app. Verify all 13 distinct rows, the two Linux Exporters independently, source failures, service recovery and no cached private content. A snapshot failure can reflect database, network or API failure. Do not infer the cause from a 503.
+
+For containment, close the private routes at the edge, stop the new processes under authority, revoke the relevant grants and revert to the reviewed liveness-only release. Preserve database evidence. Never undo a revocation by copying old records or roll back database contents without an approved recovery operation.
+
 ## 1. Operating principles
 
 1. Inspect the current state before changing it.

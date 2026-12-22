@@ -1,8 +1,36 @@
 # Backend design
 
-**Status:** Fastify liveness is available. The wider monitoring API remains a design target.<br>
+**Status:** The private API, independent poller, ingress and restricted edge are running. GitHub device sign-in is active. The wider monitoring API remains a design target.<br>
 **Runtime:** Node.js 26 Active LTS on Linux.  
 **Language:** TypeScript.
+
+## Local MVP-02
+
+The [Node.js Worker](../backend/README.md) polls independently every 15 seconds, skips missed slots and serialises HTTP requests. Each request has a three-second timeout within a 12-second collection budget. The scheduler prevents overlapping cycles. A shutdown aborts outstanding requests. A persistence failure is reported without publishing uncommitted state or replaying a cycle immediately.
+
+The Worker reads the enabled inventory, then calls GET `/api/v1/targets?state=active` once. Exact final `labels` match the configured job, instance with port and monitor_host. Discovery labels never substitute for final labels. Only the Worker receives the private `MONITOR_WINDOWS_GATEWAY` IPv4 label for Windows and Hyper-V. Missing or invalid configuration leaves those checks unresolved. All requests use local fixed destinations. Never derive URLs from labels.
+
+| Environment | Service ID | Job or independent check | Evidence |
+|---|---|---|---|
+| Docker | docker-engine | docker | Scrape of the metrics endpoint only |
+| Docker | mongodb-exporter | mongodb | Exporter scrape |
+| Docker | mongodb | mongodb | Indirect until a connectivity series is confirmed |
+| Hyper-V | node-exporter | node | Exporter scrape |
+| Hyper-V | mysql-exporter | mysql_destination | Exporter scrape |
+| Hyper-V | mysql | mysql_destination | Indirect until a connectivity series is confirmed |
+| Windows | windows-exporter | windows | Exporter scrape |
+| Windows | mssql-server | windows | Indirect even with running MSSQLSERVER and successful collector |
+| WSL 2 | node-exporter | wsl | Exporter scrape |
+| WSL 2 | postgresql-exporter | postgres_destination | Exporter scrape |
+| WSL 2 | postgresql | postgres_destination | `pg_up` measures exporter connectivity |
+| WSL 2 | prometheus-api | GET `/-/ready` | HTTP 200 on loopback port 9090 |
+| WSL 2 | grafana-api | GET `/api/health` | HTTP 200 with database ok on loopback port 3000 |
+
+GET `/api/v1/query` uses fixed 75-second range vectors. Validate the newest raw sample against its actual scrape timestamp and final labels. Never promote an old sample when a fresh scrape omits the series. The Windows diagnostics inspect `windows_exporter_collector_success` for mssql and `windows_service_state` for the running state of MSSQLSERVER. A collector failure and an unverified database check have separate reasons. Failure of a metric query affects only the dependent check. The Prometheus source summarises the targets response. HTTP source availability describes receipt of a valid check response, including an explicit negative result.
+
+The repository matches all approved check keys and locks source and service rows before one conditional batch update. The entire write requires a complete eligible set and a newer cycle. Repeated samples preserve observation time. A read requires all 13 keys from one cycle. The application PostgreSQL instance also stores these observations. If it is inaccessible, the API may return 503 before any failure evidence can be saved.
+
+See the [V2 contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md), [security controls](MVP-01-SECURITY.md) and [manual migration set](../backend/migrations/README.md). The running lab uses the dedicated `it_notifier` namespace. See [the activation record](OPERATIONS.md#lab-activation-record) for remaining gates.
 
 ## 1. Purpose
 
@@ -156,7 +184,7 @@ Keep current environment identifiers, target identifiers and Prometheus `monitor
 
 ## 6. PostgreSQL model
 
-The exact schema is subject to migration design and tests. The initial model should cover:
+The applied MVP migration set contains exactly the first three tables below. Alerts and all subsequent entries belong to later releases.
 
 | Table | Purpose |
 |---|---|
@@ -169,7 +197,6 @@ The exact schema is subject to migration design and tests. The initial model sho
 | `notification_preferences` | User-level event and channel preferences. |
 | `push_subscriptions` | Device push endpoints and associated public-key material. Private subscription data must be protected. |
 | `outbox_events` | Durable dispatch queue written transactionally with incident transitions. |
-| `schema_migrations` | Applied database schema versions, if not handled by the migration tool. |
 
 Requirements:
 - Use primary keys, foreign keys, unique constraints and indexes that match actual query patterns.
@@ -201,7 +228,7 @@ If more than one Worker instance may run, use a database-backed claim/lease or a
 
 ## 8. Proposed API surface
 
-Only `GET /health/live` is available to the PWA. Readiness stays private. The monitoring routes below are a proposed contract.
+The public edge permits liveness, device start and poll, logout and the authenticated V2 four-environment snapshot. Readiness stays private. The broader routes and history below remain proposals.
 
 | Method | Endpoint | Purpose |
 |---|---|---|

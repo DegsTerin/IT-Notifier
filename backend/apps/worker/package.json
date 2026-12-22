@@ -1,0 +1,11 @@
+{
+  "name": "@it-notifier/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@it-notifier/application": "0.0.0",
+    "@it-notifier/infrastructure": "0.0.0",
+    "@it-notifier/contracts": "0.0.0"
+  }
+}

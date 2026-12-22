@@ -1,0 +1,16 @@
+{
+  "name": "@it-notifier/application",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@it-notifier/contracts": "0.0.0",
+    "@it-notifier/domain": "0.0.0"
+  }
+}

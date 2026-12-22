@@ -1,8 +1,29 @@
 # IT-Notifier architecture
 
-**Status:** API liveness is connected. Monitoring and persistence are target architecture.<br>
+**Status:** Collection and persistence are active. GitHub Device Flow is active. Browser acceptance of each release requires a Pages check.<br>
 **Reference date:** 21 December 2026.<br>
 **Product model:** PWA-first, one client, one Node.js backend.
+
+## MVP-02 implementation boundary
+
+The diagram shows the V2 path. The deployed edge already restricts access to five routes. The PWA checks liveness independently of the private snapshot. The wider architecture below remains the product target.
+
+```mermaid
+flowchart LR
+  Browser[GitHub Pages PWA] -->|HTTPS| Edge[Cloudflare Worker]
+  Edge -->|Private VPC Service| Tunnel[Cloudflare Tunnel]
+  Tunnel -->|Existing outbound connector| Ingress[Loopback allow-list]
+  Ingress --> API[Fastify]
+  API -->|GitHub device identity| Provider[GitHub]
+  API -->|Snapshot read| DB[(PostgreSQL)]
+  Poller[Node.js monitoring Worker] -->|Read inventory and write state| DB
+  Poller -->|Targets and range vectors every 15 s| Prom[Prometheus]
+  Poller -->|Independent readiness| Prom
+  Poller -->|Independent health| Grafana[Grafana]
+  Prom -->|Existing 30 s scrapes| Exporter[WSL 2, Windows, Hyper-V and Docker endpoints]
+```
+
+Only the Node.js Worker polls the source. The edge controls public routes, CORS, payload limits and forwarding. Fastify owns in-memory sessions and the authorised projection. Three source outcomes and 13 service results share one atomic update. The environment and service ID pair distinguishes the two Linux Exporters. API reads re-evaluate freshness, even after the poller stops. No history, notification, WebSocket or lab configuration change is included. See [security](MVP-01-SECURITY.md).
 
 ## 1. Architecture goals
 
@@ -206,7 +227,7 @@ The initial backend uses TypeScript and Node.js. The proposed HTTP framework is 
 
 ### Public surface
 
-Only `GET /health/live` is public. Keep all other API paths and internal systems private.
+Allow only the five [REST routes](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md). Require a session for the snapshot and keep readiness and internal systems private.
 
 Do not publish:
 - PostgreSQL port 5432.

@@ -1,0 +1,92 @@
+// The edge and browser both rebuild the same closed, public projection.
+// No private selector, upstream text, URL or unrecognised field crosses this boundary.
+const environments = [
+  ['ubuntu-wsl2', 'Ubuntu 24.04 - WSL2', [
+    ['node-exporter','Linux Exporter'], ['postgresql-exporter','PostgreSQL Exporter'],
+    ['postgresql','PostgreSQL','database'], ['prometheus-api','Prometheus API','api','prometheus-health'],
+    ['grafana-api','Grafana API','api','grafana-health'],
+  ]],
+  ['ubuntu-hyperv', 'Ubuntu Server - Hyper-V', [
+    ['node-exporter','Linux Exporter'], ['mysql-exporter','MySQL Exporter'], ['mysql','MySQL','database'],
+  ]],
+  ['windows-notebook', 'Windows 11 - Notebook', [
+    ['windows-exporter','Windows Exporter'], ['mssql-server','Microsoft SQL Server','database'],
+  ]],
+  ['docker-desktop', 'Docker Desktop', [
+    ['docker-engine','Docker Engine Metrics'], ['mongodb-exporter','MongoDB Exporter'], ['mongodb','MongoDB','database'],
+  ]],
+];
+const sourceCodes = ['SOURCE_TIMEOUT','SOURCE_UNAVAILABLE','SOURCE_INVALID'];
+const codes = [...sourceCodes, null, 'WORKER_STALE','TARGET_MISSING','TARGET_AMBIGUOUS','SCRAPE_FAILED',
+  'SIGNAL_STALE','SIGNAL_INVALID','DEPENDENCY_FAILED','SIGNAL_UNVERIFIED','COLLECTOR_FAILED',
+  'METRIC_MISSING','QUERY_FAILED','HEALTH_FAILED','CONNECTION_FAILED'];
+const conclusive = ['UP','DOWN','DEGRADED'];
+function check(ok) {
+  if (!ok) throw new Error('Invalid snapshot');
+}
+function date(value) {
+  check(value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value))
+    && new Date(value).toISOString() === value));
+  return value;
+}
+function exact(items, count, id) {
+  check(Array.isArray(items) && items.length === count);
+  const matches = items.filter(item => item.id === id);
+  check(matches.length === 1);
+  return matches[0];
+}
+
+export function projectSnapshot(body) {
+  check(body.schemaVersion === 2);
+  const generatedAt = date(body.generatedAt);
+  const checkedAt = date(body.checkedAt);
+  check(generatedAt && (!checkedAt || Date.parse(checkedAt) <= Date.parse(generatedAt)));
+  const active = checkedAt && Date.parse(generatedAt) - Date.parse(checkedAt) < 45000;
+  const sources = ['prometheus','prometheus-health','grafana-health'].map(id => {
+    const { availability, lastSuccessAt, errorCode } = exact(body.sources, 3, id);
+    date(lastSuccessAt);
+    check(!lastSuccessAt || (checkedAt && Date.parse(lastSuccessAt) <= Date.parse(checkedAt)));
+    check(!active ? availability === 'UNKNOWN' && errorCode === 'WORKER_STALE'
+      : availability === 'AVAILABLE' ? lastSuccessAt === checkedAt && errorCode === null
+      : availability === 'UNAVAILABLE' && sourceCodes.includes(errorCode));
+    return { id, availability, lastSuccessAt, errorCode };
+  });
+  const projected = environments.map(([id, monitorHost, definitions]) => {
+    const env = exact(body.environments, environments.length, id);
+    check(env.monitorHost === monitorHost && env.status === 'UNKNOWN');
+    const services = definitions.map(([id, name, targetType = 'system_service', sourceId = 'prometheus']) => {
+      const row = exact(env.services, definitions.length, id);
+      const { status, lastKnownStatus, observedAt, freshness, errorCode } = row;
+      const coverage = targetType === 'database' && id !== 'postgresql' ? 'INDIRECT' : 'DIRECT';
+      const source = sources.find(item => item.id === sourceId);
+      const isAvailable = status !== 'UNKNOWN';
+      check(row.name === name && row.targetType === targetType && row.sourceId === sourceId &&
+        row.coverage === coverage && row.checkedAt === checkedAt && row.isAvailable === isAvailable &&
+        codes.includes(errorCode) && (lastKnownStatus === null || conclusive.includes(lastKnownStatus)));
+      date(observedAt);
+      check((observedAt === null) === (lastKnownStatus === null) &&
+        (!observedAt || (checkedAt && Date.parse(observedAt) <= Date.parse(checkedAt))));
+      const lifetime = targetType === 'api' ? 45000 : 75000;
+      const recent = observedAt && Date.parse(generatedAt) - Date.parse(observedAt) < lifetime;
+      if (isAvailable) {
+        check(coverage === 'DIRECT' && active && recent && source.availability === 'AVAILABLE' &&
+          conclusive.includes(status) && status === lastKnownStatus && freshness === 'CURRENT');
+        const downCode = targetType === 'api' ? 'HEALTH_FAILED' :
+          targetType === 'database' ? 'CONNECTION_FAILED' : 'SCRAPE_FAILED';
+        check(status === 'DOWN' ? errorCode === downCode : errorCode === null);
+      } else {
+        const stale = errorCode === 'SIGNAL_STALE' || (observedAt && (!active || !recent));
+        check(freshness === (stale ? 'STALE' : 'MISSING'));
+        if (source.availability !== 'AVAILABLE') check(errorCode === source.errorCode);
+      }
+      return { id, name, targetType, sourceId, coverage, status, lastKnownStatus, observedAt,
+        checkedAt, freshness, errorCode, isAvailable };
+    });
+    const healthyTargetCount = services.filter(s => s.status === 'UP').length;
+    const directCount = services.filter(s => s.coverage === 'DIRECT').length;
+    const targetCount = services.length;
+    check(env.targetCount === targetCount && env.directCount === directCount && env.healthyTargetCount === healthyTargetCount);
+    return { id, monitorHost, status: 'UNKNOWN', targetCount, healthyTargetCount, directCount, services };
+  });
+  return { schemaVersion: 2, generatedAt, checkedAt, sources, environments: projected };
+}

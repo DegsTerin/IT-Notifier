@@ -1565,3 +1565,37 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 @media (max-width: 820px) {
   .last-refresh { max-width: 100%; margin: 0; }
 }
+
+/* Private monitoring is independent of API liveness and the host summary. */
+.monitor-access{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);margin-bottom:16px;font-size:14px}
+.monitor-access [role=status]{display:grid;gap:3px;margin-top:4px;color:var(--secondary);font-size:13px;line-height:1.5}
+.monitor-access code{font-weight:700;font-size:16px;white-space:nowrap;color:var(--accent)}
+.monitor-actions{display:flex;flex-wrap:wrap;gap:8px}
+.monitor-actions .secondary-button{min-height:44px;text-decoration:none;font-size:13px}
+.monitor-actions :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.service-status-row:has(.target-observation){display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+.target-observation{grid-column:1/-1;color:var(--secondary);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.target-observation strong{color:var(--warning);font-size:inherit}
+.source-indicator.healthy{background:var(--healthy)}
+.source-indicator.critical{background:var(--critical)}
+
+.environment-detail{display:block;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.service-status-row:has(.target-observation){padding-block:6px;align-items:center}
+.service-status-row:has(.target-observation) + .service-status-row{border-top:1px solid var(--border)}
+@media(max-width:600px){
+  .target-observation,.environment-detail{font-size:13px}
+  .service-status-row:has(.target-observation) .service-name{font-size:14px}
+}
+
+/* Full observations need a full-width column inside each footprint card. */
+.environment-card:has(.target-observation){
+  grid-template-columns:minmax(0,1fr);align-content:start;gap:14px
+}
+.environment-card:has(.target-observation) .service-list{
+  margin:0;padding:14px 0 0;border-left:0;border-top:1px solid var(--border)
+}
+.environment-card:has(.target-observation) .service-name{font-size:14px}
+.environment-card:has(.target-observation) .status-badge{font-size:10px}
+.environment-card:has(.target-observation) .service-list>strong{font-size:11px}
+.environment-card:has(.target-observation) .platform-detail small{font-size:12px}
+.environment-card:has(.target-observation) .platform-detail strong{font-size:13px}
