@@ -12,7 +12,7 @@ The PWA does not:
 - own continuous monitoring or alert processing;
 - contain server credentials or private keys.
 
-The PWA checks API liveness independently of monitoring. The current project includes the UI shell, monitored-environment catalogue and monitoring snapshot contract. Live monitoring data, authentication, WebSocket updates and push delivery remain pending.
+The PWA checks API liveness independently of monitoring. The current project includes the UI shell, monitored-environment catalogue and monitoring snapshot contract. The local MVP adds GitHub sign-in and one authenticated snapshot. GitHub Device Flow has been validated in the lab. WebSocket updates and push delivery remain pending.
 
 ## Requirements
 
@@ -47,6 +47,12 @@ The Pages workflow builds this project and deploys the `dist/` directory. The pr
 
 The workflow validates pull requests and deploys after changes reach `main`.
 
+## Local MVP-02
+
+Use **Sign in with GitHub** and enter the displayed code only on the official GitHub device page. Only the approved GitHub account can receive a session. The client polls while visible, refreshes immediately after sign-in and on return, and cancels obsolete reads. Signing out clears private state. Offline support covers static assets only. No OAuth secrets belong in this project.
+
+The [monitoring contract](docs/MONITORING_CONTRACT.md) covers 13 rows in four environments. Build the backend workspace first to provide the test fixtures. Run `node --test scripts/monitoring-client.test.mjs` with Node 26 for simulated REST and session tests. The normal build still runs the icon preparation script.
+
 ## Backend configuration
 
 Set the repository Actions variable `VITE_API_BASE_URL` to `https://it-notifier-api.degsterin.workers.dev`. The PWA accepts that exact origin with an optional trailing slash. A change of origin requires a matching change to `src/services/use-api-liveness.ts` and a new Pages build. Restarting the Cloudflare Tunnel connector requires neither. See the [runbook](../../docs/CLOUDFLARE-TUNNEL.md).
@@ -57,7 +63,7 @@ The public route must contain no private data. CORS limits browser access and do
 
 Vite embeds this value into the public frontend bundle. It must contain only the API base URL. Never place credentials, API tokens, private keys or other secrets in `VITE_*` variables.
 
-The backend must allow the exact CORS origin:
+The Cloudflare Worker alone emits public CORS for the exact origin below.
 
 `https://degsterin.github.io`
 

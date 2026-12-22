@@ -7,7 +7,13 @@ The project also serves as a practical infrastructure automation and full-stack 
 > [!IMPORTANT]
 > **PostgreSQL 18 on WSL 2 is the only application database.** The backend API and Worker will use it for all IT-Notifier application data. MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are independent monitoring targets only. The backend will consume Prometheus/Grafana monitoring APIs and will not connect directly to those three databases.
 >
-> **The PWA checks the real API at `GET /health/live`.** An Online indicator confirms that Fastify answered through Cloudflare Tunnel. The 13 service entries still show `UNKNOWN` until monitoring snapshots are available. Application persistence, authentication, real-time updates and notification delivery remain separate milestones.
+> **The PWA checks the real API at `GET /health/live`.** An Online indicator confirms that Fastify answered through Cloudflare Tunnel. The 13 service entries still show `UNKNOWN` until monitoring snapshots are available. Sign in with GitHub to request the private V2 snapshot.
+
+## MVP-02 operational status
+
+The independent Node.js Worker evaluates 13 services across Docker Desktop, Hyper-V, Windows and WSL 2. Fastify reads a consistent PostgreSQL snapshot and serves the authenticated V2 projection through the Cloudflare Worker. The PWA shows direct coverage, current states, observation times and source availability. Ten checks have a direct method. MySQL, MongoDB and SQL Server remain UNKNOWN pending verified database signals. Host health is assessed separately. See the [coverage matrix](docs/BACKEND.md#local-mvp-02).
+
+**Partial activation, 22 December 2026.** The Worker persists real observations in the dedicated PostgreSQL schema `it_notifier`. The API, restricted Cloudflare routes and private ingress are running. The local PWA build completed GitHub Device Flow, loaded an authenticated snapshot and signed out. Verify the Pages deployment separately. See [backend](backend/README.md), [security](docs/MVP-01-SECURITY.md), [migration set](backend/migrations/README.md), [REST contract](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) and [operational gates](docs/OPERATIONS.md).
 
 **Repository:** https://github.com/DegsTerin/IT-Notifier  
 **Published PWA:** https://degsterin.github.io/IT-Notifier/
@@ -124,15 +130,15 @@ This is the approved target, not a statement that every component is deployed.
 | Component | Responsibility | State |
 |---|---|---|
 | GitHub Pages | Host the static PWA build. | Implemented |
-| React PWA | Display operating-system, service, system, application, API and database status, status changes and related notifications. | Published with API liveness only |
+| React PWA | Display operating-system, service, system, application, API and database status, status changes and related notifications. | Device sign-in and authenticated monitoring |
 | Prometheus | Collect supporting health signals and evaluate existing status rules. | Existing lab |
 | Grafana | Existing monitoring source and separate operator dashboard platform. | Existing lab |
 | Loki | Existing Grafana alert-state history source. | Existing lab |
 | Ansible | Configure Linux and Windows hosts, services, exporters and monitoring. | Existing automation |
-| Fastify API | Answer the liveness check. Authenticated business routes are planned. | Liveness only |
-| Node.js Worker | Evaluate operating-system, service, system, application, API and database status, and process status changes independently of clients. | Approved; not implemented |
-| PostgreSQL application store | Persist incidents, transitions, preferences and notification work. | Planned for application; database migration is separate |
-| Cloudflare Tunnel | Connect a private HTTP VPC Service to Fastify over outbound QUIC. | Active for liveness |
+| Fastify API | Serve liveness, device sign-in, logout and authenticated V2 snapshots. | Running |
+| Node.js Worker | Evaluate operating-system, service, system, application, API and database status, and process status changes independently of clients. | Running for the 13 registered services |
+| PostgreSQL application store | Persist incidents, transitions, preferences and notification work. | Current monitoring state is persisted. Incident history is pending. |
+| Cloudflare Tunnel | Connect a private HTTP VPC Service to Fastify over outbound QUIC. | Active for the five allow-listed routes |
 | Terraform Hyper-V provider | Discover and later manage approved Hyper-V resources. | Proposed in open PR #69; live validation pending |
 
 ### 3.3. Monitoring and application flow
@@ -157,7 +163,7 @@ The detailed inventory, version notes and implementation states are maintained i
 |---|---|---|
 | Frontend | HTML5, CSS3, JavaScript, TypeScript, React 19, Vite 6, vite-plugin-pwa | PWA shell implemented |
 | PWA | Web App Manifest, Service Worker, Workbox precaching, responsive layout | Shell implemented; notification delivery pending |
-| Backend | Node.js, TypeScript, Fastify | Liveness available. Monitoring API and WebSocket delivery pending |
+| Backend | Node.js, TypeScript, Fastify | Monitoring API active. WebSocket delivery pending |
 | Data | PostgreSQL 18, MySQL 8.4, MongoDB, Microsoft SQL Server | PostgreSQL is the only application database; the other engines are monitoring-only targets |
 | Monitoring | Prometheus, PromQL, Grafana, Loki | Existing lab |
 | Exporters | Node Exporter, Windows Exporter, PostgreSQL Exporter, MySQL Exporter | Existing/configured in lab |
@@ -388,7 +394,7 @@ Git, GitHub branches, commits and Pull Requests are used for version control and
 2. Keep SSH host-key verification enabled.
 3. Prefer least privilege and read-only monitoring credentials.
 4. Do not expose database, monitoring, exporter, Docker or SSH ports publicly.
-5. Expose only the exact liveness check through the Cloudflare Worker.
+5. Expose only the five allow-listed REST routes through the Cloudflare Worker.
 6. Require authentication and per-operation authorisation before exposing any application data or actions.
 7. Treat every `VITE_*` value as public.
 8. Keep read-only discovery separate from state-changing automation.
@@ -446,7 +452,7 @@ Set the Actions repository variable `VITE_API_BASE_URL` to `https://it-notifier-
 └── web/ITNotifier.Web/             # Active React + TypeScript PWA
 ```
 
-The Fastify implementation currently lives on [the backend branch](https://github.com/DegsTerin/IT-Notifier/tree/feat/backend-phase-2/backend). The launcher in `ops/cloudflare/` requires its compiled API.
+The [backend workspace](backend/README.md) includes the Phase 2 baseline and local MVP-02 extensions. The published launcher still uses the Phase 2 build.
 
 ## 16. Documentation index
 
@@ -482,12 +488,12 @@ The Fastify implementation currently lives on [the backend branch](https://githu
 | Mobile installation | Manually validated | iPhone 12 Home Screen installation and icon checked |
 | Monitoring lab | Existing | Prometheus, Grafana, Loki and exporters |
 | Ansible automation | Existing | Playbooks, roles and read-only audits |
-| Monitoring API integration | Pending | Contract exists; live backend consumption is not complete |
-| Node.js API | Partial | Fastify liveness only |
-| Monitoring Worker | Planned | Must run independently of clients |
-| PostgreSQL app persistence | Planned | Requires schema, migrations and application integration |
+| Monitoring API integration | Validated in the lab | Authenticated four-environment snapshot |
+| Node.js API | Running | Fastify health, authentication and monitoring |
+| Monitoring Worker | Running | Polls independently of clients |
+| PostgreSQL app persistence | Running | Three monitoring tables in the dedicated schema |
 | Cloudflare Tunnel | Configured | Persistent connector and workers.dev origin |
-| API authentication | Pending | Required for application data and actions |
+| API authentication | Validated in the lab | GitHub Device Flow with an account allow-list |
 | WebSocket | Planned | Must be tested end to end |
 | Web Push and sound notification workflow | Pending | Platform-specific support and delivery need validation |
 | PostgreSQL/MySQL relocation | Restore and structural validation complete | Original services stopped; packages/data retained. Application schema and backend cutover pending |

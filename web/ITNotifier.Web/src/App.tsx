@@ -1,7 +1,9 @@
+import { useMonitoring } from './services/use-monitoring';
+import { verificationUri } from './services/monitoring-client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useApiLiveness } from './services/use-api-liveness';
 import { buildEnvironmentCards, statusTone } from './services/monitoring-adapter';
-import type { EnvironmentCardModel, MonitoringSnapshot } from './types/monitoring';
+import type { EnvironmentCardModel } from './types/monitoring';
 
 type Page = 'overview' | 'alerts' | 'history' | 'sources' | 'settings';
 type Theme = 'system' | 'light' | 'dark';
@@ -100,12 +102,30 @@ function EnvironmentCard({ environment }: { environment: EnvironmentCardModel })
       <strong>SERVICES</strong>
       <div className="service-status-list">
         {environment.services.map(service => (
-          <div className="service-status-row" key={service.id ?? service.name} data-service-id={service.id ?? service.name}>
+          <div className="service-status-row" key={service.id} data-service-id={service.id}>
             <span className="service-name" title={service.detail ?? undefined}>
               {service.brandIcon && <img className="service-brand" src={`${import.meta.env.BASE_URL}brands/${service.brandIcon}.svg`} alt="" aria-hidden="true" />}
               <span>{service.name}</span>
             </span>
             <Status label={service.status} tone={statusTone(service.status)} />
+            {service.targetType && <small className="target-observation">
+              <span>{service.coverage === 'DIRECT' ? 'Direct' : 'Indirect only'} &middot; {service.freshness === 'CURRENT'
+                ? 'Current' : service.freshness === 'STALE' ? 'Expired' : 'No current signal'}. </span>
+              {service.detail && <span>{service.detail}. </span>}
+              {!service.observedAt && service.checkedAt && <>Checked <time dateTime={service.checkedAt}>
+                {new Date(service.checkedAt).toLocaleTimeString()}</time></>}
+              {service.freshness === 'STALE' && <strong>Stale data. </strong>}
+              {service.status === 'UNKNOWN' && service.lastKnownStatus && <span>Last known {service.lastKnownStatus}. </span>}
+              {service.observedAt && <>Observed <time dateTime={service.observedAt}>
+                {new Date(service.observedAt).toLocaleString()}</time>. </>}
+              {service.freshness === 'CURRENT' && service.observedAt && service.checkedAt && (() => {
+                const limit = new Date(Math.min(
+                  Date.parse(service.observedAt) + (service.targetType === 'api' ? 45_000 : 75_000),
+                  Date.parse(service.checkedAt) + 45_000,
+                ));
+                return <>Valid until <time dateTime={limit.toISOString()}>{limit.toLocaleTimeString()}</time>.</>;
+              })()}
+            </small>}
           </div>
         ))}
       </div>
@@ -127,8 +147,13 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('it-notifier-theme') as Theme) || 'system');
   const api = useApiLiveness();
-  // Backend integration point: supply the latest MonitoringSnapshot here when the API is available.
-  const monitoringSnapshot: MonitoringSnapshot | null = null;
+  const monitoring = useMonitoring();
+  const monitoringSnapshot = monitoring.snapshot ?? null;
+  const source = monitoringSnapshot?.sources.find(s => s.id === 'prometheus');
+  const services = monitoringSnapshot?.environments.flatMap(env => env.services) ?? [];
+  const count = (state: string) => services.filter(row => row.status === state).length;
+  const direct = services.filter(row => row.coverage === 'DIRECT').length;
+  const availability = source?.availability ?? 'UNKNOWN';
   const environmentCards = [...buildEnvironmentCards(monitoringSnapshot)].sort((left, right) =>
     left.platform.localeCompare(right.platform, 'en-GB', { sensitivity: 'base' }),
   );
@@ -169,7 +194,9 @@ export default function App() {
       </div>
       <section className="overall-health" aria-label="Overall infrastructure health">
         <div className="telemetry-art" aria-hidden="true"><svg viewBox="0 0 280 60"><path d="M0 46h48l30-16h44l32-20h110M32 58h50l30-16h62l32-18h74" /><circle cx="44" cy="42" r="3.5" /><circle cx="120" cy="25" r="3.5" /><circle cx="259" cy="6" r="3.5" /></svg></div>
-        <div className="health-copy"><span>OVERALL INFRASTRUCTURE HEALTH</span><strong>Monitoring status is unavailable</strong><small>Waiting for the first successful monitoring poll.</small></div>
+        <div className="health-copy"><span>OVERALL INFRASTRUCTURE HEALTH</span><strong>{
+          monitoringSnapshot ? 'Partial monitoring coverage' : 'Monitoring status is unavailable'
+        }</strong><small>{monitoringSnapshot ? `${direct}/${services.length} direct checks across four environments` : 'Waiting for the first successful monitoring poll.'}</small></div>
         <Status />
       </section>
       <div className="toolbar-controls" aria-label="Application controls">
@@ -179,7 +206,7 @@ export default function App() {
         <button
           className="toolbar-icon-button refresh-button"
           type="button"
-          onClick={api.refresh}
+          onClick={() => { api.refresh(); monitoring.refresh(); }}
           disabled={api.state === 'Unconfigured'}
           aria-label="Check API availability"
           title="Check API availability"
@@ -211,11 +238,35 @@ export default function App() {
         </header>
 
         {page === 'overview' && <div className="overview-page">
+          <section className="monitor-access" aria-label="Private monitoring">
+            <div>
+              <strong>{monitoring.phase === 'active' ? 'Service monitoring' : 'Private monitoring'}</strong>
+              <div role="status" aria-live="polite">
+                {monitoring.phase === 'signed-out' && !monitoring.message && 'Sign in to check all 13 services.'}
+                {monitoring.phase === 'authorising' && <span>Enter <code>{monitoring.code}</code> on GitHub, then return here.</span>}
+                {monitoring.phase === 'active' && source && <span>Prometheus {availability.toLowerCase()}
+                  {monitoringSnapshot?.checkedAt && <> &middot; Checked <time dateTime={monitoringSnapshot.checkedAt}>
+                    {new Date(monitoringSnapshot.checkedAt).toLocaleTimeString()}</time></>}
+                </span>}
+                {monitoring.message && <span> {monitoring.message}</span>}
+              </div>
+            </div>
+            <div className="monitor-actions">
+              {monitoring.phase === 'signed-out'
+                ? <button type="button" className="secondary-button" disabled={api.state === 'Unconfigured'} onClick={monitoring.start}>Sign in with GitHub</button>
+                : <>
+                  {monitoring.code && <a className="secondary-button" href={verificationUri} target="_blank" rel="noreferrer">Open GitHub</a>}
+                  <button type="button" className="secondary-button" onClick={monitoring.logout}>
+                    {monitoring.phase === 'active' ? 'Sign out' : 'Cancel'}
+                  </button>
+                </>}
+            </div>
+          </section>
           <section className="metrics-grid" aria-label="Infrastructure metrics">
-            <Metric label="ENVIRONMENTS ONLINE" value="—" caption="Prometheus target status unavailable" tone="healthy" />
-            <Metric label="ACTIVE ALERTS" value="—" caption="Waiting for backend data" tone="primary" />
-            <Metric label="CRITICAL" value="—" caption="Waiting for backend data" tone="critical" />
-            <Metric label="EVENTS TODAY" value="—" caption="History unavailable until backend connects" tone="information" />
+            <Metric label="DIRECT COVERAGE" value={source ? `${direct}/${services.length}` : '?'} caption="Across four environments" tone="primary" />
+            <Metric label="SERVICES UP" value={source ? String(count('UP')) : '?'} caption="Confirmed available" tone="healthy" />
+            <Metric label="SERVICES DOWN" value={source ? String(count('DOWN')) : '?'} caption="Confirmed unavailable" tone="critical" />
+            <Metric label="UNKNOWN" value={source ? String(count('UNKNOWN')) : '?'} caption={source ? `${count('DEGRADED')} degraded` : 'No monitoring data'} tone="information" />
           </section>
 
           <section className="footprint-section">
@@ -225,12 +276,12 @@ export default function App() {
                 <EnvironmentCard key={environment.id} environment={environment} />
               ))}
             </div>
-            <p className="footprint-note">Platform cards describe the configured lab topology. Node availability is evaluated through Prometheus and exporter metrics, not by direct host polling in this client.</p>
+            <p className="footprint-note">Coverage counts configured direct checks. Host health remains unknown until independently verified.</p>
           </section>
 
           <section className="activity-grid">
-            <DataPanel title="Active alerts" description="Currently firing alerts from Prometheus and Grafana" icon="alerts" emptyTitle="Alert data is unavailable." emptyDescription="Connect the backend to retrieve the current alert state." action={<button className="secondary-button" onClick={() => navigateToPage('alerts')}>View alerts <span>→</span></button>} />
-            <DataPanel title="Recent incident activity" description="Latest firing, escalation and recovery events" icon="clock" emptyTitle="Incident history is unavailable." emptyDescription="Connect the backend to retrieve recent firing, escalation and recovery events." action={<button className="secondary-button" onClick={() => navigateToPage('history')}>View history <span>→</span></button>} />
+            <DataPanel title="Active alerts" description="Currently firing alerts from Prometheus and Grafana" icon="alerts" emptyTitle="Alert data is unavailable." emptyDescription="Alert integration is pending." action={<button className="secondary-button" onClick={() => navigateToPage('alerts')}>View alerts <span>→</span></button>} />
+            <DataPanel title="Recent incident activity" description="Latest firing, escalation and recovery events" icon="clock" emptyTitle="Incident history is unavailable." emptyDescription="Incident history is not configured." action={<button className="secondary-button" onClick={() => navigateToPage('history')}>View history <span>→</span></button>} />
           </section>
         </div>}
 
@@ -238,21 +289,25 @@ export default function App() {
         {page === 'history' && <DataPanel title="Incident timeline" description="Firing, escalation and recovery events stored locally." icon="clock" emptyTitle="Incident history is unavailable." emptyDescription="Connect the backend to retrieve events from the local incident store." />}
 
         {page === 'sources' && <section className="sources-page">
-          <article className="detail-panel source-panel">
-            <header><div className="source-title"><span className="source-logo prometheus-logo"><SourceBrand source="prometheus" /></span><span><h2>Prometheus</h2><p>Metrics and alert evaluation</p></span></div><Status /></header>
-            <code>http://127.0.0.1:9090/</code>
-            <div className="source-description-row"><p>The metrics API has not completed a successful poll.</p><Status label="UNAVAILABLE" /></div>
-          </article>
-          <article className="detail-panel source-panel">
-            <header><div className="source-title"><span className="source-logo grafana-logo"><SourceBrand source="grafana" /></span><span><h2>Grafana Alertmanager</h2><p>Alert routing and incident state</p></span></div><Status /></header>
-            <code>http://127.0.0.1:3000/</code>
-            <div className="source-description-row"><p>The Alertmanager API has not completed a successful poll.</p><Status label="UNAVAILABLE" /></div>
-          </article>
+          {(['prometheus', 'prometheus-health', 'grafana-health'] as const).map(id => {
+            const item = monitoringSnapshot?.sources.find(s => s.id === id);
+            const state = item?.availability ?? 'UNKNOWN';
+            const grafana = id === 'grafana-health';
+            const brand = grafana ? 'grafana' : 'prometheus';
+            return <article className="detail-panel source-panel" key={id}>
+              <header><div className="source-title">
+                <span className={`source-logo ${brand}-logo`}><SourceBrand source={brand} /></span>
+                <span><h2>{grafana ? 'Grafana API' : id === 'prometheus' ? 'Prometheus' : 'Prometheus API'}</h2>
+                  <p>{id === 'prometheus' ? 'Target inventory' : 'Health check response'}</p></span>
+              </div><Status label={state} tone={state === 'AVAILABLE' ? 'healthy' : state === 'UNAVAILABLE' ? 'critical' : 'unknown'} /></header>
+              <div className="source-description-row"><p>{item?.lastSuccessAt
+                ? 'Last valid response ' + new Date(item.lastSuccessAt).toLocaleString()
+                : 'No successful poll available.'}</p></div>
+            </article>;
+          })}
           <article className="detail-panel polling-panel">
             <h2>Polling configuration</h2>
             <p>When configured, the browser checks the IT-Notifier API every 15 seconds while this page is visible. API availability is independent of database readiness and monitoring data.</p>
-            <p className="local-dashboard-note">The dashboard address is local to the device that opens this browser. On a mobile device, 127.0.0.1 refers to that mobile device.</p>
-            <a className="secondary-button dashboard-link" href="http://127.0.0.1:3000/" target="_blank" rel="noreferrer"><Icon name="arrow" size={15} />Open local Grafana dashboard</a>
           </article>
         </section>}
 
@@ -278,13 +333,18 @@ export default function App() {
         <section className="footer-section footer-apis" aria-label="Monitoring APIs">
           <h2 className="footer-section-title">MONITORING APIS</h2>
           <div className="footer-api-list">
-            <div className="footer-source"><SourceBrand source="prometheus" /><span className="source-indicator unknown" aria-hidden="true" /><span>Prometheus</span><small>Not connected</small></div>
-            <div className="footer-source"><SourceBrand source="grafana" /><span className="source-indicator unknown" aria-hidden="true" /><span>Grafana</span><small>Not connected</small></div>
+            {(['prometheus','grafana'] as const).map(brand => {
+              const check = services.find(row => row.id === brand + '-api');
+              return <div className="footer-source" key={brand}>
+                <SourceBrand source={brand} /><span className={'source-indicator ' + statusTone(check?.status ?? 'UNKNOWN')} aria-hidden="true" />
+                <span>{brand === 'prometheus' ? 'Prometheus' : 'Grafana'}</span><small>{check?.status ?? 'Not connected'}</small>
+              </div>;
+            })}
           </div>
         </section>
         <section className="footer-section footer-store" aria-label="Local incident store">
           <h2 className="footer-section-title">LOCAL INCIDENT STORE</h2>
-          <p>Waiting for backend connection.</p>
+          <p>Incident storage is not configured.</p>
         </section>
       </div>
       <div className="footer-bottom">

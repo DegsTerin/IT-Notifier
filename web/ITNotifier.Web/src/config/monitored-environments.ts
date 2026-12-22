@@ -1,12 +1,6 @@
 import type { MonitoredEnvironmentDefinition } from '../types/monitoring';
 
-/**
- * The expected local lab topology and the service rows shown by the WPF
- * Infrastructure footprint cards.
- *
- * Additional Prometheus services returned by the backend are retained by the
- * adapter, so this catalogue does not limit future custom monitoring jobs.
- */
+// Public catalogue. Snapshot V2 matches by environment and service ID only.
 export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] = [
   {
     id: 'ubuntu-hyperv',

@@ -1,0 +1,33 @@
+{
+  "name": "@it-notifier/infrastructure",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js"
+    },
+    "./artifact": {
+      "types": "./dist/artifact.d.ts",
+      "import": "./dist/artifact.js"
+    },
+    "./prometheus": {
+      "types": "./dist/prometheus.d.ts",
+      "import": "./dist/prometheus.js"
+    }
+  },
+  "dependencies": {
+    "pg": "8.23.1",
+    "@it-notifier/application": "0.0.0",
+    "@it-notifier/contracts": "0.0.0",
+    "@it-notifier/domain": "0.0.0"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}

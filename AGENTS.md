@@ -8,7 +8,7 @@
 **Document version:** 1.2.0<br>
 **Reference date:** 21 December 2026<br>
 **Language:** English (United Kingdom)  
-**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. It checks Fastify liveness through a Cloudflare Worker, Workers VPC and a persistent Cloudflare Tunnel. Monitoring data is still pending. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
+**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. It checks Fastify liveness through a Cloudflare Worker, Workers VPC and a persistent Cloudflare Tunnel. The independent Worker persists live observations. GitHub Device Flow, the authenticated V2 snapshot and logout were verified with the local PWA build. The local MVP-02 implementation covers four environments, ten direct methods and three indirect database checks. See docs/BACKEND.md for the approved selectors and docs/OPERATIONS.md for activation gates. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards, the PWA or backend.
 
@@ -147,7 +147,7 @@ Responsibilities:
 
 ## 3.4. Network path
 
-The PWA at `https://degsterin.github.io/IT-Notifier/` may fetch only `GET /health/live` from `https://it-notifier-api.degsterin.workers.dev`. The public Cloudflare Worker uses its private `API` binding to reach the `it-notifier-api` VPC Service through the managed Cloudflare Tunnel `it-notifier`. Keep the connector and Fastify listener in the same Linux network namespace. The listener binds only to `127.0.0.1:41827`.
+The PWA at `https://degsterin.github.io/IT-Notifier/` uses the five allow-listed [REST routes](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) including `GET /health/live` from `https://it-notifier-api.degsterin.workers.dev`. The public Cloudflare Worker uses its private `API` binding to reach the `it-notifier-api` VPC Service through the managed Cloudflare Tunnel `it-notifier`. Keep the connector and Fastify listener in the same Linux network namespace. The allow-listed ingress binds only to `127.0.0.1:41827` and forwards fixed paths to Fastify on loopback port 41828. See docs/OPERATIONS.md for the installed state.
 
 Keep the named tunnel private. Do not add public hostname routes, inbound port forwarding or wildcard proxies. Use the `cf` CLI for administration and keep connector tokens outside the repository. Restarting the connector leaves the Worker URL unchanged. Follow [the runbook](docs/CLOUDFLARE-TUNNEL.md) for deployment and recovery.
 

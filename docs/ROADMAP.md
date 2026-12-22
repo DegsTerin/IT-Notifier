@@ -3,6 +3,26 @@
 **Status:** migration plan. Items are not complete merely because they are documented.  
 **Reference date:** 21 December 2026.
 
+## MVP-02 four-environment delivery
+
+- [x] Implement the local V2 projection, 13 service mappings, ten direct methods and three explicit indirect checks.
+- [x] Prepare migrations 004 to 006 for manual review.
+- [ ] Confirm Docker and Hyper-V collection and investigate the MSSQL collector under separate authority.
+- [ ] Establish direct MySQL, MongoDB and SQL Server signals and verify 13/13 with real observations.
+- [ ] Complete the [operational gates](OPERATIONS.md) and confirm desktop and installed iPhone behaviour.
+
+## MVP-01 vertical delivery
+
+- [x] Prepare isolated backend and frontend sources, three migration files and offline contract tests.
+- [x] Implement the first WSL 2 Linux Exporter poll, authenticated REST snapshot, edge policy and PWA display locally.
+- [x] Approve the namespace, roles, transport, local release, local grants and database migrations 001 to 006.
+- [x] Complete GitHub Device Flow with a dedicated OAuth application and verify a real authenticated V2 request.
+- [x] Register the OAuth application and approve private runtime activation.
+- [ ] Validate a real persisted observation, publish through the protected workflow and check the installed iPhone PWA.
+- [ ] Record a real failure and recovery under a separate operational decision.
+
+The following phases describe wider product work. Local implementation does not close their operational exit criteria.
+
 ## Guiding rules
 
 1. The PWA is the only planned client.
@@ -52,7 +72,7 @@
 - [ ] Create Fastify API and separate Worker applications.
 - [ ] Create shared contracts, domain, application and infrastructure packages.
 - [ ] Configure runtime environment validation and structured logging.
-- [ ] Create PostgreSQL development service and versioned SQL migrations.
+- [ ] Validate the prepared migrations under separate approval on the designated existing PostgreSQL service.
 - [ ] Prepare the initial persistence model for monitoring sources, environments and registered targets.
 - [ ] Add health and readiness endpoints.
 - [ ] Add unit and integration test workflows.

@@ -2,6 +2,18 @@
 
 The [GitHub Pages PWA](https://degsterin.github.io/IT-Notifier/) checks the running Fastify API through a persistent, remotely managed Cloudflare Tunnel. The public HTTPS address belongs to a Cloudflare Worker. It stays the same when the connector restarts. There is no public hostname on the tunnel itself.
 
+## MVP-02 private ingress and restricted edge
+
+The deployed [edge module](../ops/cloudflare/worker/index.js) supports the [restricted routes with V2 snapshots](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md). **Do not deploy this checkout as a routine connector restart.** The Tunnel and its private VPC destination are unchanged. Fastify holds the OAuth client ID privately and checks the GitHub user ID before issuing a session.
+
+The Cloudflare Worker alone emits public CORS for `https://degsterin.github.io`. OPTIONS validates the exact route, method and requested headers locally. Only Authorization and Content-Type are permitted for preflight. No credentialed CORS, wildcard, caller cookies, query strings, arbitrary destinations or readiness routes. Fastify independently checks the origin and bearer authority. The internal liveness-only launcher in this tree no longer emits CORS.
+
+The edge forwards GET liveness and authorised snapshot reads plus POST start, poll and logout to fixed paths through the existing API binding. It rejects redirects, bounds the private request at 4.2 seconds, counts streamed response bytes and returns only the expected fields. Limits are 256 bytes for liveness, 1 KiB for auth and 16 KiB for the snapshot. The public response is never cached.
+
+The edge and PWA share the [V2 validator](../ops/cloudflare/worker/snapshot.js). Package it with the edge entry point. It requires three sources, four environments and 13 unique scoped services. Release API, edge and client as compatible versions. A V1 payload is rejected. Neither health probe used by the monitoring Worker is a public route.
+
+The [private ingress](../ops/cloudflare/private-bridge.mjs) replaces the liveness-only launcher using a user-unit override. It checks the same routes and origin, permits no body and forwards only the required fields. Keep the managed tunnel private and unchanged. Follow [operational gates](OPERATIONS.md) before applying any command below.
+
 ## What is connected
 
 | Component | Configuration | Where to inspect it |
@@ -11,7 +23,8 @@ The [GitHub Pages PWA](https://degsterin.github.io/IT-Notifier/) checks the runn
 | Private HTTP binding | `API` / VPC Service `it-notifier-api` | [Workers VPC](https://dash.cloudflare.com/?to=/:account/workers/vpc) / VPC Services |
 | Cloudflare Tunnel | `it-notifier`, remotely managed | [Workers VPC / Tunnels](https://dash.cloudflare.com/?to=/:account/workers/vpc/tunnels) / **it-notifier** |
 | Connector | `it-notifier-tunnel.service`, outbound QUIC | WSL 2 user service and local diagnostics on `127.0.0.1:20245` |
-| Fastify | `it-notifier-live.service` | HTTP on `127.0.0.1:41827` in the same WSL distribution |
+| Private ingress | `it-notifier-live.service` | HTTP on `127.0.0.1:41827` in the same WSL distribution |
+| Fastify | `it-notifier-api.service` | HTTP on `127.0.0.1:41828`. Readiness stays here. |
 
 ```mermaid
 flowchart LR
@@ -20,14 +33,15 @@ flowchart LR
   Edge -->|API binding| VPC[Private HTTP VPC Service]
   VPC --> Tunnel[Cloudflare Tunnel]
   subgraph WSL[Ubuntu on WSL 2]
-    Connector[cloudflared] -->|Loopback HTTP| API[Fastify]
+    Connector[cloudflared] -->|Loopback HTTP| Bridge[Private ingress]
+    Bridge --> API[Fastify]
   end
   Tunnel -->|Request over existing QUIC connection| Connector
 ```
 
 Arrows show request flow. The connector initiates the connection to Cloudflare. It requires outbound UDP 7844 and working DNS. Do not open inbound router ports, publish an extra route on the tunnel or expose connector diagnostics.
 
-**Online** means Fastify returned the expected liveness result. The Node.js monitoring Worker, PostgreSQL, authentication, readiness, WebSocket, notifications and monitoring snapshots are outside this route. The public Cloudflare Worker only handles incoming liveness requests. The 13 catalogue entries can all remain `UNKNOWN` while the API is online.
+**Online** means Fastify returned the expected liveness result. The Node.js monitoring Worker, PostgreSQL, authentication, readiness, WebSocket, notifications and monitoring snapshots are outside this route. The public Worker permits only the five listed routes. The 13 catalogue entries can all remain `UNKNOWN` while the API is online.
 
 ## Verify the running installation
 
@@ -51,11 +65,11 @@ Expect HTTP 200 from the connector and both liveness checks. The public response
 |---|---|
 | Open the API address with `/health/live` directly in a tab without an Origin header | 403 |
 | Send another origin | 403 |
-| POST, different path, trailing slash or non-empty query | 404 |
+| POST to liveness, unlisted path, trailing slash or non-empty query | 404 |
 | Private request fails, times out or returns an unexpected response | 503, or a platform error if Cloudflare itself cannot serve the request |
 | Use **Check API availability** in the published PWA | The browser makes a new request and updates the indicator |
 
-Use browser developer tools to check the request URL and response. The PWA sends no credentials, rejects redirects, times out after five seconds and repeats the check 15 seconds after completion while visible. It also checks on returning to the tab. A missing or invalid base URL shows **Unconfigured**. Failed calls show **Unavailable**.
+Use browser developer tools to check the request URL and response. The liveness check sends no credentials, rejects redirects, times out after five seconds and repeats the check 15 seconds after completion while visible. It also checks on returning to the tab. A missing or invalid base URL shows **Unconfigured**. Failed calls show **Unavailable**.
 
 ## Rebuild or move the installation
 
@@ -87,7 +101,11 @@ if (!$s) {
 
 Use Ubuntu with systemd, a dedicated user and a verified [Cloudflare package](https://pkg.cloudflare.com/). The installed user unit expects the `cloudflared` executable under `~/.local/share/it-notifier/`. Install a verified binary there or adapt the local unit to the packaged executable. Keep the package patched. Automatic binary updates are disabled in the unit.
 
-Use the [backend revision used for this deployment](https://github.com/DegsTerin/IT-Notifier/tree/4b65fa5211d0e4a5dbbb42a1f60e7d78c44a3d3b/backend) in a separate checkout. The example unit expects `~/Projects/IT-Notifier-backend/backend`, Node.js 26.15.1 under nvm and the compiled `apps/api/dist/app.js`. On a fresh checkout use the backend's pinned npm version, `npm ci` and `npm run build` in that backend directory. Do not start the database-backed entry point.
+For V2, install the verified system services first. Install the bridge under `/opt/it-notifier/bin/private-bridge.mjs`. The user override sets `WorkingDirectory=/opt/it-notifier/bin`, resets `ExecStart=` and sets `ExecStart=/opt/it-notifier/bin/node /opt/it-notifier/bin/private-bridge.mjs`. Verify before switching the user listener. The connector retains its own unit and protected token.
+
+#### Historical liveness-only installation
+
+The following launcher instructions describe the previous baseline. Skip them for the V2 ingress. Use the [previous liveness revision](https://github.com/DegsTerin/IT-Notifier/tree/4b65fa5211d0e4a5dbbb42a1f60e7d78c44a3d3b/backend) in a separate checkout. The example unit expects `~/Projects/IT-Notifier-backend/backend`, Node.js 26.15.1 under nvm and the compiled `apps/api/dist/app.js`. On a fresh checkout use the backend's pinned npm version, `npm ci` and `npm run build` in that backend directory. Do not start the database-backed entry point.
 
 From the root of the checkout containing [ops/cloudflare](../ops/cloudflare/), install the [launcher](../ops/cloudflare/pages-live.mjs) and [user units](../ops/cloudflare/systemd/). Review the paths before installing. Use a fresh directory or back up customised units first.
 
@@ -142,7 +160,7 @@ The [Pages workflow](../.github/workflows/deploy-pwa.yml) embeds the value at bu
 ## Security and capacity
 
 - Both layers check the method, path and exact Pages origin. CORS covers the whole origin, including other projects on the same Pages host. A non-browser client can supply that header. Require authentication and authorisation before adding private data or actions.
-- The Worker constructs a fixed VPC request, forwards no caller credentials and accepts only a small JSON liveness response. Its private request timeout is 3.5 seconds. The launcher limits accepted requests to 240 per minute across all callers. An origin 429 becomes a public 503.
+- The Worker forwards only the origin and, for poll, logout and snapshot, the scoped bearer. The edge deadline is 4.2 seconds and the loopback deadline is 3.9 seconds. The launcher limits accepted requests to 240 per minute across all callers. Liveness errors become 503. Private rate limits return 429.
 - Keep PostgreSQL, readiness, Grafana, Loki, Prometheus, exporters, SSH, Docker and metrics inaccessible through the Worker. Do not add a catch-all proxy.
 - No domain purchase or paid upgrade is necessary for the current setup. [Workers Free](https://developers.cloudflare.com/workers/platform/pricing/) allows 100,000 requests per day and 10 ms CPU per invocation. One continuously visible tab can use roughly 5,760 scheduled requests per day, plus refreshes. Other requests count towards the account quota.
 - [Workers VPC is free during open beta](https://developers.cloudflare.com/workers-vpc/platform/pricing/). Review terms before production. Cloudflare recommends a custom domain or route for business-critical [Workers deployments](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/).
