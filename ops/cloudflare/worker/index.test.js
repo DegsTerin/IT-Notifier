@@ -35,7 +35,7 @@ test('denies readiness, unsupported requests and cross-origin probes without for
   let calls = 0;
   for (const [req, status] of [
     [request('/health/ready'),404], [request('/metrics'),404], [request('/health/live?x=1'),404],
-    [request(snap, 'POST'),404], [request(snap),401], [request(start, 'POST', { Origin: 'https://example.org' }),403],
+    [request(snap, 'POST'),404],  [request(start, 'POST', { Origin: 'https://example.org' }),403],
     [request('/health/live','GET',{ Origin: '' }),403], [request(snap + '/'),404],
   ]) {
     const result = await edge.fetch(req, local(() => calls++));
@@ -67,7 +67,7 @@ test('stream limits, redirects, upstream errors and malformed payloads fail clos
     Response.json({ error: 'private' }, { status: 500 }), new Response('x'.repeat(16385), {
       headers: { 'content-type': 'application/json', 'content-length': '1' },
     })]) {
-    const res = await edge.fetch(request(snap, 'GET', { Authorization }), local(() => response));
+    const res = await edge.fetch(request(snap), local(() => response));
     assert.equal(res.status, 503);
     assert.equal(res.headers.get('Cache-Control'), 'no-store');
     assert.doesNotMatch(await res.text(), /private/);
@@ -77,7 +77,7 @@ test('stream limits, redirects, upstream errors and malformed payloads fail clos
 });
 
 test('four environments cross the in-memory Worker, API, edge and PWA boundaries', async t => {
-  const { parseSnapshot } = await import('../../../web/ITNotifier.Web/src/services/monitoring-client.ts');
+  const { projectSnapshot } = await import('./snapshot.js');
   const { prometheus } = await import('../../../backend/packages/infrastructure/dist/prometheus.js');
   const { pollOnce } = await import('../../../backend/packages/application/dist/monitoring.js');
   const { buildApi } = await import('../../../backend/apps/api/dist/app.js');
@@ -119,18 +119,39 @@ test('four environments cross the in-memory Worker, API, edge and PWA boundaries
   const api = buildApi({ readinessProbe: async () => false,
     privateApi: { auth, snapshot: async () => stored } });
   const env = local(async (url, { method, headers }) => {
-    const result = await api.inject({ method, url: new URL(url).pathname, headers });
+    const path = new URL(url).pathname;
+    if (path === snap) {
+      assert.equal(headers.Authorization, undefined,
+        'public snapshot must not forward Authorization');
+    }
+    const result = await api.inject({ method, url: path, headers });
     assert.equal(result.headers['access-control-allow-origin'], undefined);
     return new Response(result.statusCode === 204 ? null : result.body, { status: result.statusCode, headers: result.headers });
   });
   try {
-    const device = await (await edge.fetch(request(start, 'POST'), env)).json();
+    const publicBeforeLogin = await edge.fetch(request(snap), env);
+      assert.equal(publicBeforeLogin.status, 200);
+      assert.equal(publicBeforeLogin.headers.get('Access-Control-Allow-Origin'), Origin);
+      const publicData = await publicBeforeLogin.json();
+      assert.equal(publicData.schemaVersion, 2);
+      assert.equal(publicData.environments.length, 4);
+      assert.equal(publicData.environments.flatMap(e => e.services).length, 13);
+      assert.equal(
+        (await edge.fetch(request('/api/v1/auth/device/poll', 'POST'), env)).status,
+        401,
+      );
+      assert.equal(
+        (await edge.fetch(request('/api/v1/auth/logout', 'POST'), env)).status,
+        401,
+      );
+
+      const device = await (await edge.fetch(request(start, 'POST'), env)).json();
     t.mock.timers.tick(5000);
     const login = await edge.fetch(request('/api/v1/auth/device/poll', 'POST',
       { Authorization: 'Bearer ' + device.transaction }), env);
     const { session } = await login.json();
     const headers = { Authorization: 'Bearer ' + session };
-    const res = await edge.fetch(request(snap, 'GET', headers), env);
+    const res = await edge.fetch(request(snap), env);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('Access-Control-Allow-Origin'), Origin);
     const data = await res.json();
@@ -151,17 +172,19 @@ test('four environments cross the in-memory Worker, API, edge and PWA boundaries
     ]) {
       const bad = structuredClone(data);
       tamper(bad);
-      assert.throws(() => parseSnapshot(bad));
-      const rejected = await edge.fetch(request(snap, 'GET', headers), local(() => Response.json(bad)));
+      assert.throws(() => projectSnapshot(bad));
+      const rejected = await edge.fetch(request(snap), local(() => Response.json(bad)));
       assert.equal(rejected.status, 503);
     }
-    assert.equal(parseSnapshot(data).environments[0].services[0].status, 'DOWN');
+    assert.equal(projectSnapshot(data).environments[0].services[0].status, 'DOWN');
     t.mock.timers.tick(40000);
-    const stale = await (await edge.fetch(request(snap, 'GET', headers), env)).json();
-    assert.equal(parseSnapshot(stale).environments[0].services[0].status, 'UNKNOWN');
+    const stale = await (await edge.fetch(request(snap), env)).json();
+    assert.equal(projectSnapshot(stale).environments[0].services[0].status, 'UNKNOWN');
     assert.equal(stale.sources[0].errorCode, 'WORKER_STALE');
     assert.equal((await edge.fetch(request('/api/v1/auth/logout', 'POST', headers), env)).status, 204);
-    assert.equal((await edge.fetch(request(snap, 'GET', headers), env)).status, 401);
+    const afterLogout = await edge.fetch(request(snap), env);
+      assert.equal(afterLogout.status, 200);
+      assert.equal(afterLogout.headers.get('Access-Control-Allow-Origin'), Origin);
     assert.equal(api.server.listening, false);
   } finally { await api.close(); }
 });
