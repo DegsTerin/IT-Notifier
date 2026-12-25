@@ -9,18 +9,24 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "predev": "node scripts/prepare-apple-touch-icon.mjs",
-    "prebuild": "node scripts/prepare-apple-touch-icon.mjs"
+    "prebuild": "node scripts/prepare-apple-touch-icon.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@testing-library/dom": "10.0.0",
+    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/react": "16.3.3",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "22.0.0",
     "typescript": "^5.7.3",
     "vite": "^6.0.0",
-    "vite-plugin-pwa": "^0.21.1"
+    "vite-plugin-pwa": "^0.21.1",
+    "vitest": "~4.1.1"
   }
 }

@@ -1,5 +1,4 @@
 import { useMonitoring } from './services/use-monitoring';
-import { verificationUri } from './services/monitoring-client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useApiLiveness } from './services/use-api-liveness';
 import { buildEnvironmentCards, statusTone } from './services/monitoring-adapter';
@@ -195,7 +194,7 @@ export default function App() {
       <section className="overall-health" aria-label="Overall infrastructure health">
         <div className="telemetry-art" aria-hidden="true"><svg viewBox="0 0 280 60"><path d="M0 46h48l30-16h44l32-20h110M32 58h50l30-16h62l32-18h74" /><circle cx="44" cy="42" r="3.5" /><circle cx="120" cy="25" r="3.5" /><circle cx="259" cy="6" r="3.5" /></svg></div>
         <div className="health-copy"><span>OVERALL INFRASTRUCTURE HEALTH</span><strong>{
-          monitoringSnapshot ? 'Partial monitoring coverage' : 'Monitoring status is unavailable'
+          monitoringSnapshot ? 'Monitoring coverage available' : 'Monitoring status is unavailable'
         }</strong><small>{monitoringSnapshot ? `${direct}/${services.length} direct checks across four environments` : 'Waiting for the first successful monitoring poll.'}</small></div>
         <Status />
       </section>
@@ -206,7 +205,7 @@ export default function App() {
         <button
           className="toolbar-icon-button refresh-button"
           type="button"
-          onClick={() => { api.refresh(); monitoring.refresh(); }}
+          onClick={() => { api.refresh(); void monitoring.load(); }}
           disabled={api.state === 'Unconfigured'}
           aria-label="Check API availability"
           title="Check API availability"
@@ -238,35 +237,22 @@ export default function App() {
         </header>
 
         {page === 'overview' && <div className="overview-page">
-          <section className="monitor-access" aria-label="Private monitoring">
+          <section className="monitor-access" aria-label="Public monitoring">
             <div>
-              <strong>{monitoring.phase === 'active' ? 'Service monitoring' : 'Private monitoring'}</strong>
+              <strong>Service monitoring</strong>
               <div role="status" aria-live="polite">
-                {monitoring.phase === 'signed-out' && !monitoring.message && 'Sign in to check all 13 services.'}
-                {monitoring.phase === 'authorising' && <span>Enter <code>{monitoring.code}</code> on GitHub, then return here.</span>}
-                {monitoring.phase === 'active' && source && <span>Prometheus {availability.toLowerCase()}
-                  {monitoringSnapshot?.checkedAt && <> &middot; Checked <time dateTime={monitoringSnapshot.checkedAt}>
-                    {new Date(monitoringSnapshot.checkedAt).toLocaleTimeString()}</time></>}
-                </span>}
-                {monitoring.message && <span> {monitoring.message}</span>}
+                {monitoringSnapshot ? `Prometheus ${availability.toLowerCase()}` : 'Loading monitoring data...'}
+                {monitoringSnapshot?.checkedAt && <> &middot; Checked <time dateTime={monitoringSnapshot.checkedAt}>
+                  {new Date(monitoringSnapshot.checkedAt).toLocaleTimeString()}</time></>}
+                {monitoring.error && <span> {monitoring.error}</span>}
               </div>
-            </div>
-            <div className="monitor-actions">
-              {monitoring.phase === 'signed-out'
-                ? <button type="button" className="secondary-button" disabled={api.state === 'Unconfigured'} onClick={monitoring.start}>Sign in with GitHub</button>
-                : <>
-                  {monitoring.code && <a className="secondary-button" href={verificationUri} target="_blank" rel="noreferrer">Open GitHub</a>}
-                  <button type="button" className="secondary-button" onClick={monitoring.logout}>
-                    {monitoring.phase === 'active' ? 'Sign out' : 'Cancel'}
-                  </button>
-                </>}
             </div>
           </section>
           <section className="metrics-grid" aria-label="Infrastructure metrics">
             <Metric label="DIRECT COVERAGE" value={source ? `${direct}/${services.length}` : '?'} caption="Across four environments" tone="primary" />
             <Metric label="SERVICES UP" value={source ? String(count('UP')) : '?'} caption="Confirmed available" tone="healthy" />
             <Metric label="SERVICES DOWN" value={source ? String(count('DOWN')) : '?'} caption="Confirmed unavailable" tone="critical" />
-            <Metric label="UNKNOWN" value={source ? String(count('UNKNOWN')) : '?'} caption={source ? `${count('DEGRADED')} degraded` : 'No monitoring data'} tone="information" />
+            <Metric label="UNKNOWN" value={source ? String(count('UNKNOWN')) : '?'} caption={source ? `${count('DEGRADED')} degraded` : 'Waiting for monitoring data'} tone="information" />
           </section>
 
           <section className="footprint-section">

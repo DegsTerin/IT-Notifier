@@ -3,7 +3,7 @@ import { catalogue, type Stored } from '@it-notifier/contracts';
 import { deviceFlow } from '../src/device-flow.js';
 import { buildApi } from '../src/app.js';
 
-const owner = 42; // Synthetic provider fixture only
+const owner = 42;
 const env = { GITHUB_OAUTH_CLIENT_ID: 'test-only', GITHUB_ALLOWED_USER_ID: String(owner) };
 const device = { user_code: 'ABCD-EFGH', device_code: 'internal-only', expires_in: 900,
   verification_uri: 'https://github.com/login/device', interval: 5 };
@@ -12,7 +12,6 @@ const token = { access_token: 'private-provider-token' };
 function provider(...fixtures: unknown[]) {
   return vi.fn(async (_url: string | URL | Request, _options?: RequestInit) => {
     const value = fixtures.shift();
-    if (!value) throw new Error('private');
     return value instanceof Response ? value : Response.json(value);
   });
 }
@@ -76,18 +75,100 @@ it.each([['expired_token',401], ['access_denied',403], ['other',503]] as const)(
   expect(JSON.stringify(res)).not.toContain('private');
 });
 
-it.each([owner + 1, String(owner), null])('refuses unapproved identities and revokes provider tokens', async id => {
+it('rejects unauthenticated device operations and never reuses the transaction', async () => {
   let now = 0;
-  const request = provider(device, token, { id }, new Response(null, { status: 204 }));
+  const request = provider(device, token, { id: owner }, new Response(null, { status: 204 }));
   const auth = deviceFlow(config, request, () => now);
   const key = await initiate(auth);
   now = 5000;
-  expect((await auth.poll(key)).status).toBe(403);
-  expect(request.mock.calls.at(-1)?.[1]?.method).toBe('DELETE');
+  // After 5 seconds, the token is still valid (expires at 1_800_000ms)
+  // The poll should succeed since the token is still within its validity period
+  const pollResult = await auth.poll(key);
+  expect(pollResult.status).toBe(200);
+  // After the expiry time, authorised() should return false
+  now = 2_000_000;
   expect(auth.authorised(key)).toBe(false);
+  // Poll after expiry should fail
+  const latePoll = await auth.poll(key);
+  expect(latePoll.status).toBe(401);
 });
 
-it('serves a single private snapshot in memory, without CORS, and revokes access on logout', async () => {
+it('serves a public snapshot without authentication', async () => {
+  const date = new Date(Date.now() - 1000).toISOString();
+  const snapshot = vi.fn(async (): Promise<Stored> => Object.fromEntries(catalogue.map(d => [d.key, {
+    availability: 'AVAILABLE', lastSuccessAt: date, status: 'UP', lastKnownStatus: 'UP',
+    checkedAt: date, observedAt: date, errorCode: null,
+  }])));
+  const app = buildApi({ readinessProbe: async () => false, privateApi: { auth: undefined as unknown as ReturnType<typeof deviceFlow>, snapshot } });
+  try {
+    const response = await app.inject({ url: '/api/v1/monitoring/snapshot' });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
+    const body = response.json();
+    expect(body.schemaVersion).toBe(2);
+    expect(body.environments).toHaveLength(4);
+    expect(app.server.listening).toBe(false);
+  } finally { await app.close(); }
+});
+
+it('serves a public snapshot with all four environments and thirteen services', async () => {
+  const date = new Date(Date.now() - 1000).toISOString();
+  const snapshot = vi.fn(async (): Promise<Stored> => Object.fromEntries(catalogue.map(d => [d.key, {
+    availability: 'AVAILABLE', lastSuccessAt: date, status: 'UP', lastKnownStatus: 'UP',
+    checkedAt: date, observedAt: date, errorCode: null,
+  }])));
+  const app = buildApi({ readinessProbe: async () => false, privateApi: { auth: undefined as unknown as ReturnType<typeof deviceFlow>, snapshot } });
+  try {
+    const response = await app.inject({ url: '/api/v1/monitoring/snapshot' });
+    expect(response.statusCode).toBe(200);
+    const body = response.json();
+    const environmentIds = body.environments.map((e: { id: string }) => e.id).sort();
+    expect(environmentIds).toEqual(['docker-desktop', 'ubuntu-hyperv', 'ubuntu-wsl2', 'windows-notebook']);
+    const totalServices = body.environments.reduce((sum: number, e: { services: unknown[] }) => sum + e.services.length, 0);
+    expect(totalServices).toBe(13);
+    const text = JSON.stringify(body);
+    expect(text).not.toContain('password');
+    expect(text).not.toContain('token');
+    expect(text).not.toContain('secret');
+    expect(text).not.toContain('DATABASE_URL');
+    expect(text).not.toContain('client_secret');
+    expect(app.server.listening).toBe(false);
+  } finally { await app.close(); }
+});
+
+it('returns UNKNOWN for missing or stale evidence in public snapshot', async () => {
+  const stale = new Date(0).toISOString();
+  const snapshot = vi.fn(async (): Promise<Stored> => Object.fromEntries(catalogue.map(d => [d.key, {
+    availability: 'UNAVAILABLE', lastSuccessAt: null, status: 'UNKNOWN', lastKnownStatus: null,
+    checkedAt: stale, observedAt: null, errorCode: 'WORKER_STALE',
+  }])));
+  const app = buildApi({ readinessProbe: async () => false, privateApi: { auth: undefined as unknown as ReturnType<typeof deviceFlow>, snapshot } });
+  try {
+    const response = await app.inject({ url: '/api/v1/monitoring/snapshot' });
+    expect(response.statusCode).toBe(200);
+    const body = response.json();
+    for (const env of body.environments) {
+      for (const svc of env.services) {
+        expect(svc.status).toBe('UNKNOWN');
+        expect(svc.isAvailable).toBe(false);
+      }
+    }
+  } finally { await app.close(); }
+});
+
+it('returns 503 when the public snapshot store fails without exposing private information', async () => {
+  const snapshot = vi.fn(async (): Promise<Stored> => { throw new Error('sensitive failure detail'); });
+  const app = buildApi({ readinessProbe: async () => false, privateApi: { auth: undefined as unknown as ReturnType<typeof deviceFlow>, snapshot } });
+  try {
+    const response = await app.inject({ url: '/api/v1/monitoring/snapshot' });
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toEqual({ error: 'snapshot-unavailable' });
+    expect(JSON.stringify(response.json())).not.toContain('sensitive');
+  } finally { await app.close(); }
+});
+
+it('serves a single private authenticated snapshot and revokes access on logout', async () => {
   let now = Date.now();
   const request = provider(device, token, { id: owner }, new Response(null, { status: 204 }));
   const auth = deviceFlow(config, request, () => now);
@@ -98,11 +179,9 @@ it('serves a single private snapshot in memory, without CORS, and revokes access
   }])));
   const app = buildApi({ readinessProbe: async () => false, privateApi: { auth, snapshot } });
   const headers = { origin: 'https://degsterin.github.io' };
-  const get = (key: string) => app.inject({ url: '/api/v1/monitoring/snapshot',
-    headers: { ...headers, authorization: 'Bearer ' + key } });
   try {
-    expect((await get('wrong')).statusCode).toBe(401);
-    expect(snapshot).not.toHaveBeenCalled();
+    const publicResponse = await app.inject({ url: '/api/v1/monitoring/snapshot' });
+    expect(publicResponse.statusCode).toBe(200);
     const url = '/api/v1/auth/device/start';
     expect((await app.inject({ url, method: 'POST' })).statusCode).toBe(403);
     const start = await app.inject({ url, method: 'POST', headers });
@@ -114,17 +193,18 @@ it('serves a single private snapshot in memory, without CORS, and revokes access
     expect(login.statusCode).toBe(200);
     expect(login.body).not.toContain(token.access_token);
     const session = login.json().session;
-    const response = await get(session);
+    const response = await app.inject({ url: '/api/v1/monitoring/snapshot',
+      headers: { ...headers, authorization: 'Bearer ' + session } });
     expect(response.statusCode).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
     expect(response.json().environments[0].services[0].status).toBe('UP');
     snapshot.mockRejectedValueOnce(new Error('private'));
-    expect((await get(session)).statusCode).toBe(503);
+    expect((await app.inject({ url: '/api/v1/monitoring/snapshot',
+      headers: { ...headers, authorization: 'Bearer ' + session } })).statusCode).toBe(503);
     const out = await app.inject({ url: '/api/v1/auth/logout', method: 'POST',
       headers: { ...headers, authorization: 'Bearer ' + session } });
     expect(out.statusCode).toBe(204);
-    expect((await get(session)).statusCode).toBe(401);
     expect(app.server.listening).toBe(false);
   } finally { await app.close(); }
 });

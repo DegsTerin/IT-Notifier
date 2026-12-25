@@ -1,7 +1,7 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-
 export default defineConfig(({ mode }) => ({
   base: mode === 'production' ? '/IT-Notifier/' : '/',
   plugins: [
@@ -51,4 +51,10 @@ export default defineConfig(({ mode }) => ({
       },
     }),
   ],
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/vitest.setup.ts',
+    globals: true,
+    include: ['src/__tests__/**/*.test.ts'],
+  },
 }));

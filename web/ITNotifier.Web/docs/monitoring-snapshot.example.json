@@ -1,41 +1,77 @@
 {
-  "schemaVersion": 1,
-  "checkedAt": "2026-12-04T17:00:00Z",
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T17:00:00.000Z",
+  "checkedAt": "2026-12-04T17:00:00.000Z",
+  "sources": [
+    {
+      "id": "prometheus",
+      "availability": "AVAILABLE",
+      "lastSuccessAt": "2026-12-04T17:00:00.000Z",
+      "errorCode": null
+    },
+    {
+      "id": "prometheus-health",
+      "availability": "AVAILABLE",
+      "lastSuccessAt": "2026-12-04T17:00:00.000Z",
+      "errorCode": null
+    },
+    {
+      "id": "grafana-health",
+      "availability": "AVAILABLE",
+      "lastSuccessAt": "2026-12-04T17:00:00.000Z",
+      "errorCode": null
+    }
+  ],
   "environments": [
     {
       "id": "ubuntu-hyperv",
       "monitorHost": "Ubuntu Server - Hyper-V",
       "status": "UNKNOWN",
-      "targetCount": 0,
-      "healthyTargetCount": 0,
-      "detail": "Waiting for backend configuration.",
+      "targetCount": 3,
+      "directCount": 3,
+      "healthyTargetCount": 3,
       "services": [
         {
           "id": "node-exporter",
           "name": "Linux Exporter",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
+          "targetType": "system_service",
+          "sourceId": "prometheus",
+          "coverage": "DIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
         },
         {
           "id": "mysql-exporter",
           "name": "MySQL Exporter",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
+          "targetType": "system_service",
+          "sourceId": "prometheus",
+          "coverage": "DIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
         },
         {
           "id": "mysql",
           "name": "MySQL",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
+          "targetType": "database",
+          "sourceId": "prometheus",
+          "coverage": "INDIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
         }
       ]
     },
@@ -43,54 +79,79 @@
       "id": "ubuntu-wsl2",
       "monitorHost": "Ubuntu 24.04 - WSL2",
       "status": "UNKNOWN",
-      "targetCount": 0,
-      "healthyTargetCount": 0,
-      "detail": "Waiting for backend configuration.",
+      "targetCount": 5,
+      "directCount": 5,
+      "healthyTargetCount": 5,
       "services": [
-        {
-          "id": "node-exporter",
-          "name": "Linux Exporter",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
-        },
-        {
-          "id": "prometheus-api",
-          "name": "Prometheus API",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
-        },
         {
           "id": "grafana-api",
           "name": "Grafana API",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
+          "targetType": "api",
+          "sourceId": "prometheus-health",
+          "coverage": "DIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
         },
         {
-          "id": "postgresql-exporter",
-          "name": "PostgreSQL Exporter",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
+          "id": "node-exporter",
+          "name": "Linux Exporter",
+          "targetType": "system_service",
+          "sourceId": "prometheus",
+          "coverage": "DIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
         },
         {
           "id": "postgresql",
           "name": "PostgreSQL",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
+          "targetType": "database",
+          "sourceId": "prometheus",
+          "coverage": "INDIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
+        },
+        {
+          "id": "postgresql-exporter",
+          "name": "PostgreSQL Exporter",
+          "targetType": "system_service",
+          "sourceId": "prometheus",
+          "coverage": "DIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
+        },
+        {
+          "id": "prometheus-api",
+          "name": "Prometheus API",
+          "targetType": "api",
+          "sourceId": "prometheus-health",
+          "coverage": "DIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
         }
       ]
     },
@@ -98,27 +159,37 @@
       "id": "windows-notebook",
       "monitorHost": "Windows 11 - Notebook",
       "status": "UNKNOWN",
-      "targetCount": 0,
-      "healthyTargetCount": 0,
-      "detail": "Waiting for backend configuration.",
+      "targetCount": 2,
+      "directCount": 2,
+      "healthyTargetCount": 2,
       "services": [
-        {
-          "id": "windows-exporter",
-          "name": "Windows Exporter",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
-        },
         {
           "id": "mssql-server",
           "name": "Microsoft SQL Server",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
+          "targetType": "database",
+          "sourceId": "prometheus",
+          "coverage": "INDIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
+        },
+        {
+          "id": "windows-exporter",
+          "name": "Windows Exporter",
+          "targetType": "system_service",
+          "sourceId": "prometheus",
+          "coverage": "DIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
         }
       ]
     },
@@ -126,36 +197,51 @@
       "id": "docker-desktop",
       "monitorHost": "Docker Desktop",
       "status": "UNKNOWN",
-      "targetCount": 0,
-      "healthyTargetCount": 0,
-      "detail": "Waiting for backend configuration.",
+      "targetCount": 3,
+      "directCount": 3,
+      "healthyTargetCount": 3,
       "services": [
         {
           "id": "docker-engine",
           "name": "Docker Engine Metrics",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
+          "targetType": "system_service",
+          "sourceId": "prometheus",
+          "coverage": "DIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
         },
         {
           "id": "mongodb-exporter",
           "name": "MongoDB Exporter",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
+          "targetType": "system_service",
+          "sourceId": "prometheus",
+          "coverage": "DIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
         },
         {
           "id": "mongodb",
           "name": "MongoDB",
-          "status": "UNKNOWN",
-          "targetCount": 0,
-          "healthyTargetCount": 0,
-          "isAvailable": false,
-          "detail": "Waiting for backend configuration."
+          "targetType": "database",
+          "sourceId": "prometheus",
+          "coverage": "INDIRECT",
+          "status": "UP",
+          "lastKnownStatus": "UP",
+          "isAvailable": true,
+          "observedAt": "2026-12-04T17:00:00.000Z",
+          "checkedAt": "2026-12-04T17:00:00.000Z",
+          "freshness": "CURRENT",
+          "errorCode": null
         }
       ]
     }
