@@ -229,7 +229,26 @@ export default function App() {
 
       <main className="main-content">
         <header className="page-heading">
-          <div><h1>{pages[page].title}</h1><p>{pages[page].subtitle}</p></div>
+          <div>
+            <h1>{pages[page].title}</h1>
+            <p>{pages[page].subtitle}</p>
+            {page === 'overview' && (
+              <div className="prometheus-status" role="status" aria-label="Prometheus monitoring" aria-live="polite">
+                {monitoringSnapshot ? (
+                  <span className="prometheus-availability">
+                    <span className={`source-indicator ${availability === 'AVAILABLE' ? 'healthy' : availability === 'UNAVAILABLE' ? 'critical' : 'unknown'}`} aria-hidden="true" />
+                    Prometheus {availability.charAt(0) + availability.slice(1).toLowerCase()}
+                  </span>
+                ) : 'Loading monitoring data...'}
+                {monitoringSnapshot?.checkedAt && (
+                  <span className="prometheus-checked">
+                    &middot; Checked <time dateTime={monitoringSnapshot.checkedAt}>{new Date(monitoringSnapshot.checkedAt).toLocaleTimeString()}</time>
+                  </span>
+                )}
+                {monitoring.error && <span>{monitoring.error}</span>}
+              </div>
+            )}
+          </div>
           <div className="last-refresh">
             <span className="api-liveness" data-state={api.state} role="status">API {api.state}</span>
             {api.checkedAt && <time dateTime={api.checkedAt.toISOString()}>Checked {api.checkedAt.toLocaleTimeString()}</time>}
@@ -237,17 +256,6 @@ export default function App() {
         </header>
 
         {page === 'overview' && <div className="overview-page">
-          <section className="monitor-access" aria-label="Public monitoring">
-            <div>
-              <strong>Service monitoring</strong>
-              <div role="status" aria-live="polite">
-                {monitoringSnapshot ? `Prometheus ${availability.toLowerCase()}` : 'Loading monitoring data...'}
-                {monitoringSnapshot?.checkedAt && <> &middot; Checked <time dateTime={monitoringSnapshot.checkedAt}>
-                  {new Date(monitoringSnapshot.checkedAt).toLocaleTimeString()}</time></>}
-                {monitoring.error && <span> {monitoring.error}</span>}
-              </div>
-            </div>
-          </section>
           <section className="metrics-grid" aria-label="Infrastructure metrics">
             <Metric label="DIRECT COVERAGE" value={source ? `${direct}/${services.length}` : '?'} caption="Across four environments" tone="primary" />
             <Metric label="SERVICES UP" value={source ? String(count('UP')) : '?'} caption="Confirmed available" tone="healthy" />

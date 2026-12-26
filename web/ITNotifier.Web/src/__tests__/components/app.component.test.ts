@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from '../../App';
 
 // jsdom exposes an unavailable localStorage getter that shadows the real one.
@@ -8,6 +8,16 @@ declare const jsdom: { window: Pick<Window, 'localStorage'> };
 
 vi.stubGlobal('fetch', vi.fn());
 const mockFetch = vi.mocked(fetch);
+
+function monitoringResponse(availability: 'AVAILABLE' | 'UNAVAILABLE' | 'UNKNOWN', checkedAt: string | null) {
+  return Response.json({
+    schemaVersion: 2,
+    generatedAt: '2026-12-04T17:00:00Z',
+    checkedAt,
+    sources: [{ id: 'prometheus', availability, lastSuccessAt: null, errorCode: null }],
+    environments: [],
+  });
+}
 
 describe('App component', () => {
   beforeEach(() => {
@@ -98,11 +108,7 @@ describe('App component', () => {
   });
 
   it('displays all four environments', async () => {
-    render(createElement(App));
-    // The four environments are present in the monitor-access section
-    const monitorAccess = screen.getByText(/Service monitoring/);
-    expect(monitorAccess).toBeInTheDocument();
-    // Each environment has a status indicator
+    await act(async () => { render(createElement(App)); });
     const envNames = [
       'Hyper-V',
       'WSL 2',
@@ -131,24 +137,73 @@ describe('App component', () => {
 
   it('handles API failure without exposing private information', async () => {
     mockFetch.mockRejectedValueOnce(new Error('sensitive internal error'));
-    render(createElement(App));
-    // The loading text appears in the status div within monitor-access
-    const statusText = screen.getByText(/Loading monitoring data/);
-    expect(statusText).toBeInTheDocument();
+    await act(async () => { render(createElement(App)); });
+    const status = screen.getByRole('status', { name: 'Prometheus monitoring' });
+    expect(status).toHaveTextContent('Loading monitoring data...');
     // Check that error text doesn't leak
     expect(screen.queryByText('sensitive internal error')).not.toBeInTheDocument();
     expect(screen.queryByText('DATABASE_URL')).not.toBeInTheDocument();
     expect(screen.queryByText('token')).not.toBeInTheDocument();
   });
 
-  it('shows Prometheus availability in the monitor-access status region', async () => {
+  it.each([
+    ['AVAILABLE', 'Available'],
+    ['UNAVAILABLE', 'Unavailable'],
+    ['UNKNOWN', 'Unknown'],
+  ] as const)('shows Prometheus %s and the snapshot check time in the overview header', async (state, label) => {
+    const checkedAt = '2026-12-04T21:32:25Z';
+    mockFetch.mockResolvedValueOnce(monitoringResponse(state, checkedAt));
     render(createElement(App));
-    await screen.findByRole('heading', { level: 1, name: 'Infrastructure overview' });
-    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
-    // The loading text is replaced by Prometheus monitoring status after data loads
+
+    const header = screen.getByRole('heading', { name: 'Infrastructure overview' }).closest('header');
+    const status = screen.getByRole('status', { name: 'Prometheus monitoring' });
+    expect(header).toContainElement(status);
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    await waitFor(() => expect(status).toHaveTextContent(`Prometheus ${label}`));
+    expect(status).toHaveTextContent(`\u00b7 Checked ${new Date(checkedAt).toLocaleTimeString()}`);
+    expect(status.querySelector('time')).toHaveAttribute('datetime', checkedAt);
     expect(screen.queryByText(/Loading monitoring data/)).not.toBeInTheDocument();
-    const prometheusElements = screen.getAllByText(/Prometheus/);
-    expect(prometheusElements.length).toBeGreaterThan(0);
+    expect(screen.queryByText('Service monitoring')).not.toBeInTheDocument();
+  });
+
+  it('omits the separator and check time when the snapshot has no timestamp', async () => {
+    mockFetch.mockResolvedValueOnce(monitoringResponse('AVAILABLE', null));
+    render(createElement(App));
+    const status = screen.getByRole('status', { name: 'Prometheus monitoring' });
+    await waitFor(() => expect(status).toHaveTextContent(/^Prometheus Available$/));
+    expect(status.querySelector('time')).toBeNull();
+  });
+
+  it('updates the Prometheus status and check time on the next snapshot poll', async () => {
+    vi.useFakeTimers();
+    try {
+      const first = '2026-12-04T21:32:25Z';
+      const next = '2026-12-04T21:32:40Z';
+      mockFetch.mockResolvedValueOnce(monitoringResponse('AVAILABLE', first))
+        .mockResolvedValueOnce(monitoringResponse('UNAVAILABLE', next));
+      await act(async () => { render(createElement(App)); });
+      const status = screen.getByRole('status', { name: 'Prometheus monitoring' });
+      expect(status).toHaveTextContent('Prometheus Available');
+      expect(status.querySelector('time')).toHaveAttribute('datetime', first);
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(status).toHaveTextContent('Prometheus Unavailable');
+      expect(status.querySelector('time')).toHaveAttribute('datetime', next);
+      expect(status).toHaveTextContent(new Date(next).toLocaleTimeString());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps API liveness visible when leaving the overview hides the Prometheus status', async () => {
+    render(createElement(App));
+    await screen.findByText(/Prometheus Unknown/);
+    const api = screen.getByText(/^API /);
+    expect(api).toHaveAttribute('role', 'status');
+    fireEvent.click(screen.getByRole('button', { name: /View alerts/ }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Active alerts' })).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Prometheus monitoring' })).not.toBeInTheDocument();
+    expect(api).toBeVisible();
   });
 
   it('renders four environment cards with status badges', async () => {
