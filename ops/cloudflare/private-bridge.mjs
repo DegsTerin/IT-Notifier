@@ -21,7 +21,9 @@ export async function relay(req, res) {
   if (performance.now() - start >= 60000) { start = performance.now(); requests = 0; }
   if (++requests > 240) return end(429);
   const headers = { Origin: origin };
-  if (path !== '/health/live' && !path.endsWith('/device/start')) {
+  // PUBLIC: /api/v1/monitoring/snapshot does not require Bearer token
+  const isPublicSnapshot = path === '/api/v1/monitoring/snapshot' && req.method === 'GET';
+  if (!isPublicSnapshot && path !== '/health/live' && !path.endsWith('/device/start')) {
     if (!/^Bearer [\w-]{43}$/.test(req.headers.authorization ?? '')) return end(401);
     headers.Authorization = req.headers.authorization;
   }

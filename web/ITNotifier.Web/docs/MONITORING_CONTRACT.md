@@ -10,7 +10,9 @@ The deployed edge enforces this contract. Fastify handles GitHub Device Flow. Th
 | POST `/api/v1/auth/device/start` | No session | 200 with `transaction`, `userCode`, `verificationUri`, `interval` and `expiresAt` |
 | POST `/api/v1/auth/device/poll` | Transaction as Bearer | 202 with next `interval` or 200 with `session` and `expiresAt` |
 | POST `/api/v1/auth/logout` | Session as Bearer | 204 with no body |
-| GET `/api/v1/monitoring/snapshot` | Session as Bearer | 200 with a V2 snapshot, at most 16 KiB |
+| GET `/api/v1/monitoring/snapshot` | **No session — public, read-only** | 200 with a V2 snapshot, at most 16 KiB |
+
+The snapshot endpoint is **public, unauthenticated and read-only**. No `Authorization: Bearer` header is required, and none is forwarded to the upstream API. Administrative routes (`device/poll`, `logout`) remain protected by a valid GitHub Device Flow session Bearer token. `device/start` remains public to allow initiating authentication.
 
 Send the transient handle only in `Authorization: Bearer <handle>`. Intervals are seconds and authentication deadlines are Unix milliseconds. Show only the user code and https://github.com/login/device during authorisation. The transaction cannot read a snapshot. Neither handle survives a page reload.
 
@@ -38,6 +40,10 @@ Responses are non-cacheable. Handle 401 for invalid or expired credentials, 403 
 | Cycle age at least 45 seconds | All checks UNKNOWN with WORKER_STALE |
 
 Freshness is CURRENT, MISSING or STALE. DEGRADED is reserved for explicit approved rules. The browser uses the server generation time and locally elapsed duration to age each service even when the API cannot be reached. A rejected refresh preserves previously accepted observations until expiry. Returning to the page re-evaluates age immediately. Signing out or session expiry removes all private observations.
+
+## Data staleness
+
+The Worker computes staleness server-side. When the cycle age reaches 45 seconds, all services are reported as UNKNOWN with `WORKER_STALE`. Individual service evidence older than its lifetime (45s for API targets, 75s for exporters) is reported as STALE. The client does not re-validate freshness locally; it trusts the Worker's V2 projection and displays `UNKNOWN` for stale data.
 
 The [coverage matrix](../../../docs/BACKEND.md#local-mvp-02) lists all 13 methods and unresolved database checks. The two identically named Linux Exporters must never share an observation. Alert collection and host-level conclusions remain outside this snapshot.
 

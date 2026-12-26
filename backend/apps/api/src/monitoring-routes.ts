@@ -13,7 +13,23 @@ function bearer(request: FastifyRequest) {
   return header?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1] ?? '';
 }
 
-export function monitoringRoutes(app: FastifyInstance, { auth, snapshot }: PrivateApi) {
+// Public, unauthenticated read-only monitoring snapshot. No session, no OAuth,
+// no credentials. Administrative routes remain protected in authRoutes.
+export function publicMonitoringRoutes(app: FastifyInstance, { snapshot }: PrivateApi) {
+  app.get('/api/v1/monitoring/snapshot', async (_request, reply) => {
+    try {
+      const result = present(await snapshot());
+      if (Buffer.byteLength(JSON.stringify(result)) > 16_384) throw new Error();
+      return reply.header('Cache-Control', 'no-store').send(result);
+    } catch {
+      return reply.code(503).send({ error: 'snapshot-unavailable' });
+    }
+  });
+}
+
+// Protected administrative and operational routes. Require a valid GitHub Device
+// Flow session. These remain separate from the public monitoring endpoint.
+export function authRoutes(app: FastifyInstance, { auth }: PrivateApi) {
   app.register(async routes => {
     routes.addHook('onRequest', async (request, reply) => {
       if (request.raw.url !== request.routeOptions.url) return reply.code(404).send({ error: 'not-found' });
@@ -35,18 +51,6 @@ export function monitoringRoutes(app: FastifyInstance, { auth, snapshot }: Priva
     routes.post('/api/v1/auth/logout', async (request, reply) => {
       if (!auth.logout(bearer(request))) return reply.code(401).send({ error: 'unauthorised' });
       return reply.code(204).send();
-    });
-    routes.get('/api/v1/monitoring/snapshot', async (request, reply) => {
-      const key = bearer(request);
-      if (!auth.authorised(key)) return reply.code(401).send({ error: 'unauthorised' });
-      try {
-        const result = present(await snapshot());
-        if (!auth.authorised(key)) return reply.code(401).send({ error: 'unauthorised' });
-        if (Buffer.byteLength(JSON.stringify(result)) > 16_384) throw new Error();
-        return reply.send(result);
-      } catch {
-        return reply.code(503).send({ error: 'snapshot-unavailable' });
-      }
     });
   });
 }

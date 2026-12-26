@@ -1,4 +1,4 @@
-import { monitoringRoutes, type PrivateApi } from './monitoring-routes.js';
+import { publicMonitoringRoutes, authRoutes, type PrivateApi } from './monitoring-routes.js';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { checkReadiness, type ReadinessProbe } from '@it-notifier/application';
 import { healthRoutes, type LivenessResponse, type ReadinessResponse } from '@it-notifier/contracts';
@@ -36,6 +36,9 @@ export function buildApi({ readinessProbe, privateApi }: ApiDependencies): Fasti
     const ready = (await checkReadiness(readinessProbe)) === 'ready';
     return reply.code(ready ? 200 : 503).send({ status: ready ? 'ready' : 'not-ready' });
   });
-  if (privateApi) monitoringRoutes(app, privateApi);
+  if (privateApi) {
+    publicMonitoringRoutes(app, privateApi);
+    authRoutes(app, privateApi);
+  }
   return app;
 }

@@ -93,7 +93,9 @@ export default {
       }
     }
     const upstream = { Origin: pages };
-    if (path !== '/health/live' && !path.endsWith('/device/start')) {
+    // PUBLIC: /api/v1/monitoring/snapshot does not require Bearer token
+    const isPublicSnapshot = path === '/api/v1/monitoring/snapshot' && method === 'GET';
+    if (!isPublicSnapshot && path !== '/health/live' && !path.endsWith('/device/start')) {
       const bearer = request.headers.get('Authorization');
       if (!bearer || !/^Bearer [\w-]{43}$/.test(bearer)) return denied(401);
       upstream.Authorization = bearer;
