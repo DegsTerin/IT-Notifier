@@ -1566,10 +1566,29 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
   .last-refresh { max-width: 100%; margin: 0; }
 }
 
-/* Private monitoring is independent of API liveness and the host summary. */
-.monitor-access{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);margin-bottom:16px;font-size:14px}
-.monitor-access [role=status]{display:grid;gap:3px;margin-top:4px;color:var(--secondary);font-size:13px;line-height:1.5}
-.monitor-access code{font-weight:700;font-size:16px;white-space:nowrap;color:var(--accent)}
+.prometheus-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-top: 6px;
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.prometheus-availability {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.prometheus-checked {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .monitor-actions{display:flex;flex-wrap:wrap;gap:8px}
 .monitor-actions .secondary-button{min-height:44px;text-decoration:none;font-size:13px}
 .monitor-actions :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
