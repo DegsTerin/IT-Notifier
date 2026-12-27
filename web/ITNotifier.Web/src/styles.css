@@ -1618,3 +1618,26 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .environment-card:has(.target-observation) .service-list>strong{font-size:11px}
 .environment-card:has(.target-observation) .platform-detail small{font-size:12px}
 .environment-card:has(.target-observation) .platform-detail strong{font-size:13px}
+
+.notification-settings{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start;grid-column:1/-1;min-width:0}
+@media(max-width:950px){.notification-settings{grid-template-columns:minmax(0,1fr)}}
+.push-panel{min-width:0}
+.push-panel>p{font-size:13px}
+.push-panel h3{margin:20px 0 6px;border-top:1px solid var(--border);padding-top:18px;font-size:14px}
+.push-panel .preference-row{margin-top:10px;min-height:38px;font-size:13px;flex-wrap:wrap;gap:8px}
+.push-panel .preference-row strong{text-transform:capitalize}
+.push-panel input{accent-color:var(--accent);max-width:50%}
+.push-panel input[type=checkbox]{width:20px;height:20px}
+.push-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.push-panel .secondary-button{min-height:44px;padding:9px 14px;font-size:13px;text-decoration:none;cursor:pointer}
+.push-panel .primary-push{color:var(--surface);background:var(--accent);border-color:var(--accent)}
+.push-panel .secondary-button:disabled{opacity:.55;cursor:default}
+.push-panel :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.push-note{margin-top:12px;padding:14px;background:var(--surface-subtle);border-left:3px solid var(--accent);border-radius:5px;font-size:13px;overflow-wrap:anywhere}
+.push-note p{color:var(--secondary);margin:4px 0 8px}
+.push-panel p[role=status]:not(:empty){font-size:13px;color:var(--accent)}
+.push-panel select{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;min-height:44px;max-width:100%;padding:8px 12px;font:inherit;font-size:16px}
+.push-panel input[type=range]{min-height:32px;flex:1}
+@media(max-width:480px){
+  .push-actions>.secondary-button,.push-panel select{width:100%;justify-content:center}
+}

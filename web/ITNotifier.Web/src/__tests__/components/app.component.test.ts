@@ -93,6 +93,19 @@ describe('App component', () => {
     expect(screen.queryByText('Sign in to check all 13 services.')).not.toBeInTheDocument();
   });
 
+  it('opens notification and sound controls directly from Preferences without login', async () => {
+    vi.stubGlobal('AudioContext', class {});
+    await act(async () => { render(createElement(App)); });
+    const menu = screen.queryByRole('button', { name: 'Open navigation menu' });
+    if (menu) fireEvent.click(menu);
+    fireEvent.click(screen.getByRole('button', { name: 'Preferences' }));
+    expect(screen.getByRole('button', { name: 'Simulate alert' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Test local notification' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Test sound' })).toBeEnabled();
+    expect(screen.queryByText(/sign in|sign out|GitHub|log in/i)).not.toBeInTheDocument();
+    expect(mockFetch.mock.calls.some(([url]) => String(url).includes('/auth/'))).toBe(false);
+  });
+
   it('fetches the monitoring snapshot without authentication headers', async () => {
     render(createElement(App));
     await screen.findByRole('heading', { level: 1, name: 'Infrastructure overview' });

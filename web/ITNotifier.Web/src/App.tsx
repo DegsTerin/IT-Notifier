@@ -1,5 +1,6 @@
+import { NotificationSettings } from './NotificationSettings';
 import { useMonitoring } from './services/use-monitoring';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useApiLiveness } from './services/use-api-liveness';
 import { buildEnvironmentCards, statusTone } from './services/monitoring-adapter';
 import type { EnvironmentCardModel } from './types/monitoring';
@@ -20,7 +21,7 @@ const pages: Record<Page, { title: string; subtitle: string }> = {
   alerts: { title: 'Active alerts', subtitle: 'Current incidents that require monitoring or action.' },
   history: { title: 'Incident history', subtitle: 'A local timeline of firing, escalation and recovery events.' },
   sources: { title: 'Monitoring APIs', subtitle: 'Connectivity and status of the Prometheus and Grafana APIs.' },
-  settings: { title: 'Preferences', subtitle: 'Appearance and local incident-history information.' },
+  settings: { title: 'Preferences', subtitle: 'Notifications, sound, appearance and local incident history.' },
 };
 
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
@@ -167,6 +168,8 @@ export default function App() {
     setMenuOpen(false);
   };
 
+  const openNotifications=useCallback(()=>{ setPage('settings'); setMenuOpen(false); },[]);
+
   const cycleTheme = () => setTheme(current => current === 'system' ? 'light' : current === 'light' ? 'dark' : 'system');
   const themeLabel = theme === 'system' ? 'Follow Windows' : theme === 'light' ? 'Light' : 'Dark';
   const themeIcon = theme === 'system' ? 'monitor' : theme === 'light' ? 'sun' : 'moon';
@@ -305,7 +308,9 @@ export default function App() {
           </article>
         </section>}
 
-        {page === 'settings' && <section className="settings-page">
+        <section className="settings-page" style={page==='settings'?undefined:{display:'none'}}>
+          <NotificationSettings visible={page==='settings'} open={openNotifications}/>
+          {page==='settings' && <>
           <article className="detail-panel settings-panel">
             <h2>Appearance</h2>
             <p>Choose how the application looks. Follow Windows automatically tracks the Windows app colour preference when supported.</p>
@@ -318,7 +323,8 @@ export default function App() {
             <code>Not available until the backend connects.</code>
             <div className="preference-row"><span>History retention</span><strong>90 days</strong></div>
           </article>
-        </section>}
+          </>}
+        </section>
       </main>
     </div>
 
