@@ -12,7 +12,7 @@ The PWA does not:
 - own continuous monitoring or alert processing;
 - contain server credentials or private keys.
 
-The PWA checks API liveness independently of monitoring. The current project includes the UI shell, monitored-environment catalogue and monitoring snapshot contract. The local MVP adds GitHub sign-in and one authenticated snapshot. GitHub Device Flow has been validated in the lab. WebSocket updates and push delivery remain pending.
+The PWA checks API liveness independently of monitoring. The public snapshot and notification settings require no login. WebSocket updates and real device delivery checks remain pending.
 
 ## Requirements
 
@@ -49,9 +49,11 @@ The workflow validates pull requests and deploys after changes reach `main`.
 
 ## Local MVP-02
 
-Use **Sign in with GitHub** and enter the displayed code only on the official GitHub device page. Only the approved GitHub account can receive a session. The client polls while visible, refreshes immediately after sign-in and on return, and cancels obsolete reads. Signing out clears private state. Offline support covers static assets only. No OAuth secrets belong in this project.
+Open [Preferences → Notifications](https://degsterin.github.io/IT-Notifier/#notifications) in a normal browser window. On iPhone, add the PWA to the Home Screen from Safari and open it from its icon. Under **Sound alerts**, select a pattern and press **Simulate alert**. Allow notifications and keep the window visible. The browser requests a system notification labelled as a test and plays the selected tones at the chosen volume. **Test sound** and **Test local notification** check each part separately.
 
-The [monitoring contract](docs/MONITORING_CONTRACT.md) covers 13 rows in four environments. Build the backend workspace first to provide the test fixtures. Run `node --test scripts/monitoring-client.test.mjs` with Node 26 for simulated REST and session tests. The normal build still runs the icon preparation script.
+This simulation runs on the device. It creates no incident, sends no remote Push and leaves automatic sound preferences unchanged. The public site has no device management endpoint. Web Push enrolment and remote tests require the separate private service. Offline support covers static assets only.
+
+The [monitoring contract](docs/MONITORING_CONTRACT.md) covers 13 rows in four environments. Build the backend workspace first to provide the test fixtures. Run `npm test` for component and service tests. The normal build still runs the icon preparation script.
 
 ## Backend configuration
 

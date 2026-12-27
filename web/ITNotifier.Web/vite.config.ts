@@ -46,6 +46,7 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
+        importScripts: ['push-events.js'],
         navigateFallback: 'index.html',
         globPatterns: ['**/*.{js,css,html,svg,ico,png,woff2}'],
       },
