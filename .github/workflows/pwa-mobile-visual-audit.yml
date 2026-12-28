@@ -33,13 +33,13 @@ jobs:
         working-directory: web/ITNotifier.Web
         run: node --check scripts/mobile-visual-audit.mjs
 
-      - name: Install Playwright
+      - name: Install locked audit dependencies
         working-directory: web/ITNotifier.Web
-        run: npm install --no-save --no-package-lock playwright@1.65.2
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Install Chromium and WebKit
         working-directory: web/ITNotifier.Web
-        run: npx playwright install --with-deps chromium webkit
+        run: npx --no-install playwright install --with-deps chromium webkit
 
       - name: Run mobile visual audit against GitHub Pages
         working-directory: web/ITNotifier.Web
