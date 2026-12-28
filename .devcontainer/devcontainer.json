@@ -2,7 +2,7 @@
   "name": "IT-Notifier Development",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:1-26-bookworm",
   "remoteUser": "node",
-  "postCreateCommand": "npm install --prefix web/ITNotifier.Web",
+  "postCreateCommand": "npm ci --no-audit --no-fund --prefix web/ITNotifier.Web",
   "forwardPorts": [
     5173
   ],

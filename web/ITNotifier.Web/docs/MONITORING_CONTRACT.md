@@ -1,6 +1,6 @@
 # Monitoring snapshot contract V2
 
-The deployed edge enforces this contract. Fastify handles GitHub Device Flow. The client covers the 13 registered services in four environments. The edge and PWA require schema version 2 on the existing v1 route. All calls use the configured HTTPS Worker origin, no query parameters, no cookies, no redirects and no request body. The public base URL is the only Vite setting. See [security and sessions](../../../docs/MVP-01-SECURITY.md).
+The edge implementation enforces this contract. Fastify handles GitHub Device Flow. The client covers the 13 registered services in four environments. The edge and PWA require schema version 2 on the existing v1 route. All calls use the configured HTTPS Worker origin, no query parameters, no cookies, no redirects and no request body. The public base URL is the only Vite setting. See [security and sessions](../../../docs/MVP-01-SECURITY.md).
 
 ## Routes
 
@@ -12,9 +12,9 @@ The deployed edge enforces this contract. Fastify handles GitHub Device Flow. Th
 | POST `/api/v1/auth/logout` | Session as Bearer | 204 with no body |
 | GET `/api/v1/monitoring/snapshot` | **No session — public, read-only** | 200 with a V2 snapshot, at most 16 KiB |
 
-The snapshot endpoint is **public, unauthenticated and read-only**. No `Authorization: Bearer` header is required, and none is forwarded to the upstream API. Administrative routes (`device/poll`, `logout`) remain protected by a valid GitHub Device Flow session Bearer token. `device/start` remains public to allow initiating authentication.
+The snapshot endpoint is **public, unauthenticated and read-only**. No `Authorization: Bearer` header is required, and none is forwarded to the upstream API. Device polling requires a transaction handle. Logout requires a session handle. The dashboard calls neither route. `device/start` remains public to allow initiating authentication.
 
-Send the transient handle only in `Authorization: Bearer <handle>`. Intervals are seconds and authentication deadlines are Unix milliseconds. Show only the user code and https://github.com/login/device during authorisation. The transaction cannot read a snapshot. Neither handle survives a page reload.
+Send the transient handle only in `Authorization: Bearer <handle>`. Intervals are seconds and authentication deadlines are Unix milliseconds. Show only the user code and https://github.com/login/device during authorisation. The public read requires neither handle.
 
 Responses are non-cacheable. Handle 401 for invalid or expired credentials, 403 for rejected identity or origin, 404 for unpublished routes, 429 for throttling and 503 for dependency or snapshot failures. Treat all other failures as unavailable. A successful snapshot can report an unavailable Prometheus source. The browser must never query monitoring services directly.
 
@@ -39,11 +39,11 @@ Responses are non-cacheable. Handle 401 for invalid or expired credentials, 403 
 | Prometheus evidence aged at least 75 seconds or local HTTP evidence aged at least 45 seconds | UNKNOWN and STALE |
 | Cycle age at least 45 seconds | All checks UNKNOWN with WORKER_STALE |
 
-Freshness is CURRENT, MISSING or STALE. DEGRADED is reserved for explicit approved rules. The browser uses the server generation time and locally elapsed duration to age each service even when the API cannot be reached. A rejected refresh preserves previously accepted observations until expiry. Returning to the page re-evaluates age immediately. Signing out or session expiry removes all private observations.
+Freshness is CURRENT, MISSING or STALE. DEGRADED is reserved for explicit approved rules. The visible dashboard requests a snapshot on opening, on return and 15 seconds after each completed poll. Manual refresh cancels the previous request. Requests time out after five seconds. Failed or invalid responses clear the displayed observations. Hiding the page stops polling and clears the snapshot.
 
 ## Data staleness
 
-The Worker computes staleness server-side. When the cycle age reaches 45 seconds, all services are reported as UNKNOWN with `WORKER_STALE`. Individual service evidence older than its lifetime (45s for API targets, 75s for exporters) is reported as STALE. The client does not re-validate freshness locally; it trusts the Worker's V2 projection and displays `UNKNOWN` for stale data.
+Fastify computes staleness when presenting the stored cycle. The edge and client verify freshness against the response generation time. When the cycle age reaches 45 seconds, all services are reported as UNKNOWN with `WORKER_STALE`. Individual service evidence older than its lifetime (45s for API targets, 75s for exporters) is reported as STALE. The client displays `UNKNOWN` for stale data and does not recalculate freshness between polls.
 
 The [coverage matrix](../../../docs/BACKEND.md#local-mvp-02) lists all 13 methods and unresolved database checks. The two identically named Linux Exporters must never share an observation. Alert collection and host-level conclusions remain outside this snapshot.
 

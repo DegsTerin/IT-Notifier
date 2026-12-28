@@ -130,28 +130,28 @@ test('four environments cross the in-memory Worker, API, edge and PWA boundaries
   });
   try {
     const publicBeforeLogin = await edge.fetch(request(snap), env);
-      assert.equal(publicBeforeLogin.status, 200);
-      assert.equal(publicBeforeLogin.headers.get('Access-Control-Allow-Origin'), Origin);
-      const publicData = await publicBeforeLogin.json();
-      assert.equal(publicData.schemaVersion, 2);
-      assert.equal(publicData.environments.length, 4);
-      assert.equal(publicData.environments.flatMap(e => e.services).length, 13);
-      assert.equal(
-        (await edge.fetch(request('/api/v1/auth/device/poll', 'POST'), env)).status,
-        401,
-      );
-      assert.equal(
-        (await edge.fetch(request('/api/v1/auth/logout', 'POST'), env)).status,
-        401,
-      );
+    assert.equal(publicBeforeLogin.status, 200);
+    assert.equal(publicBeforeLogin.headers.get('Access-Control-Allow-Origin'), Origin);
+    const publicData = await publicBeforeLogin.json();
+    assert.equal(publicData.schemaVersion, 2);
+    assert.equal(publicData.environments.length, 4);
+    assert.equal(publicData.environments.flatMap(e => e.services).length, 13);
+    assert.equal(
+      (await edge.fetch(request('/api/v1/auth/device/poll', 'POST'), env)).status,
+      401,
+    );
+    assert.equal(
+      (await edge.fetch(request('/api/v1/auth/logout', 'POST'), env)).status,
+      401,
+    );
 
-      const device = await (await edge.fetch(request(start, 'POST'), env)).json();
+    const device = await (await edge.fetch(request(start, 'POST'), env)).json();
     t.mock.timers.tick(5000);
     const login = await edge.fetch(request('/api/v1/auth/device/poll', 'POST',
       { Authorization: 'Bearer ' + device.transaction }), env);
     const { session } = await login.json();
     const headers = { Authorization: 'Bearer ' + session };
-    const res = await edge.fetch(request(snap), env);
+    const res = await edge.fetch(request(snap, 'GET', headers), env);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('Access-Control-Allow-Origin'), Origin);
     const data = await res.json();
@@ -183,8 +183,8 @@ test('four environments cross the in-memory Worker, API, edge and PWA boundaries
     assert.equal(stale.sources[0].errorCode, 'WORKER_STALE');
     assert.equal((await edge.fetch(request('/api/v1/auth/logout', 'POST', headers), env)).status, 204);
     const afterLogout = await edge.fetch(request(snap), env);
-      assert.equal(afterLogout.status, 200);
-      assert.equal(afterLogout.headers.get('Access-Control-Allow-Origin'), Origin);
+    assert.equal(afterLogout.status, 200);
+    assert.equal(afterLogout.headers.get('Access-Control-Allow-Origin'), Origin);
     assert.equal(api.server.listening, false);
   } finally { await api.close(); }
 });

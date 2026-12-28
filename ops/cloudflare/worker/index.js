@@ -1,4 +1,4 @@
-import { projectSnapshot } from './snapshot.js';
+import { projectSnapshot, readJson } from './snapshot.js';
 const pages = 'https://degsterin.github.io';
 const routes = new Map([
   ['/health/live', 'GET'],
@@ -9,29 +9,6 @@ const routes = new Map([
 ]);
 const allowedHeaders = new Set(['authorization', 'content-type']);
 const opaque = value => typeof value === 'string' && /^[\w-]{43}$/.test(value);
-
-async function readJson(result, limit) {
-  if (result.headers.get('Content-Type')?.split(';')[0] !== 'application/json'
-      || Number(result.headers.get('Content-Length')) > limit || !result.body) {
-    await result.body?.cancel();
-    throw new Error();
-  }
-  // Content-Length may be absent or inaccurate. Count the actual stream.
-  const reader = result.body.getReader();
-  const bytes = new Uint8Array(limit);
-  let used = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (used + value.length > limit) {
-      await reader.cancel();
-      throw new Error();
-    }
-    bytes.set(value, used);
-    used += value.length;
-  }
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, used)));
-}
 
 function project(path, status, body) {
   if (path === '/health/live' && status === 200 && body.status === 'live') return { status: 'live' };

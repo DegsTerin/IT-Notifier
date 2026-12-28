@@ -150,10 +150,11 @@ The following are standard service ports used in the current lab design. Actual 
 | Windows Exporter | TCP 9182 | Windows metrics | Monitoring network only |
 | PostgreSQL Exporter | TCP 9187 | PostgreSQL metrics | Monitoring network only |
 | MySQL Exporter | TCP 9104 | MySQL metrics | Monitoring network only |
-| IT-Notifier API | 41827 | Fastify liveness only | Loopback on the WSL connector host |
+| Private bridge | 41827 | Five allow-listed routes | Loopback on the WSL connector host |
+| IT-Notifier API | 41828 | Fastify | Loopback behind the private bridge |
 | cloudflared diagnostics | 20245 | Connector readiness and metrics | Loopback only, never routed through the Worker |
 
-Grafana currently uses TCP 3000 in the WSL 2 monitoring environment. The future API must use a separately selected port or an explicitly isolated network namespace/container binding. Do not assign the same host IP/port pair to both services.
+Grafana currently uses TCP 3000 in the WSL 2 monitoring environment. Fastify uses a separate loopback port. Do not assign the same host IP/port pair to both services.
 
 Do not expose the database, monitoring, exporter, Docker or SSH ports through Cloudflare Tunnel.
 
@@ -176,7 +177,7 @@ Do not use broad firewall disabling as a connectivity troubleshooting method.
 
 ## 9. Cloudflare Tunnel boundary
 
-The PWA browser requests `GET /health/live` from the `it-notifier-api` Worker. Its private `API` binding reaches a single HTTP VPC Service through the managed tunnel `it-notifier`. The WSL connector contacts Fastify at `127.0.0.1:41827`. Both processes must share the same loopback interface.
+The PWA browser requests `GET /health/live` from the `it-notifier-api` Worker. Its private `API` binding reaches a single HTTP VPC Service through the managed tunnel `it-notifier`. The WSL connector contacts the bridge at `127.0.0.1:41827`. It forwards approved requests to Fastify at `127.0.0.1:41828`. All three processes must share the same network namespace.
 
 - Allow outbound QUIC on UDP 7844 for the connector. Leave inbound router ports closed.
 - Keep tunnel credentials in a restricted file outside Git. Do not publish a hostname directly on the tunnel.
@@ -194,7 +195,7 @@ See [Cloudflare Tunnel operations](CLOUDFLARE-TUNNEL.md) for the service definit
 | MongoDB 8 | Docker container in the Windows 11 lab | Monitoring-only target | No |
 | Microsoft SQL Server 2025 | Windows 11 host | Monitoring-only target | No |
 
-PostgreSQL on WSL 2 is the only database that the future API and Worker may use for IT-Notifier application persistence. The PWA accesses it only through the backend API.
+PostgreSQL on WSL 2 is the only database that the API and Worker may use for IT-Notifier application persistence. The PWA accesses it only through the backend API.
 
 MySQL, MongoDB and SQL Server are independent monitoring targets. The backend must not connect directly to them. Prometheus collects metrics through exporters/collectors, and the future Worker consumes Prometheus and Grafana APIs.
 
@@ -207,7 +208,7 @@ The PostgreSQL/MySQL relocation completed on 9 December 2026:
 
 The audited source and destination application databases contained no application tables, views, routines or triggers to transfer. PostgreSQL also had no application sequences. The relocation validated database setup, roles/grants, encoding/locale and connectivity. It did not migrate existing IT-Notifier business records.
 
-The application schema, backend integration and application cutover remain pending. MongoDB Exporter and its Prometheus/Grafana integration have historical end-to-end validation evidence, subject to Docker Desktop availability. The Windows Exporter MSSQL collector still requires configuration and validation before its monitoring integration can be described as operational.
+The monitoring schema stores current state. Incident history remains planned. MongoDB Exporter and its Prometheus/Grafana integration have historical end-to-end validation evidence, subject to Docker Desktop availability. The Windows Exporter MSSQL collector still requires configuration and validation before its monitoring integration can be described as operational.
 
 See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) and [Database migration runbook](lab/database-migration-runbook.md).
 

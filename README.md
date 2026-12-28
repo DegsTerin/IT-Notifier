@@ -5,15 +5,17 @@
 The project also serves as a practical infrastructure automation and full-stack engineering lab. It documents Linux and Windows administration, Hyper-V and WSL 2 networking, Ansible automation, database operations, monitoring, GitHub workflows and the proposed Terraform layer.
 
 > [!IMPORTANT]
-> **PostgreSQL 18 on WSL 2 is the only application database.** The backend API and Worker will use it for all IT-Notifier application data. MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are independent monitoring targets only. The backend will consume Prometheus/Grafana monitoring APIs and will not connect directly to those three databases.
+> **PostgreSQL 18 on WSL 2 is the only application database.** The backend API and Worker use it for all IT-Notifier application data. MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are independent monitoring targets only. The backend consumes Prometheus/Grafana monitoring APIs and does not connect directly to those three databases.
 >
-> **The PWA checks the real API at `GET /health/live`.** An Online indicator confirms that Fastify answered through Cloudflare Tunnel. The 13 service entries still show `UNKNOWN` until monitoring snapshots are available. Sign in with GitHub to request the private V2 snapshot.
+> **The PWA checks the real API at `GET /health/live`.** An Online indicator confirms that Fastify answered through Cloudflare Tunnel. The 13 service entries still show `UNKNOWN` until monitoring snapshots are available. The V2 snapshot is public and read-only. The dashboard does not require GitHub sign-in.
 
 ## MVP-02 operational status
 
-The independent Node.js Worker evaluates 13 services across Docker Desktop, Hyper-V, Windows and WSL 2. Fastify reads a consistent PostgreSQL snapshot and serves the authenticated V2 projection through the Cloudflare Worker. The PWA shows direct coverage, current states, observation times and source availability. Ten checks have a direct method. MySQL, MongoDB and SQL Server remain UNKNOWN pending verified database signals. Host health is assessed separately. See the [coverage matrix](docs/BACKEND.md#local-mvp-02).
+The independent Node.js Worker evaluates 13 services across Docker Desktop, Hyper-V, Windows and WSL 2. Fastify reads a consistent PostgreSQL snapshot and serves the public V2 projection through the Cloudflare Worker. The PWA shows direct coverage, current states, observation times and source availability. Ten checks have a direct method. MySQL, MongoDB and SQL Server remain UNKNOWN pending verified database signals. Host health is assessed separately. See the [coverage matrix](docs/BACKEND.md#local-mvp-02).
 
-**Partial activation, 22 December 2026.** The Worker persists real observations in the dedicated PostgreSQL schema `it_notifier`. The API, restricted Cloudflare routes and private ingress are running. The local PWA build completed GitHub Device Flow, loaded an authenticated snapshot and signed out. Verify the Pages deployment separately. See [backend](backend/README.md), [security](docs/MVP-01-SECURITY.md), [migration set](backend/migrations/README.md), [REST contract](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) and [operational gates](docs/OPERATIONS.md).
+**Historical activation record, 22 December 2026.** The Worker persists real observations in the dedicated PostgreSQL schema `it_notifier`. The API, restricted Cloudflare routes and private ingress are running. The then-current local PWA build completed GitHub Device Flow, loaded an authenticated snapshot and signed out. Verify the Pages deployment separately. See [backend](backend/README.md), [security](docs/MVP-01-SECURITY.md), [migration set](backend/migrations/README.md), [REST contract](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) and [operational gates](docs/OPERATIONS.md).
+
+For local checks, current access rules and outstanding risks, see the [repository audit](docs/AUDIT.md).
 
 **Repository:** https://github.com/DegsTerin/IT-Notifier  
 **Published PWA:** https://degsterin.github.io/IT-Notifier/
@@ -116,7 +118,7 @@ flowchart TB
   DESKTOP --> PAGES
   IOS --> PAGES
   ANDROID --> PAGES
-  PAGES -->|Browser GET /health/live| EDGE
+  PAGES -->|Browser liveness and status snapshot| EDGE
   EDGE --> TUNNEL
   TUNNEL --> API
   WORKER -->|Read-only API| PROM
@@ -130,12 +132,12 @@ This is the approved target, not a statement that every component is deployed.
 | Component | Responsibility | State |
 |---|---|---|
 | GitHub Pages | Host the static PWA build. | Implemented |
-| React PWA | Display operating-system, service, system, application, API and database status, status changes and related notifications. | Device sign-in and authenticated monitoring |
+| React PWA | Display operating-system, service, system, application, API and database status, status changes and related notifications. | Public monitoring and local alert simulation |
 | Prometheus | Collect supporting health signals and evaluate existing status rules. | Existing lab |
 | Grafana | Existing monitoring source and separate operator dashboard platform. | Existing lab |
 | Loki | Existing Grafana alert-state history source. | Existing lab |
 | Ansible | Configure Linux and Windows hosts, services, exporters and monitoring. | Existing automation |
-| Fastify API | Serve liveness, device sign-in, logout and authenticated V2 snapshots. | Running |
+| Fastify API | Serve liveness, device sign-in, logout and public V2 snapshots. | Running |
 | Node.js Worker | Evaluate operating-system, service, system, application, API and database status, and process status changes independently of clients. | Running for the 13 registered services |
 | PostgreSQL application store | Persist incidents, transitions, preferences and notification work. | Current monitoring state is persisted. Incident history is pending. |
 | Cloudflare Tunnel | Connect a private HTTP VPC Service to Fastify over outbound QUIC. | Active for the five allow-listed routes |
@@ -146,10 +148,10 @@ This is the approved target, not a statement that every component is deployed.
 1. Prometheus collects technical health signals from configured host, service and database exporters. Registered application and API targets use an appropriate health-check method.
 2. Prometheus evaluates its existing rules. Grafana exposes the existing alert API.
 3. Loki retains its existing Grafana alert-state history.
-4. The future Worker polls the approved Prometheus and Grafana sources independently and executes or consumes the configured checks for registered service, application and API targets.
+4. The Worker polls the approved Prometheus and Grafana sources independently and executes or consumes the configured checks for registered service, application and API targets.
 5. The Worker determines the status of each registered operating system, service, system, application, API and database target, and detects status changes.
 6. The Worker persists current status, status-change history and related notification work in PostgreSQL.
-7. The API serves authenticated snapshots and history to the PWA.
+7. The API serves the public status snapshot. Incident history remains planned and requires separate access controls.
 8. The PWA renders the same central state on supported devices.
 9. The notification dispatcher attempts supported notification channels. The database remains the authoritative incident history.
 
@@ -260,7 +262,7 @@ Do not publish real addresses, private port-proxy mappings or firewall details i
 
 ### 7.3. Cloudflare
 
-The [published PWA](https://degsterin.github.io/IT-Notifier/) calls `GET /health/live` at `https://it-notifier-api.degsterin.workers.dev`. The public Worker reaches one loopback listener through a private Workers VPC binding and the named Cloudflare Tunnel `it-notifier`. The Worker and the planned Node.js monitoring Worker have separate responsibilities.
+The [published PWA](https://degsterin.github.io/IT-Notifier/) calls `GET /health/live` at `https://it-notifier-api.degsterin.workers.dev`. The public Worker reaches one loopback listener through a private Workers VPC binding and the named Cloudflare Tunnel `it-notifier`. The Worker and the Node.js monitoring Worker have separate responsibilities.
 
 The address survives connector restarts. Windows, WSL 2, the API and `cloudflared` must remain running for the check to succeed. The route requires neither a purchased domain nor an inbound router port. Workers Free limits apply and Workers VPC pricing may change after beta.
 
@@ -294,7 +296,7 @@ Both destination services were restored and structurally validated. The old sour
 
 The audited application databases contained no application tables, views, routines or triggers to transfer. PostgreSQL also had no application sequences. The migration validated database setup, roles/grants, encoding/locale and connectivity, but did not migrate existing IT-Notifier business records.
 
-The application schema, backend integration and application cutover remain pending. PostgreSQL on WSL 2 is the approved location for future application data.
+The dedicated PostgreSQL schema stores current monitoring state. Incident history and the notification outbox remain planned.
 
 See [Database topology and responsibilities](docs/DATABASE-TOPOLOGY.md) and [Database migration runbook](docs/lab/database-migration-runbook.md).
 
@@ -374,11 +376,13 @@ Current GitHub Actions workflows:
 
 | Workflow | Purpose |
 |---|---|
-| `.github/workflows/deploy-pwa.yml` | Install frontend dependencies, run the PWA build and publish GitHub Pages from `main` |
+| `.github/workflows/deploy-pwa.yml` | Install locked frontend dependencies, run tests, build the PWA and publish GitHub Pages from `main` |
+| `.github/workflows/validate-backend.yml` | Build and test the backend, private bridge and Cloudflare Worker without lab access |
 | `.github/workflows/pwa-mobile-visual-audit.yml` | Run a post-deployment mobile browser visual audit using Playwright and upload screenshots/report artifacts |
 
 Current frontend commands:
 
+- `npm test` runs the component and service suites.
 - `npm run typecheck`: TypeScript validation.
 - `npm run build`: type-check and Vite production build.
 - `npm run dev`: local Vite development server.
@@ -395,7 +399,7 @@ Git, GitHub branches, commits and Pull Requests are used for version control and
 3. Prefer least privilege and read-only monitoring credentials.
 4. Do not expose database, monitoring, exporter, Docker or SSH ports publicly.
 5. Expose only the five allow-listed REST routes through the Cloudflare Worker.
-6. Require authentication and per-operation authorisation before exposing any application data or actions.
+6. Require authentication and per-operation authorisation for private data and actions. Keep the public V2 projection limited to the reviewed status fields.
 7. Treat every `VITE_*` value as public.
 8. Keep read-only discovery separate from state-changing automation.
 9. Validate configuration before reloading or restarting a service.
@@ -407,20 +411,20 @@ The project follows an Ansible-first readiness gate. See [Ansible-first workflow
 
 ## 14. Local PWA development
 
-Prerequisites: Node.js and npm. The GitHub Pages workflow currently uses Node.js 22. Revalidate the backend Node.js LTS version when backend implementation starts.
+Prerequisites: Node.js and npm. The GitHub Pages workflow currently uses Node.js 22. The [backend workspace](backend/README.md) pins Node.js 26.15.1 and npm 11.21.3.
 
 From the repository root:
 
 ```powershell
 Set-Location .\web\ITNotifier.Web
-npm install
+npm ci
 npm run dev
 ```
 
 Validate and build:
 
 ```powershell
-npm run typecheck
+npm test
 npm run build
 npm run preview
 ```
@@ -438,16 +442,17 @@ Set the Actions repository variable `VITE_API_BASE_URL` to `https://it-notifier-
 ```text
 .
 ├── .devcontainer/                 # Development container configuration
-├── .github/workflows/             # Pages deployment and visual audit
+├── .github/workflows/             # Backend checks, Pages deployment and visual audit
 ├── archive/
 │   ├── IT-Notifier-Legacy/        # Earlier webhook prototype
 │   └── wpf/                       # Archived WPF implementation and evidence
+├── backend/                       # Fastify API, monitoring Worker, packages and migrations
 ├── docs/                          # Architecture, operations and project documentation
 │   ├── lab/                       # Lab and database migration runbooks
 │   └── assets/                    # Documentation images
 ├── inventory/                     # Ansible inventory examples and local private inventory
 ├── playbooks/                     # Ansible automation and audit playbooks
-├── ops/cloudflare/                # Worker, liveness launcher and systemd units
+├── ops/cloudflare/                # Edge Worker, private bridge and systemd units
 ├── roles/                         # Reusable Ansible roles and templates
 └── web/ITNotifier.Web/             # Active React + TypeScript PWA
 ```
@@ -488,15 +493,15 @@ The [backend workspace](backend/README.md) includes the Phase 2 baseline and loc
 | Mobile installation | Manually validated | iPhone 12 Home Screen installation and icon checked |
 | Monitoring lab | Existing | Prometheus, Grafana, Loki and exporters |
 | Ansible automation | Existing | Playbooks, roles and read-only audits |
-| Monitoring API integration | Validated in the lab | Authenticated four-environment snapshot |
+| Monitoring API integration | Validated locally | Public four-environment snapshot with synthetic data |
 | Node.js API | Running | Fastify health, authentication and monitoring |
 | Monitoring Worker | Running | Polls independently of clients |
 | PostgreSQL app persistence | Running | Three monitoring tables in the dedicated schema |
 | Cloudflare Tunnel | Configured | Persistent connector and workers.dev origin |
 | API authentication | Validated in the lab | GitHub Device Flow with an account allow-list |
 | WebSocket | Planned | Must be tested end to end |
-| Web Push and sound notification workflow | Pending | Platform-specific support and delivery need validation |
-| PostgreSQL/MySQL relocation | Restore and structural validation complete | Original services stopped; packages/data retained. Application schema and backend cutover pending |
+| Web Push and sound notification workflow | Partial | Local simulation implemented. Remote delivery needs a private service and device validation |
+| PostgreSQL/MySQL relocation | Restore and structural validation complete | Original services stopped. Packages and data retained |
 | Terraform Hyper-V | Proposed | PR #69 open; read-only initial design and live validation pending |
 
 ### Next engineering milestones
@@ -504,9 +509,9 @@ The [backend workspace](backend/README.md) includes the Phase 2 baseline and loc
 1. Complete safe Terraform CLI/provider validation and review PR #69 separately.
 2. Finish the read-only database baseline and resolve the MySQL administrative audit access without resetting credentials.
 3. Prepare and verify database backups before any migration.
-4. Implement the Node.js API and Worker with PostgreSQL migrations and tests.
-5. Verify continuous host availability and keep the public route limited to liveness.
-6. Connect the PWA to authenticated API snapshots and real-time updates.
+4. Verify the installed release against the reviewed API, Worker and schema manifests.
+5. Verify continuous host availability and verify the five-route allow-list.
+6. Review public status exposure and design authenticated real-time updates.
 7. Implement and test supported notification delivery.
 8. Complete backup/restore, outage, restart and end-to-end acceptance tests.
 

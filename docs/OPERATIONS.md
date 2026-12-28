@@ -4,6 +4,10 @@
 **Audience:** Project maintainers and operators.  
 **Purpose:** Define the safe workflow for infrastructure changes, monitoring, database migration and application delivery.
 
+## Current source and historical deployments
+
+The [current contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) permits public read-only monitoring. Confirm the deployed revision separately. The earlier sign-in evidence below describes a previous release.
+
 ## Lab activation record
 
 On 22 December 2026, G04-B through G07 enabled real monitoring in Ubuntu WSL 2. G08 subsequently verified the private V2 projection through the public edge with manual GitHub authorisation.
@@ -14,7 +18,7 @@ On 22 December 2026, G04-B through G07 enabled real monitoring in Ubuntu WSL 2. 
 - H01 covers Node, compiled code, the lockfile, production dependencies, the source inventory and the two public certificate files. Before each launch, run the independently installed verifier and [database preflight](../ops/systemd/preflight.mjs) as the service user. A failed preflight blocks startup. H02 binds the namespace and manifest to each capability. The initial grants expire on 21 January 2027 at 18:28 UTC. Schedule separately reviewed replacement grants and restart only the corresponding services. Never roll back revocation state from a backup.
 - Check `systemctl is-active it-notifier-api it-notifier-worker`, internal readiness at `http://127.0.0.1:41828/health/ready` and advancing common check times for 13 services. The user units for ingress and the connector are separate. The PostgreSQL exporter signal is independent of API readiness. A failed scrape establishes no database outage by itself.
 - The private API has the verified GitHub owner ID. G08 used a dedicated OAuth application and the private API environment file. The API alone uses IPv4 DNS lookups to avoid WSL resolver timeouts. A real sign-in, HTTP 200 snapshot and HTTP 204 logout were observed. The local session is invalidated on logout. No client secret was configured for provider-side token revocation. Never use another CLI's application or issue a test session on the running service.
-- G09 deployed the restricted Cloudflare Worker with the existing VPC binding. G10 checks the Pages build and deployment for the merged revision and repeats sign-in on the public site. Physical iPhone acceptance and G11 failure and recovery are separate checks.
+- G09 deployed the restricted Cloudflare Worker with the existing VPC binding. G10 checks the Pages build and deployment for the merged revision and checks the public snapshot without sign-in. Physical iPhone acceptance and G11 failure and recovery are separate checks.
 
 For recovery, retain the protected pre-change archive, separate H02 state and versioned migration receipts. Reconcile committed changes before any separately approved recovery. Reverting the ingress and Worker to the paired previous liveness release leaves database history intact. Do not restore the database or remove roles as a routine application rollback.
 
@@ -34,7 +38,7 @@ The following checklist describes the evidence required for each deployment. Sto
 | G10 | Explicit Git operations and protected Pages publication. Record the exact approved release revision before binding G05 grants. |
 | G11 | Separately authorised brief Linux Exporter interruption and restoration, or observation of a natural failure and recovery. |
 
-These identifiers name decisions, not an unconditional sequence. The private service must pass validation before widening the public allow-list. Test the correct origin, blocked readiness, 401 without a session, denied foreign identities and no duplicate CORS headers. Compare the original observation time, committed result, authenticated snapshot and visible service row on desktop and a physical iPhone. Test expiry, reconnection and a natural or separately approved failure and recovery. Host status stays unknown.
+These identifiers name decisions, not an unconditional sequence. The private service must pass validation before widening the public allow-list. Test the correct origin, blocked readiness, public snapshot reads without credentials, 401 for missing poll or logout handles, denied foreign identities and no duplicate CORS headers. Compare the original observation time, committed result, public snapshot and visible service row on desktop and a physical iPhone. Test expiry, reconnection and a natural or separately approved failure and recovery. Host status stays unknown.
 
 Before G07, confirm the private Worker gateway label and the [13 mappings](BACKEND.md#local-mvp-02). Docker and Hyper-V recovery and MSSQL collector remediation require separate permission. Confirm real health endpoint responses and the exact database connectivity series with the corresponding exporters available. Review and implement the three missing direct rules before claiming 13/13. A confirmed DOWN counts as measured. Indirect, stale and missing evidence never count as current measurements.
 
@@ -229,7 +233,7 @@ Do not force-push, delete branches or merge a PR without explicit approval.
 
 ## 8. GitHub Actions and PWA release
 
-The Pages workflow builds the PWA using Node.js 22 in GitHub Actions, runs the configured npm build script and deploys the generated `dist/` directory from `main`.
+The Pages workflow builds the PWA using Node.js 22 in GitHub Actions, runs the frontend tests and build and deploys the generated `dist/` directory from `main`.
 
 The mobile visual audit workflow runs after a successful deployment. It uses Playwright with Chromium and WebKit and uploads audit screenshots/report artifacts.
 

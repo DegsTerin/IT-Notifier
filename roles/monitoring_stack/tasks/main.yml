@@ -78,6 +78,7 @@
 - name: Create the Prometheus configuration
   ansible.builtin.template:
     src: prometheus.yml.j2
+    validate: /usr/local/bin/promtool check config %s
     dest: /etc/prometheus/prometheus.yml
     owner: root
     group: prometheus
@@ -305,6 +306,7 @@
 - name: Provision the Infrastructure Overview dashboard
   ansible.builtin.template:
     src: infrastructure-overview.json.j2
+    validate: /usr/bin/python3 -m json.tool %s
     dest: /var/lib/grafana/dashboards/infrastructure/infrastructure-overview.json
     owner: grafana
     group: grafana
