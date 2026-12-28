@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import example from '../../../docs/monitoring-snapshot.example.json';
 import { monitoringClient, snapshotPath } from '../../services/monitoring-client';
 
 describe('monitoringClient', () => {
@@ -8,6 +9,7 @@ describe('monitoringClient', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it('exposes the public snapshot path pointing to the Cloudflare Worker', () => {
@@ -35,11 +37,39 @@ describe('monitoringClient', () => {
 
   it('uses VITE_API_BASE_URL when configured', async () => {
     vi.resetModules();
-    // @ts-expect-error overriding import.meta.env for test
-    import.meta.env.VITE_API_BASE_URL = 'https://custom.example.com';
+    vi.stubEnv('VITE_API_BASE_URL', 'https://custom.example.com');
     const mod = await import('../../services/monitoring-client');
     expect(mod.snapshotPath).toBe('https://custom.example.com/api/v1/monitoring/snapshot');
     vi.resetModules();
+  });
+
+  it('projects the documented example and discards extra fields', async () => {
+    const result = await monitoringClient(async () => Response.json({ ...example, debug: 'internal' })).load();
+    expect(result?.environments.flatMap(env => env.services)).toHaveLength(13);
+    expect(result).not.toHaveProperty('debug');
+  });
+
+  it.each([
+    {}, { ...example, schemaVersion: 1 }, { ...example, sources: [] },
+    { ...example, environments: [...example.environments.slice(1), example.environments[1]] },
+  ])('rejects invalid snapshot %#', async value => {
+    expect(await monitoringClient(async () => Response.json(value)).load()).toBeNull();
+  });
+
+  it.each(['invalid', 'http://example.com', 'https://user@example.com'])(
+    'rejects an invalid endpoint without crashing or sending a request (%s)', async base => {
+      vi.resetModules();
+      vi.stubEnv('VITE_API_BASE_URL', base);
+      const { monitoringClient } = await import('../../services/monitoring-client');
+      expect(await monitoringClient().load()).toBeNull();
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects oversized JSON even without a declared content length', async () => {
+    const response = Response.json({ ...example, padding: ' '.repeat(16_384) });
+    expect(response.headers.has('content-length')).toBe(false);
+    expect(await monitoringClient(async () => response).load()).toBeNull();
   });
 
   it('returns null on non-ok response', async () => {

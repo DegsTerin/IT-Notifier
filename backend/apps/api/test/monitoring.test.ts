@@ -168,7 +168,7 @@ it('returns 503 when the public snapshot store fails without exposing private in
   } finally { await app.close(); }
 });
 
-it('serves a single private authenticated snapshot and revokes access on logout', async () => {
+it('revokes the device session on logout and keeps the snapshot public', async () => {
   let now = Date.now();
   const request = provider(device, token, { id: owner }, new Response(null, { status: 204 }));
   const auth = deviceFlow(config, request, () => now);
@@ -205,6 +205,10 @@ it('serves a single private authenticated snapshot and revokes access on logout'
     const out = await app.inject({ url: '/api/v1/auth/logout', method: 'POST',
       headers: { ...headers, authorization: 'Bearer ' + session } });
     expect(out.statusCode).toBe(204);
+    const repeated = await app.inject({ url: '/api/v1/auth/logout', method: 'POST',
+      headers: { ...headers, authorization: 'Bearer ' + session } });
+    expect(repeated.statusCode).toBe(401);
+    expect((await app.inject({ url: '/api/v1/monitoring/snapshot' })).statusCode).toBe(200);
     expect(app.server.listening).toBe(false);
   } finally { await app.close(); }
 });

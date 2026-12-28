@@ -17,8 +17,8 @@ export default defineConfig(({ mode }) => ({
       manifest: {
         name: 'IT-Notifier',
         short_name: 'IT-Notifier',
-        description: 'Acompanhamento de alertas e fontes de monitoramento.',
-        lang: 'pt-BR',
+        description: 'Monitor service health and alerts.',
+        lang: 'en-GB',
         start_url: '/IT-Notifier/',
         scope: '/IT-Notifier/',
         display: 'standalone',

@@ -144,6 +144,7 @@ async function inspectPage(page) {
         services: [...card.querySelectorAll('.service-status-row')].map(row => ({
           id: row.getAttribute('data-service-id'),
           name: row.querySelector('span:first-child')?.textContent?.trim() ?? '',
+          hasObservation: Boolean(row.querySelector('.target-observation')),
           status: row.querySelector('.status-badge')?.lastChild?.textContent?.trim() ?? '',
         })),
         ubuntuIcon: ubuntuImage?.getAttribute('src') ?? null,
@@ -254,30 +255,43 @@ async function inspectPage(page) {
         return;
       }
       const image = new Image();
+      // A local preview can reference the absolute Pages icon. Reading pixels
+      // requires a CORS-enabled image, otherwise the canvas becomes tainted.
+      image.crossOrigin = 'anonymous';
+      const failed = () => resolve({ loaded: false, width: 0, height: 0 });
+      const timer = setTimeout(failed, 10000);
       image.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const context = canvas.getContext('2d', { willReadFrequently: true });
-        context?.drawImage(image, 0, 0);
-        const pixels = context?.getImageData(0, 0, canvas.width, canvas.height).data;
-        let opaque = Boolean(pixels);
-        if (pixels) {
-          for (let index = 3; index < pixels.length; index += 4) {
-            if (pixels[index] !== 255) {
-              opaque = false;
-              break;
+        clearTimeout(timer);
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          const context = canvas.getContext('2d', { willReadFrequently: true });
+          context?.drawImage(image, 0, 0);
+          const pixels = context?.getImageData(0, 0, canvas.width, canvas.height).data;
+          let opaque = Boolean(pixels);
+          if (pixels) {
+            for (let index = 3; index < pixels.length; index += 4) {
+              if (pixels[index] !== 255) {
+                opaque = false;
+                break;
+              }
             }
           }
+          resolve({
+            loaded: true,
+            width: image.naturalWidth,
+            height: image.naturalHeight,
+            opaque,
+          });
+        } catch {
+          failed();
         }
-        resolve({
-          loaded: true,
-          width: image.naturalWidth,
-          height: image.naturalHeight,
-          opaque,
-        });
       };
-      image.onerror = () => resolve({ loaded: false, width: 0, height: 0 });
+      image.onerror = () => {
+        clearTimeout(timer);
+        failed();
+      };
       image.src = url;
     });
 
@@ -454,10 +468,16 @@ function assertCase(profile, metrics) {
     for (const [environmentId, serviceIds] of Object.entries(expectedServices)) {
       const environment = metrics.environmentCards?.find(card => card.id === environmentId);
       add(Boolean(environment), `${environmentId} environment card must be present`);
-      add(serviceIds.every(id => environment?.services.some(service => service.id === id)),
+      add(environment?.services.length === serviceIds.length &&
+        serviceIds.every(id => environment.services.some(service => service.id === id)),
         `${environmentId} must expose every configured service slot`);
-      add(serviceIds.every(id => environment?.services.find(service => service.id === id)?.status === 'UNKNOWN'),
-        `${environmentId} service slots must start as UNKNOWN until backend data arrives`);
+      // Network idle can occur after a successful poll. A conclusive badge
+      // needs a direct observation, while placeholders must remain unknown.
+      add(environment?.services.every(service =>
+        service.status === 'UNKNOWN' ||
+        (service.hasObservation && !['mysql', 'mongodb', 'mssql-server'].includes(service.id) &&
+          ['UP', 'DOWN', 'DEGRADED'].includes(service.status))),
+        `${environmentId} must show UNKNOWN for placeholders and indirect checks`);
       const serviceNames = environment?.services.map(service => service.name) ?? [];
       const sortedServiceNames = [...serviceNames].sort((left, right) =>
         left.localeCompare(right, 'en-GB', { sensitivity: 'base', numeric: true }),
@@ -701,7 +721,10 @@ try {
   await swPage.goto(targetUrl, { waitUntil: 'networkidle', timeout: 60000 });
   const registration = await swPage.evaluate(async () => {
     if (!('serviceWorker' in navigator)) return { supported: false };
-    const active = await navigator.serviceWorker.ready;
+    const active = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Service worker readiness timed out')), 15000)),
+    ]);
     return {
       supported: true,
       scope: active.scope,

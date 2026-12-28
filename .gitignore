@@ -4,6 +4,9 @@
 
 # Lab-specific inventory
 inventory/hosts.ini
+inventory/hosts.local.ini
+inventory/group_vars/**/vault.yml
+inventory/group_vars/**/vault.yaml
 inventory/host_vars/
 
 # Credentials and secrets
@@ -62,3 +65,6 @@ inventory/group_vars/local.yml
 *:mshield
 **/bin/
 **/obj/
+
+# Local browser audit reports
+artifacts/pwa-mobile-audit/

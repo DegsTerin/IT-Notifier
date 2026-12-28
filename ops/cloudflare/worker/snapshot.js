@@ -90,3 +90,26 @@ export function projectSnapshot(body) {
   });
   return { schemaVersion: 2, generatedAt, checkedAt, sources, environments: projected };
 }
+
+export async function readJson(result, limit) {
+  if (result.headers.get('Content-Type')?.split(';')[0] !== 'application/json'
+      || Number(result.headers.get('Content-Length')) > limit || !result.body) {
+    await result.body?.cancel();
+    throw new Error();
+  }
+  // Content-Length may be absent or inaccurate. Count the actual stream.
+  const reader = result.body.getReader();
+  const bytes = new Uint8Array(limit);
+  let used = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (used + value.length > limit) {
+      await reader.cancel();
+      throw new Error();
+    }
+    bytes.set(value, used);
+    used += value.length;
+  }
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, used)));
+}

@@ -2,6 +2,8 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from '../../App';
+import example from '../../../docs/monitoring-snapshot.example.json';
+import type { MonitoringSnapshot } from '../../types/monitoring';
 
 // jsdom exposes an unavailable localStorage getter that shadows the real one.
 declare const jsdom: { window: Pick<Window, 'localStorage'> };
@@ -10,59 +12,56 @@ vi.stubGlobal('fetch', vi.fn());
 const mockFetch = vi.mocked(fetch);
 
 function monitoringResponse(availability: 'AVAILABLE' | 'UNAVAILABLE' | 'UNKNOWN', checkedAt: string | null) {
-  return Response.json({
-    schemaVersion: 2,
-    generatedAt: '2026-12-04T17:00:00Z',
-    checkedAt,
-    sources: [{ id: 'prometheus', availability, lastSuccessAt: null, errorCode: null }],
-    environments: [],
-  });
+  const snapshot = structuredClone(example) as MonitoringSnapshot;
+  snapshot.checkedAt = checkedAt;
+  snapshot.generatedAt = availability === 'UNKNOWN'
+    ? new Date(Date.parse(checkedAt ?? example.generatedAt) + 45_000).toISOString()
+    : checkedAt!;
+  for (const source of snapshot.sources) {
+    if (source.id === 'prometheus' || availability === 'UNKNOWN') source.availability = availability;
+    source.lastSuccessAt = source.availability === 'AVAILABLE' ? checkedAt : null;
+    source.errorCode = source.availability === 'UNKNOWN' ? 'WORKER_STALE'
+      : source.availability === 'UNAVAILABLE' ? 'SOURCE_UNAVAILABLE' : null;
+  }
+  for (const env of snapshot.environments) {
+    for (const service of env.services) {
+      service.checkedAt = checkedAt;
+      const source = snapshot.sources.find(item => item.id === service.sourceId)!;
+      if (source.errorCode) {
+        service.status = 'UNKNOWN';
+        service.lastKnownStatus = null;
+        service.isAvailable = false;
+        service.errorCode = source.errorCode;
+        service.freshness = 'MISSING';
+      }
+      service.observedAt = service.isAvailable ? checkedAt : null;
+    }
+    env.healthyTargetCount = env.services.filter(service => service.status === 'UP').length;
+  }
+  return Response.json(snapshot);
 }
 
 describe('App component', () => {
   beforeEach(() => {
-    mockFetch.mockClear();
+    mockFetch.mockReset();
     vi.stubGlobal('fetch', mockFetch);
     jsdom.window.localStorage.clear();
     vi.stubGlobal('localStorage', jsdom.window.localStorage);
-    // Default: successful snapshot with all 4 environments and 13 services
-    mockFetch.mockResolvedValue(new Response(JSON.stringify({
-      schemaVersion: 2,
-      generatedAt: '2026-12-04T17:00:00Z',
-      checkedAt: '2026-12-04T17:00:00Z',
-      sources: [],
-      environments: [
-        { id: 'ubuntu-hyperv', monitorHost: 'Ubuntu Server - Hyper-V', status: 'UP', targetCount: 3, directCount: 3, healthyTargetCount: 3,
-          services: [
-            { id: 'node-exporter', name: 'Linux Exporter', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'system_service', sourceId: 'prometheus', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-            { id: 'mysql', name: 'MySQL', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'database', sourceId: 'prometheus', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-            { id: 'mysql-exporter', name: 'MySQL Exporter', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'system_service', sourceId: 'prometheus', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-          ] },
-        { id: 'ubuntu-wsl2', monitorHost: 'Ubuntu 24.04 - WSL2', status: 'UP', targetCount: 5, directCount: 5, healthyTargetCount: 5,
-          services: [
-            { id: 'grafana-api', name: 'Grafana API', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'api', sourceId: 'prometheus-health', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-            { id: 'node-exporter', name: 'Linux Exporter', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'system_service', sourceId: 'prometheus', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-            { id: 'postgresql', name: 'PostgreSQL', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'database', sourceId: 'prometheus', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-            { id: 'postgresql-exporter', name: 'PostgreSQL Exporter', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'system_service', sourceId: 'prometheus', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-            { id: 'prometheus-api', name: 'Prometheus API', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'api', sourceId: 'prometheus-health', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-          ] },
-        { id: 'windows-notebook', monitorHost: 'Windows 11 - Notebook', status: 'UP', targetCount: 2, directCount: 2, healthyTargetCount: 2,
-          services: [
-            { id: 'mssql-server', name: 'Microsoft SQL Server', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'database', sourceId: 'prometheus', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-            { id: 'windows-exporter', name: 'Windows Exporter', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'system_service', sourceId: 'prometheus', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-          ] },
-        { id: 'docker-desktop', monitorHost: 'Docker Desktop', status: 'UP', targetCount: 3, directCount: 3, healthyTargetCount: 3,
-          services: [
-            { id: 'docker-engine', name: 'Docker Engine Metrics', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'system_service', sourceId: 'prometheus', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-            { id: 'mongodb-exporter', name: 'MongoDB Exporter', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'system_service', sourceId: 'prometheus', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-            { id: 'mongodb', name: 'MongoDB', status: 'UP', isAvailable: true, targetCount: 1, healthyTargetCount: 1, coverage: 'DIRECT', targetType: 'database', sourceId: 'prometheus', observedAt: '2026-12-04T17:00:00Z', checkedAt: '2026-12-04T17:00:00Z', errorCode: null, freshness: 'CURRENT' },
-          ] },
-      ],
-    })));
+    mockFetch.mockImplementation(async () => Response.json(example));
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('can render and change theme when browser storage is blocked', async () => {
+    const blocked = () => { throw new DOMException('Storage blocked', 'SecurityError'); };
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
+    render(createElement(App));
+    await screen.findByText(/Prometheus Available/);
+    expect(document.documentElement.dataset.theme).toBe('system');
+    fireEvent.click(screen.getByRole('button', { name: /Change theme/ }));
+    expect(document.documentElement.dataset.theme).not.toBe('system');
   });
 
   it('renders page heading', async () => {
@@ -133,6 +132,18 @@ describe('App component', () => {
     }
   });
 
+  it('keeps all thirteen service badges unknown until the first response', async () => {
+    let resolve!: (response: Response) => void;
+    mockFetch.mockReturnValueOnce(new Promise<Response>(done => { resolve = done; }));
+    const { container } = render(createElement(App));
+    const badges = () => [...container.querySelectorAll('.service-status-row .status-badge')]
+      .map(badge => badge.lastChild?.textContent?.trim());
+    expect(badges()).toEqual(Array(13).fill('UNKNOWN'));
+    await act(async () => resolve(Response.json(example)));
+    expect(badges().filter(status => status === 'UP')).toHaveLength(10);
+    expect(badges().filter(status => status === 'UNKNOWN')).toHaveLength(3);
+  });
+
   it('displays all thirteen services', async () => {
     render(createElement(App));
     // 'Linux Exporter' appears in two environments
@@ -152,7 +163,7 @@ describe('App component', () => {
     mockFetch.mockRejectedValueOnce(new Error('sensitive internal error'));
     await act(async () => { render(createElement(App)); });
     const status = screen.getByRole('status', { name: 'Prometheus monitoring' });
-    expect(status).toHaveTextContent('Loading monitoring data...');
+    expect(status).toHaveTextContent(/^Snapshot unavailable[.]$/);
     // Check that error text doesn't leak
     expect(screen.queryByText('sensitive internal error')).not.toBeInTheDocument();
     expect(screen.queryByText('DATABASE_URL')).not.toBeInTheDocument();
@@ -164,7 +175,7 @@ describe('App component', () => {
     ['UNAVAILABLE', 'Unavailable'],
     ['UNKNOWN', 'Unknown'],
   ] as const)('shows Prometheus %s and the snapshot check time in the overview header', async (state, label) => {
-    const checkedAt = '2026-12-04T21:32:25Z';
+    const checkedAt = '2026-12-04T21:32:25.000Z';
     mockFetch.mockResolvedValueOnce(monitoringResponse(state, checkedAt));
     render(createElement(App));
 
@@ -180,18 +191,18 @@ describe('App component', () => {
   });
 
   it('omits the separator and check time when the snapshot has no timestamp', async () => {
-    mockFetch.mockResolvedValueOnce(monitoringResponse('AVAILABLE', null));
+    mockFetch.mockResolvedValueOnce(monitoringResponse('UNKNOWN', null));
     render(createElement(App));
     const status = screen.getByRole('status', { name: 'Prometheus monitoring' });
-    await waitFor(() => expect(status).toHaveTextContent(/^Prometheus Available$/));
+    await waitFor(() => expect(status).toHaveTextContent(/^Prometheus Unknown$/));
     expect(status.querySelector('time')).toBeNull();
   });
 
   it('updates the Prometheus status and check time on the next snapshot poll', async () => {
     vi.useFakeTimers();
     try {
-      const first = '2026-12-04T21:32:25Z';
-      const next = '2026-12-04T21:32:40Z';
+      const first = '2026-12-04T21:32:25.000Z';
+      const next = '2026-12-04T21:32:40.000Z';
       mockFetch.mockResolvedValueOnce(monitoringResponse('AVAILABLE', first))
         .mockResolvedValueOnce(monitoringResponse('UNAVAILABLE', next));
       await act(async () => { render(createElement(App)); });
@@ -208,9 +219,48 @@ describe('App component', () => {
     }
   });
 
+  it('ignores a late response after hiding and resuming the dashboard', async () => {
+    let resolve!: (response: Response) => void;
+    mockFetch.mockReturnValueOnce(new Promise<Response>(done => { resolve = done; }));
+    const view = render(createElement(App));
+    const firstSignal = mockFetch.mock.calls[0]![1]!.signal!;
+    const visibility = vi.spyOn(document, 'hidden', 'get');
+    try {
+      visibility.mockReturnValue(true);
+      fireEvent(document, new Event('visibilitychange'));
+      expect(firstSignal.aborted).toBe(true);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      visibility.mockReturnValue(false);
+      fireEvent(document, new Event('visibilitychange'));
+      await screen.findByText(/Prometheus Available/);
+      await act(async () => resolve(new Response(null, { status: 503 })));
+      expect(screen.getByText(/Prometheus Available/)).toBeVisible();
+      view.unmount();
+      expect(mockFetch.mock.calls[1]![1]!.signal!.aborted).toBe(true);
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
+  it('times out a stalled snapshot request and retries', async () => {
+    vi.useFakeTimers();
+    try {
+      mockFetch.mockImplementationOnce((_, init) => new Promise((_, reject) => {
+        init!.signal!.addEventListener('abort', () => reject(new Error('timeout')));
+      }));
+      render(createElement(App));
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(screen.getByText('Snapshot unavailable.')).toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(screen.getByText(/Prometheus Available/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps API liveness visible when leaving the overview hides the Prometheus status', async () => {
     render(createElement(App));
-    await screen.findByText(/Prometheus Unknown/);
+    await screen.findByText(/Prometheus Available/);
     const api = screen.getByText(/^API /);
     expect(api).toHaveAttribute('role', 'status');
     fireEvent.click(screen.getByRole('button', { name: /View alerts/ }));
@@ -228,7 +278,7 @@ describe('App component', () => {
     for (const tag of tags) {
       expect(screen.getByText(tag)).toBeInTheDocument();
     }
-    // All environments report UP status
+    // Only directly verified services can be UP
     const upBadges = screen.getAllByText(/UP/);
     expect(upBadges.length).toBeGreaterThanOrEqual(4);
   });
@@ -245,6 +295,6 @@ describe('App component', () => {
     render(createElement(App));
     await screen.findByRole('heading', { level: 1, name: 'Infrastructure overview' });
     await waitFor(() => expect(mockFetch).toHaveBeenCalled());
-    expect(screen.getByText(/13\/13 direct checks/)).toBeInTheDocument();
+    expect(screen.getByText(/10\/13 direct checks/)).toBeInTheDocument();
   });
 });
