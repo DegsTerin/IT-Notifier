@@ -991,6 +991,7 @@ The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring plat
 - [x] GitHub Pages deployment workflow exists.
 - [x] PWA is published.
 - [x] Responsive UI and Home Screen icon changes have been validated.
+- [VALIDATED] The [Pulse identity](web/ITNotifier.Web/docs/IDENTITY.md) passed local browser checks. Physical installation remains [PENDING]. See the Pages workflow for deployment status.
 - [x] Monitoring snapshot contract exists.
 - [x] Public monitoring client and independent liveness polling.
 - [ ] Authentication and authorisation.

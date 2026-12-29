@@ -44,7 +44,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .application-shell{display:grid;grid-template-rows:64px minmax(0,1fr) 42px;min-height:100vh;background:var(--canvas)}
 .application-toolbar{display:grid;grid-template-columns:230px minmax(390px,620px) auto;align-items:center;justify-content:space-between;gap:18px;padding:0 20px;background:var(--chrome);border-bottom:1px solid var(--chrome-border);color:#F4F7FA}
 .toolbar-brand{display:flex;align-items:center;gap:10px;min-width:0;color:#F4F7FA;text-decoration:none}
-.toolbar-brand img{width:27px;height:27px;object-fit:contain}
+.toolbar-brand img{width:27px;height:27px;object-fit:contain;border-radius:23%}
 .toolbar-brand strong{display:block;font-size:14px;font-weight:650}
 .toolbar-brand small{display:block;margin-top:3px;color:#C7D3DC;font-size:7px;font-weight:800;letter-spacing:.09em}
 .overall-health{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:56px;overflow:hidden}

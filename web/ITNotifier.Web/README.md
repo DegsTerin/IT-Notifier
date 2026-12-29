@@ -53,7 +53,7 @@ Open [Preferences → Notifications](https://degsterin.github.io/IT-Notifier/#no
 
 This simulation runs on the device. It creates no incident, sends no remote Push and leaves automatic sound preferences unchanged. The public site has no device management endpoint. Web Push enrolment and remote tests require the separate private service. Offline support covers static assets only.
 
-The [monitoring contract](docs/MONITORING_CONTRACT.md) covers 13 rows in four environments. The test fixture is the [documented example](docs/monitoring-snapshot.example.json). Keep the repository structure intact because the client imports the shared validator from `ops/cloudflare/worker`. Run `npm test` for component and service tests. The normal build still runs the icon preparation script.
+The [monitoring contract](docs/MONITORING_CONTRACT.md) covers 13 rows in four environments. The test fixture is the [documented example](docs/monitoring-snapshot.example.json). Keep the repository structure intact because the client imports the shared validator from `ops/cloudflare/worker`. Run `npm test` for component and service tests. The development and production builds check the generated [Pulse icons](docs/IDENTITY.md). Run `npm run icons:generate` after editing the master SVG.
 
 ## Backend configuration
 
