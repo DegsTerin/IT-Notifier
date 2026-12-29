@@ -147,9 +147,9 @@ Responsibilities:
 
 ## 3.4. Network path
 
-The edge for `https://degsterin.github.io/IT-Notifier/` supports five allow-listed [REST routes](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) including `GET /health/live` from `https://it-notifier-api.degsterin.workers.dev`. The public Cloudflare Worker uses its private `API` binding to reach the `it-notifier-api` VPC Service through the managed Cloudflare Tunnel `it-notifier`. Keep the connector and Fastify listener in the same Linux network namespace. The allow-listed ingress binds only to `127.0.0.1:41827` and forwards fixed paths to Fastify on loopback port 41828. See docs/OPERATIONS.md for the installed state.
+The original edge for `https://degsterin.github.io/IT-Notifier/` supports five allow-listed [REST routes](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) including `GET /health/live` from `https://it-notifier-api.degsterin.workers.dev`. The public Cloudflare Worker uses its private `API` binding to reach the `it-notifier-api` VPC Service through the managed Cloudflare Tunnel `it-notifier`. Keep the connector and Fastify listener in the same Linux network namespace. The allow-listed ingress binds only to `127.0.0.1:41827` and forwards fixed paths to Fastify on loopback port 41828. See docs/OPERATIONS.md for the installed state.
 
-**[CREATED]** The [custom domain configuration](docs/CUSTOM-DOMAINS.md) targets `https://it-notifier.degsterin.com/` for Pages and `https://it-notifier-api.degsterin.com` for the public Worker. **[PENDING]** Verify DNS, HTTPS, the installed bridge and both deployments before treating the new addresses as live. Keep the Pages build portable between the project path and root.
+**[VALIDATED]** On 29 December 2026 the [custom domain configuration](docs/CUSTOM-DOMAINS.md) served the PWA at `https://it-notifier.degsterin.com/` and the public Worker at `https://it-notifier-api.degsterin.com`. The PWA read liveness and the public V2 snapshot over HTTPS. Keep the Pages build portable between the project path and root.
 
 Keep the named tunnel private. Do not add public hostname routes, inbound port forwarding or wildcard proxies. Use the `cf` CLI for administration and keep connector tokens outside the repository. Restarting the connector leaves the Worker URL unchanged. Follow [the runbook](docs/CLOUDFLARE-TUNNEL.md) for deployment and recovery.
 

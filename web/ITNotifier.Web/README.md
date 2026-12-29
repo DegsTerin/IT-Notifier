@@ -43,13 +43,13 @@ npm run preview
 
 The Pages workflow builds this project and deploys the `dist/` directory. The current published address is
 
-`https://degsterin.github.io/IT-Notifier/`
+`https://it-notifier.degsterin.com/`
 
-The workflow validates pull requests and deploys after changes reach `main`. **[CREATED]** The same build supports the [custom domain](../../docs/CUSTOM-DOMAINS.md) at `https://it-notifier.degsterin.com/`. Keep asset URLs, the manifest and the Service Worker scope relative. Preview defaults to `/IT-Notifier/`. Use `npm run preview -- --base /` to check the root.
+The workflow validates pull requests and deploys after changes reach `main`. **[VALIDATED]** The same build supports the [custom domain](../../docs/CUSTOM-DOMAINS.md) at `https://it-notifier.degsterin.com/`. Keep asset URLs, the manifest and the Service Worker scope relative. Preview defaults to `/IT-Notifier/`. Use `npm run preview -- --base /` to check the root.
 
 ## Local MVP-02
 
-Open [Preferences → Notifications](https://degsterin.github.io/IT-Notifier/#notifications) in a normal browser window. On iPhone, add the PWA to the Home Screen from Safari and open it from its icon. Under **Sound alerts**, select a pattern and press **Simulate alert**. Allow notifications and keep the window visible. The browser requests a system notification labelled as a test and plays the selected tones at the chosen volume. **Test sound** and **Test local notification** check each part separately.
+Open [Preferences → Notifications](https://it-notifier.degsterin.com/#notifications) in a normal browser window. On iPhone, add the PWA to the Home Screen from Safari and open it from its icon. Under **Sound alerts**, select a pattern and press **Simulate alert**. Allow notifications and keep the window visible. The browser requests a system notification labelled as a test and plays the selected tones at the chosen volume. **Test sound** and **Test local notification** check each part separately.
 
 This simulation runs on the device. It creates no incident, sends no remote Push and leaves automatic sound preferences unchanged. The public site has no device management endpoint. Web Push enrolment and remote tests require the separate private service. Offline support covers static assets only.
 
@@ -57,7 +57,7 @@ The [monitoring contract](docs/MONITORING_CONTRACT.md) covers 13 rows in four en
 
 ## Backend configuration
 
-Set the repository Actions variable `VITE_API_BASE_URL` to `https://it-notifier-api.degsterin.workers.dev`. After the custom API passes its checks, switch to `https://it-notifier-api.degsterin.com` and rebuild Pages. The liveness check in `src/services/monitoring-client.ts` accepts either exact origin with an optional trailing slash. A connector restart keeps both settings unchanged. See the [runbook](../../docs/CLOUDFLARE-TUNNEL.md).
+Set the repository Actions variable `VITE_API_BASE_URL` to `https://it-notifier-api.degsterin.com`. The liveness check also accepts the previous workers.dev origin. Rebuild Pages after a change. See the [runbook](../../docs/CUSTOM-DOMAINS.md).
 
 The PWA requests `GET /health/live` on opening, on returning to the page and every 15 seconds while visible. The refresh button repeats the check. Only HTTP 200 with a JSON status of `live` indicates availability. A five-second timeout, a redirect or an invalid response makes the API unavailable. A missing or invalid origin leaves the indicator unconfigured.
 
@@ -67,7 +67,7 @@ The public route must contain no private data. CORS limits browser access and do
 
 Vite embeds this value into the public frontend bundle. It must contain only the API base URL. Never place credentials, API tokens, private keys or other secrets in `VITE_*` variables.
 
-The Cloudflare Worker alone emits public CORS for the exact Pages origin `https://degsterin.github.io` and, after activation, `https://it-notifier.degsterin.com` for the two public reads.
+The Cloudflare Worker alone emits public CORS for the exact Pages origin `https://degsterin.github.io` and `https://it-notifier.degsterin.com` for the two public reads.
 
 The PWA must present a clear disconnected or stale state when the API cannot be reached. Offline caching covers static application assets; it does not make live monitoring data available offline.
 
