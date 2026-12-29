@@ -16,18 +16,24 @@
       "types": "./dist/artifact.d.ts",
       "import": "./dist/artifact.js"
     },
+    "./push": {
+      "types": "./dist/push.d.ts",
+      "import": "./dist/push.js"
+    },
     "./prometheus": {
       "types": "./dist/prometheus.d.ts",
       "import": "./dist/prometheus.js"
     }
   },
   "dependencies": {
-    "pg": "8.23.1",
     "@it-notifier/application": "0.0.0",
     "@it-notifier/contracts": "0.0.0",
-    "@it-notifier/domain": "0.0.0"
+    "@it-notifier/domain": "0.0.0",
+    "pg": "8.23.1",
+    "web-push": "4.0.0"
   },
   "devDependencies": {
-    "@types/pg": "8.23.1"
+    "@types/pg": "8.23.1",
+    "@types/web-push": "3.6.4"
   }
 }

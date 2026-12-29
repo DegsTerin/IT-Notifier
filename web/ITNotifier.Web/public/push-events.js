@@ -58,7 +58,7 @@
   self.addEventListener('notificationclick', event => {
     event.notification.close();
     const id = event.notification.data?.id;
-    const fragment = typeof id === 'string' && uuid.test(id) ? '#notification/' + id : '#notifications';
+    const fragment = event.notification.data?.resource === true ? '#alerts' : typeof id === 'string' && uuid.test(id) ? '#notification/' + id : '#notifications';
     event.waitUntil((async () => {
       for (const client of await windows().catch(() => [])) {
         try {

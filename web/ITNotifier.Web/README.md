@@ -79,3 +79,7 @@ See:
 - [Backend design](../../docs/BACKEND.md)
 - [Cloudflare Tunnel setup](../../docs/CLOUDFLARE-TUNNEL.md)
 - [Monitoring snapshot contract](docs/MONITORING_CONTRACT.md)
+
+### Private resource alerts
+
+On the Windows host, the [isolated preview](http://127.0.0.1:4173/IT-Notifier/#alerts) reads committed incident state, measurements and history from the private loopback API. Use **View history** and expand a collection cycle for its recorded readings. See [the notification runbook](../../docs/NOTIFICATIONS.md#8-resource-incidents-in-the-isolated-preview). GitHub Pages has no access to this API.

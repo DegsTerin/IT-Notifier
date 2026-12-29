@@ -63,6 +63,34 @@ export class ClientGuard {
   }
 }
 
+// pg-pool removes its idle error handler on checkout. Watch each physical
+// connection before the first checkout, including the gap before connect resolves.
+export function guardedQueries(pool: import('pg').Pool) {
+  const guard = new ClientGuard();
+  pool.on('connect', client => guard.watch(client));
+  type Query = (sql: string, args?: unknown[]) => Promise<import('pg').QueryResult>;
+  return async function withClient<T>(work: (query: Query) => Promise<T>): Promise<T> {
+    const client = await pool.connect();
+    let discard = true;
+    function checkConnection() {
+      if (guard.failed(client)) throw new Error('Database connection interrupted.');
+    }
+    try {
+      const result = await work(async (sql, args) => {
+        checkConnection();
+        const response = await client.query(sql, args);
+        checkConnection();
+        return response;
+      });
+      checkConnection();
+      discard = false;
+      return result;
+    } finally {
+      client.release(discard);
+    }
+  };
+}
+
 type Rows = Record<string, unknown>[];
 interface Statement<T> {
   sql: string;

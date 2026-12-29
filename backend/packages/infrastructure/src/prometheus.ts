@@ -5,7 +5,7 @@ import { signalLifetime } from '@it-notifier/domain';
 const base = 'http://127.0.0.1:9090';
 type Labels = { job: string; instance: string; monitor_host: string };
 const loopback = '127.0.0.1';
-function selectors(gateway: string | undefined): Record<string, Labels> {
+export function selectors(gateway: string | undefined): Record<string, Labels> {
   const entries: Record<string, Labels> = {
     'wsl-linux-exporter': { job: 'wsl', instance: loopback + ':9100', monitor_host: hosts['ubuntu-wsl2'] },
     'pg-exporter': { job: 'postgres_destination', instance: loopback + ':9187',

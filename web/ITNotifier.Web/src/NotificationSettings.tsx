@@ -1,8 +1,9 @@
 import { readPreference, savePreference } from './services/preferences';
+import { privateFeed, newEvents, type Feed } from './services/use-incidents';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { alertAudio, patterns } from './services/alert-audio';
 import {
-  localIdKey, needsInstallation, notifications, notificationTarget, registerDevice, RequestFailed, supported, uuid,
+  localIdKey, registrationPendingKey, needsInstallation, notifications, notificationTarget, registerDevice, RequestFailed, supported, uuid,
   appRegistration, applicationKey, hasExpired, localSupported, matchesKey, showLocalTest,
   type Detail, type Device, type DeviceSummary,
 } from './services/notification-client';
@@ -10,6 +11,10 @@ import {
 function installationId() {
   const id = readPreference(localIdKey);
   return id && uuid.test(id) ? id : null;
+}
+
+function registrationPending() {
+  return readPreference(registrationPendingKey) === 'yes';
 }
 
 function audioVolume() {
@@ -31,7 +36,7 @@ function failure(error: unknown) {
   return 'Could not complete the request. Check your connection and notification settings, then try again.';
 }
 
-export function NotificationSettings({ visible, open }: { visible: boolean; open: () => void }) {
+export function NotificationSettings({ visible, open, feed }: { visible: boolean; open: () => void; feed?: Feed|null }) {
   const [soundNote, setSoundNote] = useState('');
   const [pattern, setPattern] = useState<keyof typeof patterns>('incident.warning');
   const audioSupported = typeof AudioContext === 'function';
@@ -48,6 +53,7 @@ export function NotificationSettings({ visible, open }: { visible: boolean; open
   const [showDevices, setShowDevices] = useState(false);
   const [mine, setMine] = useState<Device | null>(null);
   const [deviceId, setDeviceId] = useState(installationId);
+  const [unconfirmed, setUnconfirmed] = useState(registrationPending);
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
   const manager = registration?.pushManager;
   const [subscription, setSubscription] = useState<PushSubscription | null>(null);
@@ -68,11 +74,35 @@ export function NotificationSettings({ visible, open }: { visible: boolean; open
   const browserRead = useRef(0);
   const pending = useRef(false);
 
+  const lastCycle = useRef(0);
+  const [localAlerts,setLocalAlerts] = useState(() => readPreference('it-resource-notices') === 'on');
+  useEffect(() => {
+    if (!feed || feed.at <= lastCycle.current) return;
+    const changes = newEvents(lastCycle.current,feed,Date.now());
+    lastCycle.current = feed.at;
+    if (document.visibilityState !== 'visible' || !changes.length) return;
+    if (sound) {
+      try { audio.play(changes[0].event!, volume); }
+      catch { setSoundNote('Audio is blocked. Select Test sound to unlock it.'); }
+    }
+    if (!localAlerts || !localSupported() || Notification.permission !== 'granted') return;
+    void appRegistration().then(async reg => {
+      if (!reg || document.hidden) return;
+      for (const change of changes) {
+        await reg.showNotification('IT-Notifier · '+patterns[change.event!].label,{
+          tag:'it-resource-'+change.sequence+'-'+change.ordinal,
+          icon:new URL('pwa-192x192.png',reg.scope).href, data:{resource:true},
+        });
+      }
+    }).catch(() => setNotice('Could not display a local incident notification.'));
+  },[feed,sound,audio,volume,localAlerts]);
+
   const refreshLocal = useCallback(async () => {
     if (!canNotify) return;
     const read = ++browserRead.current;
     setPermission(Notification.permission);
     setDeviceId(installationId());
+    setUnconfirmed(registrationPending());
     const current = await appRegistration().catch(() => undefined);
     if (read !== browserRead.current) return;
     setRegistration(current);
@@ -94,17 +124,22 @@ export function NotificationSettings({ visible, open }: { visible: boolean; open
       refresh();
       setRetry(value => value + 1);
     };
+    const storage = (event: StorageEvent) => {
+      if (event.key === registrationPendingKey || event.key === localIdKey) resume();
+    };
     refresh();
     const workers = navigator.serviceWorker;
     void workers.ready.then(refresh);
     workers.addEventListener('controllerchange', refresh);
     window.addEventListener('focus', resume);
+    window.addEventListener('storage', storage);
     document.addEventListener('visibilitychange', resume);
     return () => {
       cancelled = true;
       browserRead.current++;
       workers.removeEventListener('controllerchange', refresh);
       window.removeEventListener('focus', resume);
+      window.removeEventListener('storage', storage);
       document.removeEventListener('visibilitychange', resume);
     };
   }, [visible, canNotify, refreshLocal]);
@@ -255,7 +290,7 @@ export function NotificationSettings({ visible, open }: { visible: boolean; open
   function enable(renew = false) {
     if (!manager || !publicKey) return;
     void run(async () => {
-      const id = await registerDevice(publicKey, manager, subscription, renew || mine?.state === 'expired');
+      const id = await registerDevice(publicKey, manager, subscription, renew || (!unconfirmed && mine?.state === 'expired'));
       setDeviceId(id);
       if (id === deviceId) setRetry(value => value + 1);
       if (renew) {
@@ -270,6 +305,7 @@ export function NotificationSettings({ visible, open }: { visible: boolean; open
       await notifications.remove(id);
       pendingTest.current = null;
       localStorage.removeItem(localIdKey);
+      localStorage.removeItem(registrationPendingKey);
       setDeviceId(null); setMine(null);
       setDetailId(''); setDetail(undefined);
       if (subscription && !await subscription.unsubscribe().catch(() => false)) {
@@ -300,7 +336,7 @@ export function NotificationSettings({ visible, open }: { visible: boolean; open
 
   if (!visible) return null;
   const enabled = mine?.state === 'active';
-  const active = enabled && subscription && permission === 'granted' && publicKey &&
+  const active = enabled && !unconfirmed && subscription && permission === 'granted' && publicKey &&
     matchesKey(subscription, applicationKey(publicKey)) &&
     !hasExpired(subscription);
   const canEnable = canPush && manager && publicKey && permission !== 'denied';
@@ -308,7 +344,8 @@ export function NotificationSettings({ visible, open }: { visible: boolean; open
   return <div className="notification-settings">
   <article className="detail-panel settings-panel push-panel">
     <h2>Notifications</h2>
-    <p>{target ? 'Receive incident and source alerts on this device. The lock screen only shows the event type and severity.' :
+    <p>{privateFeed ? 'Enable incident notifications for this open window. The Web Push controls below use the separate test device service.' :
+      target ? 'Receive incident and source alerts on this device. The lock screen only shows the event type and severity.' :
       'Test a system notification here, or choose Simulate alert under Sound alerts to hear it too. These tests stay on this device.'}</p>
     {install ? <p className="push-note">On iOS 16.4 or later, open Safari, choose Share → Add to Home Screen, enable Open as Web App if shown, then open IT-Notifier from its icon.</p> :
       !canNotify ? <p>Notifications require a supported browser and a secure connection.</p> :
@@ -316,17 +353,30 @@ export function NotificationSettings({ visible, open }: { visible: boolean; open
           !canPush && <p>This browser does not support Web Push.</p>}
     <div className="preference-row"><span>Browser permission</span><strong>{permission === 'default' ? 'Not requested' : permission}</strong></div>
     <div className="preference-row"><span>Service worker</span><strong>{registration ? 'Ready' : canNotify ? 'Waiting' : 'Unavailable'}</strong></div>
+    {privateFeed && <label className="preference-row"><span>Incident notifications while open</span>
+      <input type="checkbox" checked={localAlerts && permission === 'granted'} disabled={!canNotify || permission==='denied'}
+        onChange={async e => {
+          const on = e.target.checked;
+          try {
+            const grant = on && Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+            setPermission(grant);
+            const allow = on && grant === 'granted';
+            setLocalAlerts(allow);
+            savePreference('it-resource-notices',allow ? 'on' : 'off');
+          } catch { setNotice('Could not update notification permission.'); }
+        }}/></label>}
     {target && <>
     <div className="preference-row"><span>Browser subscription</span><strong>{subscription ? 'Registered' : 'Not registered'}</strong></div>
     <div className="preference-row"><span>Private service</span>
       <strong>{!target || install ? 'Unavailable here' : unavailable ? 'Offline' : publicKey ? 'Connected' : 'Connecting'}</strong>
     </div>
     <div className="preference-row"><span>This device</span>
-      <strong>{mine?.state ?? (publicKey ? 'Not linked' : 'Unavailable')}</strong>
+      <strong>{unconfirmed ? 'Registration pending' : mine?.state ?? (publicKey ? 'Not linked' : 'Unavailable')}</strong>
     </div>
     </>}
     {permission === 'denied' && <p>Allow notifications in the browser or system settings, then return to this page.</p>}
-    {enabled && !active && <p>Registered on the server, but this browser is not ready to receive alerts. Check permissions or renew the subscription.</p>}
+    {unconfirmed && <p>Confirm this browser subscription with the private service before sending a test.</p>}
+    {enabled && !active && !unconfirmed && <p>Registered on the server, but this browser is not ready to receive alerts. Check permissions or renew the subscription.</p>}
     {unavailable && <div className="push-note">
       <p>The notification service is unavailable. You can still test sound.</p>
       <button className="secondary-button" onClick={() => setRetry(value => value + 1)}>Retry connection</button>
@@ -339,13 +389,14 @@ export function NotificationSettings({ visible, open }: { visible: boolean; open
           return 'Notifications disabled on this device.';
         }) : enable()}>{enabled ? 'Disable notifications' : 'Enable notifications'}</button>}
       {enabled && canEnable && <button className="secondary-button" disabled={busy}
-        onClick={() => enable(true)}>Renew subscription</button>}
+        onClick={() => enable(!unconfirmed)}>{unconfirmed ? 'Retry registration' : 'Renew subscription'}</button>}
       <button className="secondary-button" disabled={busy || !canTestLocal} onClick={() => void run(async () => {
         await showLocalTest(registration!);
         return 'Local test requested. Check this device’s notifications. No push was sent.';
       })}>Test local notification</button>
       {target && <button className="secondary-button" disabled={busy || !active} onClick={() => void run(async () => {
         if (sound && !audio.ready()) await unlock(false);
+        if (registrationPending()) throw new Error('Registration pending.');
         const request = pendingTest.current ??= { id: crypto.randomUUID(), at: Date.now() };
         const result = await notifications.test(mine!.id, request.id);
         if (!uuid.test(result.id)) throw new Error('Invalid delivery receipt.');

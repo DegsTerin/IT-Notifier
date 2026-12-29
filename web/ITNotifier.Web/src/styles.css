@@ -1641,3 +1641,19 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 @media(max-width:480px){
   .push-actions>.secondary-button,.push-panel select{width:100%;justify-content:center}
 }
+
+.incident-panel h3{margin:0;padding:14px 16px;background:var(--surface-subtle);font-size:14px;border-block:1px solid var(--border)}
+.incident-note,.incident-empty{margin:0;padding:11px 15px;color:var(--secondary);font-size:12px}
+.incident-note.outdated{color:var(--warning);background:var(--warning-bg)}
+.incident-empty{padding-block:30px;text-align:center}
+.incident-search{margin:2px 14px 12px;padding:9px 10px;max-width:360px;width:calc(100% - 28px);border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text)}
+.incident-list{list-style:none;padding:0;margin:0}
+.incident-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-top:1px solid var(--border);font-size:12px}
+.incident-list li>div{display:flex;align-items:flex-start;flex-direction:column;gap:4px;overflow-wrap:anywhere;min-width:0}
+.incident-list li>div+div{align-items:flex-end;text-align:right;flex-shrink:0;max-width:46%}
+.incident-list time,.incident-list small{color:var(--secondary);font-size:11px;line-height:1.45;font-variant-numeric:tabular-nums}
+.incident-list strong{font-size:13px}
+.incident-list .status-badge{font-size:10px;white-space:normal}
+@media(max-width:480px){.incident-panel>header{flex-wrap:wrap}.incident-list li{gap:8px;padding:11px 10px}}
+.incident-list details summary{cursor:pointer;color:var(--accent);font-weight:650;padding:5px 0}
+.incident-list details small{display:block;margin:5px 0}

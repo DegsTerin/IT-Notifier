@@ -366,6 +366,37 @@ it('repairs a stale active subscription only on explicit renewal, without sendin
   expect(notifications.test).not.toHaveBeenCalled();
 });
 
+it('blocks tests across reloads until a failed renewal registers the replacement subscription', async () => {
+  activeTestDevice();
+  const replacement = {
+    ...sub, toJSON: () => ({ ...sub.toJSON(), endpoint:'https://web.push.apple.com/replacement' }),
+  } as PushSubscription;
+  manager.subscribe.mockImplementationOnce(async () => {
+    manager.getSubscription.mockResolvedValue(replacement as never);
+    return replacement;
+  });
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(null,{status:503}));
+  const props = { visible:true, open:vi.fn() };
+  const first = render(createElement(NotificationSettings, props));
+  const testButton = () => screen.getByText('Send test notification');
+  await waitFor(() => expect(testButton()).toBeEnabled());
+  fireEvent.click(screen.getByText('Renew subscription'));
+  await screen.findByText('Registration pending');
+  expect(testButton()).toBeDisabled();
+  first.unmount();
+  render(createElement(NotificationSettings, props));
+  const retry = await screen.findByText('Retry registration');
+  expect(testButton()).toBeDisabled();
+  fireEvent.click(retry);
+  await waitFor(() => expect(testButton()).toBeEnabled());
+  expect(sub.unsubscribe).toHaveBeenCalledOnce();
+  expect(manager.subscribe).toHaveBeenCalledOnce();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(fetch).mock.calls[1][1]?.body).toEqual(vi.mocked(fetch).mock.calls[0][1]?.body);
+  expect(JSON.stringify(localStorage)).not.toContain('replacement');
+  expect(notifications.test).not.toHaveBeenCalled();
+});
+
 it('distinguishes provider acceptance, a worker receipt and a display failure', async () => {
   activeTestDevice();
   render(createElement(NotificationSettings, { visible: true, open: vi.fn() }));

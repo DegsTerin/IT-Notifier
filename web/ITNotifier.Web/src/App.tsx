@@ -1,3 +1,5 @@
+import { IncidentPanel } from './IncidentPanel';
+import { privateFeed, useIncidents } from './services/use-incidents';
 import { readPreference, savePreference } from './services/preferences';
 import { NotificationSettings } from './NotificationSettings';
 import { useMonitoring } from './services/use-monitoring';
@@ -20,7 +22,7 @@ const navigation: { id: Page; label: string; icon: string }[] = [
 const pages: Record<Page, { title: string; subtitle: string }> = {
   overview: { title: 'Infrastructure overview', subtitle: 'Operational health across your monitored environment.' },
   alerts: { title: 'Active alerts', subtitle: 'Current incidents that require monitoring or action.' },
-  history: { title: 'Incident history', subtitle: 'A local timeline of firing, escalation and recovery events.' },
+  history: { title: 'Incident history', subtitle: 'Status changes, incident transitions and recoveries.' },
   sources: { title: 'Monitoring APIs', subtitle: 'Connectivity and status of the Prometheus and Grafana APIs.' },
   settings: { title: 'Preferences', subtitle: 'Notifications, sound, appearance and local incident history.' },
 };
@@ -59,10 +61,6 @@ function Metric({ label, value, caption, tone }: { label: string; value: string;
 
 function SourceBrand({ source }: { source: 'prometheus' | 'grafana' }) {
   return <img className={`source-brand ${source}`} src={`${import.meta.env.BASE_URL}brands/${source}.svg`} alt="" />;
-}
-
-function EmptyState({ icon, title, description }: { icon: string; title: string; description: string }) {
-  return <div className="empty-state"><span className="empty-state-icon"><Icon name={icon} size={23} /></span><strong>{title}</strong><p>{description}</p></div>;
 }
 
 function EnvironmentCard({ environment }: { environment: EnvironmentCardModel }) {
@@ -134,15 +132,6 @@ function EnvironmentCard({ environment }: { environment: EnvironmentCardModel })
   </article>;
 }
 
-function DataPanel({ title, description, icon, emptyTitle, emptyDescription, action }: {
-  title: string; description: string; icon: string; emptyTitle: string; emptyDescription: string; action?: ReactNode;
-}) {
-  return <article className="detail-panel data-panel">
-    <header><div><h2>{title}</h2><p>{description}</p></div>{action}</header>
-    <EmptyState icon={icon} title={emptyTitle} description={emptyDescription} />
-  </article>;
-}
-
 export default function App() {
   const [page, setPage] = useState<Page>('overview');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -151,8 +140,9 @@ export default function App() {
     return saved === 'light' || saved === 'dark' ? saved : 'system';
   });
   const api = useApiLiveness();
-  const monitoring = useMonitoring();
-  const monitoringSnapshot = monitoring.snapshot ?? null;
+  const monitoring = useMonitoring(!privateFeed);
+  const incidents = useIncidents(monitoring.snapshot);
+  const monitoringSnapshot = privateFeed ? (!incidents.stale && incidents.feed?.monitoring || null) : monitoring.snapshot;
   const source = monitoringSnapshot?.sources.find(s => s.id === 'prometheus');
   const services = monitoringSnapshot?.environments.flatMap(env => env.services) ?? [];
   const count = (state: string) => services.filter(row => row.status === state).length;
@@ -172,8 +162,36 @@ export default function App() {
     setMenuOpen(false);
   };
 
+  useEffect(() => { document.documentElement.scrollTop = 0; },[page]);
+
   const openNotifications=useCallback(()=>{ setPage('settings'); setMenuOpen(false); },[]);
 
+  useEffect(() => {
+    const show = () => {
+      if (location.hash !== '#alerts' && location.hash !== '#history') return;
+      setPage(location.hash === '#alerts' ? 'alerts' : 'history');
+      setMenuOpen(false);
+      history.replaceState(null, '', location.pathname+location.search);
+    };
+    const message = (e:MessageEvent) => {
+      if (e.source && e.source === navigator.serviceWorker.controller &&
+          e.data?.kind === 'it-notifier-open' && e.data.fragment === '#alerts') {
+        setPage('alerts');
+        setMenuOpen(false);
+      }
+    };
+    show();
+    window.addEventListener('hashchange',show);
+    navigator.serviceWorker?.addEventListener('message',message);
+    return () => {
+      window.removeEventListener('hashchange',show);
+      navigator.serviceWorker?.removeEventListener('message',message);
+    };
+  },[]);
+
+  const live = privateFeed && !incidents.stale ? incidents.feed : null;
+  const critical = live?.active.some(r => r.status === 'CRITICAL');
+  const localStatus = incidents.failed ? 'Unavailable' : incidents.stale ? 'Stale' : live ? 'Online' : 'Checking';
   const cycleTheme = () => setTheme(current => current === 'system' ? 'light' : current === 'light' ? 'dark' : 'system');
   const themeLabel = theme === 'system' ? 'Follow Windows' : theme === 'light' ? 'Light' : 'Dark';
   const themeIcon = theme === 'system' ? 'monitor' : theme === 'light' ? 'sun' : 'moon';
@@ -201,9 +219,10 @@ export default function App() {
       <section className="overall-health" aria-label="Overall infrastructure health">
         <div className="telemetry-art" aria-hidden="true"><svg viewBox="0 0 280 60"><path d="M0 46h48l30-16h44l32-20h110M32 58h50l30-16h62l32-18h74" /><circle cx="44" cy="42" r="3.5" /><circle cx="120" cy="25" r="3.5" /><circle cx="259" cy="6" r="3.5" /></svg></div>
         <div className="health-copy"><span>OVERALL INFRASTRUCTURE HEALTH</span><strong>{
+          live ? live.active.length+' active alert'+(live.active.length === 1 ? '' : 's') :
           monitoringSnapshot ? 'Monitoring coverage available' : 'Monitoring status is unavailable'
-        }</strong><small>{monitoringSnapshot ? `${direct}/${services.length} direct checks across four environments` : 'Waiting for the first successful monitoring poll.'}</small></div>
-        <Status />
+        }</strong><small>{live ? 'Incident service · '+new Date(live.at).toLocaleTimeString() : monitoringSnapshot ? `${direct}/${services.length} direct checks across four environments` : 'Waiting for the first successful monitoring poll.'}</small></div>
+        {live?.active.length ? <Status label={critical ? 'CRITICAL' : 'ALERT'} tone={critical ? 'critical' : 'warning'}/> : <Status />}
       </section>
       <div className="toolbar-controls" aria-label="Application controls">
         <button className="toolbar-icon-button" type="button" onClick={cycleTheme} aria-label={`Appearance: ${themeLabel}. Change theme`} title={`Appearance: ${themeLabel}`}>
@@ -212,8 +231,8 @@ export default function App() {
         <button
           className="toolbar-icon-button refresh-button"
           type="button"
-          onClick={() => { api.refresh(); monitoring.load(); }}
-          disabled={api.state === 'Unconfigured'}
+          onClick={() => { api.refresh(); incidents.refresh(); monitoring.load(); }}
+          disabled={!privateFeed && api.state === 'Unconfigured'}
           aria-label="Check API availability"
           title="Check API availability"
         >
@@ -228,7 +247,7 @@ export default function App() {
           <div className="workspace-label"><span>WORKSPACE</span><strong>Local monitoring lab</strong></div>
           <nav className="navigation" aria-label="Main navigation">
             {navigation.map(item => <button key={item.id} className={`navigation-button ${page === item.id ? 'active' : ''}`} onClick={() => navigateToPage(item.id)} aria-current={page === item.id ? 'page' : undefined}>
-              <Icon name={item.icon} size={17} /><span>{item.label}</span>{item.id === 'alerts' && <span className="navigation-count">—</span>}
+              <Icon name={item.icon} size={17} /><span>{item.label}</span>{item.id === 'alerts' && <span className="navigation-count">{incidents.stale ? '—' : incidents.feed?.active.length ?? '—'}</span>}
             </button>)}
           </nav>
         </aside>
@@ -246,7 +265,7 @@ export default function App() {
                     <span className={`source-indicator ${availability === 'AVAILABLE' ? 'healthy' : availability === 'UNAVAILABLE' ? 'critical' : 'unknown'}`} aria-hidden="true" />
                     Prometheus {availability.charAt(0) + availability.slice(1).toLowerCase()}
                   </span>
-                ) : monitoring.error ?? 'Loading monitoring data...'}
+                ) : privateFeed && (incidents.failed || incidents.stale) ? 'Incident data unavailable.' : monitoring.error ?? 'Loading monitoring data...'}
                 {monitoringSnapshot?.checkedAt && (
                   <span className="prometheus-checked">
                     &middot; Checked <time dateTime={monitoringSnapshot.checkedAt}>{new Date(monitoringSnapshot.checkedAt).toLocaleTimeString()}</time>
@@ -256,7 +275,7 @@ export default function App() {
             )}
           </div>
           <div className="last-refresh">
-            <span className="api-liveness" data-state={api.state} role="status">API {api.state}</span>
+            <span className="api-liveness" data-state={privateFeed ? localStatus : api.state} role="status">{privateFeed ? 'Incident API '+localStatus : 'API '+api.state}</span>
             {api.checkedAt && <time dateTime={api.checkedAt.toISOString()}>Checked {api.checkedAt.toLocaleTimeString()}</time>}
           </div>
         </header>
@@ -280,13 +299,13 @@ export default function App() {
           </section>
 
           <section className="activity-grid">
-            <DataPanel title="Active alerts" description="Currently firing alerts from Prometheus and Grafana" icon="alerts" emptyTitle="Alert data is unavailable." emptyDescription="Alert integration is pending." action={<button className="secondary-button" onClick={() => navigateToPage('alerts')}>View alerts <span>→</span></button>} />
-            <DataPanel title="Recent incident activity" description="Latest firing, escalation and recovery events" icon="clock" emptyTitle="Incident history is unavailable." emptyDescription="Incident history is not configured." action={<button className="secondary-button" onClick={() => navigateToPage('history')}>View history <span>→</span></button>} />
+            <IncidentPanel incidents={incidents} open={() => navigateToPage('alerts')}/>
+            <IncidentPanel incidents={incidents} history open={() => navigateToPage('history')}/>
           </section>
         </div>}
 
-        {page === 'alerts' && <DataPanel title="Current incidents" description="Alerts currently reported by Prometheus and Grafana." icon="alerts" emptyTitle="Alert data is unavailable." emptyDescription="Connect the backend to retrieve current incidents from Prometheus and Grafana." />}
-        {page === 'history' && <DataPanel title="Incident timeline" description="Firing, escalation and recovery events stored locally." icon="clock" emptyTitle="Incident history is unavailable." emptyDescription="Connect the backend to retrieve events from the local incident store." />}
+        {page === 'alerts' && <IncidentPanel incidents={incidents}/>}
+        {page === 'history' && <IncidentPanel incidents={incidents} history/>}
 
         {page === 'sources' && <section className="sources-page">
           {(['prometheus', 'prometheus-health', 'grafana-health'] as const).map(id => {
@@ -312,7 +331,7 @@ export default function App() {
         </section>}
 
         <section className="settings-page" style={page==='settings'?undefined:{display:'none'}}>
-          <NotificationSettings visible={page==='settings'} open={openNotifications}/>
+          <NotificationSettings feed={privateFeed ? incidents.feed : null} visible={page==='settings'} open={openNotifications}/>
           {page==='settings' && <>
           <article className="detail-panel settings-panel">
             <h2>Appearance</h2>
@@ -321,10 +340,8 @@ export default function App() {
           </article>
           <article className="detail-panel settings-panel">
             <h2>Local incident history</h2>
-            <p>History is stored by the backend service. Credentials must remain outside browser storage and must never be exposed to the PWA.</p>
-            <span className="field-label">DATABASE LOCATION</span>
-            <code>Not available until the backend connects.</code>
-            <div className="preference-row"><span>History retention</span><strong>90 days</strong></div>
+            <p>{privateFeed ? 'The private incident service shows the latest 100 changes and 20 collection cycles.' :
+              'Direct status changes are kept in this window until you reload. Resource history requires the private incident service.'}</p>
           </article>
           </>}
         </section>
@@ -347,7 +364,7 @@ export default function App() {
         </section>
         <section className="footer-section footer-store" aria-label="Local incident store">
           <h2 className="footer-section-title">LOCAL INCIDENT STORE</h2>
-          <p>Incident storage is not configured.</p>
+          <p>{privateFeed ? live ? 'PostgreSQL · cycle #'+live.log[0]?.sequence : 'Incident updates '+localStatus.toLowerCase() : 'Status changes in this window only.'}</p>
         </section>
       </div>
       <div className="footer-bottom">

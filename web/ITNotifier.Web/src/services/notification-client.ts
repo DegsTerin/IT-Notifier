@@ -4,6 +4,7 @@ export interface Device { id: string; label: string; state: 'active' | 'disabled
 export interface DeviceSummary extends Omit<Device, 'id'> { marker: string; current: boolean }
 export interface Detail { type: string; description: string; state: string }
 export const localIdKey = 'it-notifier-installation';
+export const registrationPendingKey = 'it-notifier-registration-pending';
 export const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 export class RequestFailed extends Error {
   constructor(readonly status: number) { super('Notification request failed'); }
@@ -105,6 +106,9 @@ export async function registerDevice(publicKey: string, manager: PushManager, ex
     if (!await subscription.unsubscribe()) throw new Error('Could not renew this subscription.');
     subscription = null;
   }
+  // A replacement can share the old VAPID key while the server still holds
+  // the unsubscribed endpoint. Persist only the need for confirmation.
+  localStorage.setItem(registrationPendingKey, 'yes');
   subscription ??= await manager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   const stored = localStorage.getItem(localIdKey);
   const id = stored && uuid.test(stored) ? stored : crypto.randomUUID();
@@ -115,5 +119,6 @@ export async function registerDevice(publicKey: string, manager: PushManager, ex
   });
   if (!uuid.test(result.id)) throw new Error('Invalid registration.');
   localStorage.setItem(localIdKey, result.id);
+  localStorage.removeItem(registrationPendingKey);
   return result.id;
 }

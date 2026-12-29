@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { monitoringClient } from './monitoring-client';
 import type { MonitoringSnapshot } from '../types/monitoring';
 
-export function useMonitoring() {
+export function useMonitoring(enabled = true) {
   const [snapshot, setSnapshot] = useState<MonitoringSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
+    if (!enabled) return;
     const client = monitoringClient();
     let timer: number | undefined;
     let request: AbortController | undefined;
@@ -44,7 +45,7 @@ export function useMonitoring() {
       document.removeEventListener('visibilitychange', poll);
       cancel();
     };
-  }, [revision]);
+  }, [revision, enabled]);
 
   return { snapshot, load: () => setRevision(value => value + 1), error };
 }
