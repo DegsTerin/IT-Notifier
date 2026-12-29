@@ -121,7 +121,7 @@ flowchart TB
 
 Responsibilities:
 - GitHub Pages hosts the PWA only.
-- The PWA consumes an authenticated API and never calls Prometheus, Grafana or PostgreSQL directly.
+- The PWA uses the public read-only monitoring snapshot and requires no sign-in. It never calls Prometheus, Grafana or PostgreSQL directly.
 - Fastify exposes REST and WebSocket endpoints.
 - A separate Worker polls the existing sources even when all clients are closed.
 - PostgreSQL stores central incident state, transitions and preferences.
@@ -164,10 +164,12 @@ The response establishes API process liveness only. Readiness, databases, monito
 - Keep credentials on the Linux server.
 - `VITE_*` values are public and must not contain secrets.
 - Restrict CORS to `https://degsterin.github.io`.
-- Require authentication and per-operation authorisation before exposing any application data or actions.
+- Preserve access controls for administrative services. Keep the PWA free of account prompts and sessions. [CREATED] Single-user push management runs only in the isolated development composition described in [the notification runbook](docs/NOTIFICATIONS.md#7-development-and-device-checks). Keep it off the public edge.
 - Use WebSocket for live updates and REST snapshots as the reconnect recovery path.
 
 See `docs/ARCHITECTURE.md`, `docs/BACKEND.md` and `docs/CLOUDFLARE-TUNNEL.md`.
+
+**[VALIDATED]** The [isolated resource preview](docs/NOTIFICATIONS.md#8-resource-incidents-in-the-isolated-preview) uses a separate incident scope and a private loopback read API on port 41839. Keep that listener, device controls and incident history off the public edge. This development path needs no user login. The lab has produced a real memory warning and recovery in the isolated Outbox. Remote delivery for this scope is pending.
 
 # 4. Current lab environment
 
@@ -722,7 +724,7 @@ Grafana alert rules and Loki-backed state history are provisioned from version-c
 - Use the PWA as the only planned user interface.
 - Host the static PWA on GitHub Pages.
 - Run the backend on an always-on local Linux server.
-- Use one authenticated API and one central PostgreSQL database for all devices.
+- Use Fastify and one central PostgreSQL database for all devices. Do not require a user account to use the PWA or manage notifications.
 - Run monitoring independently of the PWA and browser sessions.
 - Preserve the monitoring and alert behaviour already present in the archived WPF MVP.
 - Preserve the existing Prometheus and Grafana monitoring sources. Implement the additional registered-target health checks approved by ADR-012 without introducing an unapproved monitoring platform, exporter or unrelated integration.
@@ -1063,7 +1065,7 @@ The existing WPF app, C# core, tests, Windows CI workflow and Windows validation
 
 1. Complete backend API, Worker and database migrations.
 2. Complete the existing-source alert lifecycle tests.
-3. Connect the PWA to authenticated API endpoints.
+3. Connect the PWA to the public snapshot and keep device management private to the isolated installation.
 4. Complete WebSocket reconnect and snapshot recovery.
 5. Complete push tests on supported mobile platforms.
 6. Validate Cloudflare Tunnel and API exposure.

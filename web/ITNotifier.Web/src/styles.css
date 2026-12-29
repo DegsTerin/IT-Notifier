@@ -1618,3 +1618,42 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #9A4
 .environment-card:has(.target-observation) .service-list>strong{font-size:11px}
 .environment-card:has(.target-observation) .platform-detail small{font-size:12px}
 .environment-card:has(.target-observation) .platform-detail strong{font-size:13px}
+
+.notification-settings{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start;grid-column:1/-1;min-width:0}
+@media(max-width:950px){.notification-settings{grid-template-columns:minmax(0,1fr)}}
+.push-panel{min-width:0}
+.push-panel>p{font-size:13px}
+.push-panel h3{margin:20px 0 6px;border-top:1px solid var(--border);padding-top:18px;font-size:14px}
+.push-panel .preference-row{margin-top:10px;min-height:38px;font-size:13px;flex-wrap:wrap;gap:8px}
+.push-panel .preference-row strong{text-transform:capitalize}
+.push-panel input{accent-color:var(--accent);max-width:50%}
+.push-panel input[type=checkbox]{width:20px;height:20px}
+.push-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.push-panel .secondary-button{min-height:44px;padding:9px 14px;font-size:13px;text-decoration:none;cursor:pointer}
+.push-panel .primary-push{color:var(--surface);background:var(--accent);border-color:var(--accent)}
+.push-panel .secondary-button:disabled{opacity:.55;cursor:default}
+.push-panel :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.push-note{margin-top:12px;padding:14px;background:var(--surface-subtle);border-left:3px solid var(--accent);border-radius:5px;font-size:13px;overflow-wrap:anywhere}
+.push-note p{color:var(--secondary);margin:4px 0 8px}
+.push-panel p[role=status]:not(:empty){font-size:13px;color:var(--accent)}
+.push-panel select{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;min-height:44px;max-width:100%;padding:8px 12px;font:inherit;font-size:16px}
+.push-panel input[type=range]{min-height:32px;flex:1}
+@media(max-width:480px){
+  .push-actions>.secondary-button,.push-panel select{width:100%;justify-content:center}
+}
+
+.incident-panel h3{margin:0;padding:14px 16px;background:var(--surface-subtle);font-size:14px;border-block:1px solid var(--border)}
+.incident-note,.incident-empty{margin:0;padding:11px 15px;color:var(--secondary);font-size:12px}
+.incident-note.outdated{color:var(--warning);background:var(--warning-bg)}
+.incident-empty{padding-block:30px;text-align:center}
+.incident-search{margin:2px 14px 12px;padding:9px 10px;max-width:360px;width:calc(100% - 28px);border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text)}
+.incident-list{list-style:none;padding:0;margin:0}
+.incident-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-top:1px solid var(--border);font-size:12px}
+.incident-list li>div{display:flex;align-items:flex-start;flex-direction:column;gap:4px;overflow-wrap:anywhere;min-width:0}
+.incident-list li>div+div{align-items:flex-end;text-align:right;flex-shrink:0;max-width:46%}
+.incident-list time,.incident-list small{color:var(--secondary);font-size:11px;line-height:1.45;font-variant-numeric:tabular-nums}
+.incident-list strong{font-size:13px}
+.incident-list .status-badge{font-size:10px;white-space:normal}
+@media(max-width:480px){.incident-panel>header{flex-wrap:wrap}.incident-list li{gap:8px;padding:11px 10px}}
+.incident-list details summary{cursor:pointer;color:var(--accent);font-weight:650;padding:5px 0}
+.incident-list details small{display:block;margin:5px 0}

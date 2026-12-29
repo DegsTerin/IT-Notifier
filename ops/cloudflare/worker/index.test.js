@@ -204,3 +204,14 @@ test('accepts an empty POST stream, rejects payloads and never forwards a body',
   }
   assert.equal(calls, 1);
 });
+
+test('never forwards notification operations through the public edge', async () => {
+  let calls = 0;
+  for (const action of ['config', 'devices', 'device-summary', 'device', 'register', 'preferences', 'remove', 'test', 'details']) {
+    for (const method of ['GET', 'POST', 'OPTIONS']) {
+      const res = await edge.fetch(request('/api/v1/notifications/' + action, method), local(() => calls++));
+      assert.equal(res.status, 404);
+    }
+  }
+  assert.equal(calls, 0);
+});

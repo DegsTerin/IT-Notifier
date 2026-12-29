@@ -286,3 +286,13 @@ test('rate limit: 240 requests per 60 seconds, then 429', async () => {
     performance.now = realNow;
   }
 });
+
+test('keeps device management off the private bridge to the public edge', async () => {
+  for (const action of ['config', 'devices', 'device-summary', 'device', 'register', 'preferences', 'remove', 'test', 'details']) {
+    for (const method of ['GET', 'POST']) {
+      const res = makeRes();
+      await relay(makeReq('/api/v1/notifications/' + action, method, {}), res);
+      assert.equal(res.status, 404);
+    }
+  }
+});

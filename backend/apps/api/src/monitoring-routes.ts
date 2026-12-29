@@ -15,7 +15,7 @@ function bearer(request: FastifyRequest) {
 
 // Public, unauthenticated read-only monitoring snapshot. No session, no OAuth,
 // no credentials. Administrative routes remain protected in authRoutes.
-export function publicMonitoringRoutes(app: FastifyInstance, { snapshot }: PrivateApi) {
+export function publicMonitoringRoutes(app: FastifyInstance, { snapshot }: Pick<PrivateApi, 'snapshot'>) {
   app.get('/api/v1/monitoring/snapshot', async (_request, reply) => {
     try {
       const result = present(await snapshot());

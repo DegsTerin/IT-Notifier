@@ -1,11 +1,17 @@
+import { notificationRoutes } from './notification-routes.js';
+import type { DeviceRegistry } from '@it-notifier/application';
 import { publicMonitoringRoutes, authRoutes, type PrivateApi } from './monitoring-routes.js';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { checkReadiness, type ReadinessProbe } from '@it-notifier/application';
 import { healthRoutes, type LivenessResponse, type ReadinessResponse } from '@it-notifier/contracts';
 
-export type ApiDependencies = Readonly<{ readinessProbe: ReadinessProbe; privateApi?: PrivateApi }>;
+export type ApiDependencies = Readonly<{
+  readinessProbe: ReadinessProbe;
+  privateApi?: PrivateApi | Pick<PrivateApi, 'snapshot'>;
+  notifications?: { store: DeviceRegistry; origin: string };
+}>;
 
-export function buildApi({ readinessProbe, privateApi }: ApiDependencies): FastifyInstance {
+export function buildApi({ readinessProbe, privateApi, notifications }: ApiDependencies): FastifyInstance {
   if (typeof readinessProbe !== 'function') throw new Error('A readiness probe is required.');
   const app = Fastify({
     logger: false,
@@ -38,7 +44,8 @@ export function buildApi({ readinessProbe, privateApi }: ApiDependencies): Fasti
   });
   if (privateApi) {
     publicMonitoringRoutes(app, privateApi);
-    authRoutes(app, privateApi);
+    if (!notifications && 'auth' in privateApi) authRoutes(app, privateApi);
   }
+  if (notifications) notificationRoutes(app, notifications.store, notifications.origin);
   return app;
 }

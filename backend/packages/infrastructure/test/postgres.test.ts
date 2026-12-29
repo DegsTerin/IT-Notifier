@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { Client, Pool } from 'pg';
 import { createShutdown } from '../src/lifecycle.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AuthorizationStore, type State } from '../src/authorization-state.js';
-import { managePool, poolOptions } from '../src/postgres.js';
+import { guardedQueries, managePool, poolOptions } from '../src/postgres.js';
 
 const limits = { poolMax: 2, connectMs: 30, statementMs: 40, queryMs: 50, idleMs: 60, shutdownMs: 70 };
 const testProfile = { RUNTIME_PROFILE: 'isolated-test' };
@@ -24,6 +25,36 @@ function fixture() {
   const db = managePool(pool, {}, limits, report);
   return { db, client, pool, report };
 }
+
+it.each(['checkout','query','commit'])('discards a disconnected preview client during %s', async when => {
+  function connection() {
+    return Object.assign(new EventEmitter(), {query:vi.fn(async (_sql:string) => valid),release:vi.fn()});
+  }
+  const broken = connection();
+  const healthy = connection();
+  const pool = Object.assign(new EventEmitter(), {connect: vi.fn(async () => healthy)});
+  pool.connect.mockImplementationOnce(async () => {
+    pool.emit('connect',broken);
+    if (when === 'checkout') broken.emit('error',new Error('Connection lost'));
+    return broken;
+  });
+  broken.query.mockImplementation(async sql => {
+    if (sql === (when === 'query' ? 'SELECT 1' : 'COMMIT')) broken.emit('error',new Error('Disconnected'));
+    return valid;
+  });
+  const withClient = guardedQueries(pool as unknown as Pool);
+  await expect(withClient(async query => {
+    await query('SELECT 1');
+    await query('COMMIT');
+  })).rejects.toThrow('connection interrupted');
+  expect(broken.release.mock.calls).toEqual([[true]]);
+  expect(broken.query).toHaveBeenCalledTimes(when === 'checkout' ? 0 : when === 'query' ? 1 : 2);
+  pool.emit('connect',healthy);
+  await expect(withClient(query => query('SELECT 1'))).resolves.toEqual(valid);
+  await expect(withClient(query => query('SELECT 1'))).resolves.toEqual(valid);
+  expect(healthy.listenerCount('error')).toBe(1);
+  expect(healthy.release.mock.calls).toEqual([[false],[false]]);
+});
 
 it('supplies explicit pool settings without a second source of connection parameters', () => {
   expect(poolOptions(url, testProfile, limits)).toEqual({
