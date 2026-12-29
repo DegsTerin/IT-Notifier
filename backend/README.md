@@ -2,13 +2,13 @@
 
 ## MVP-02 local extension
 
-The scheduled Worker combines shared Prometheus targets, metric ranges and independent API health checks. See [the registry and private Worker gateway setting](../docs/BACKEND.md#local-mvp-02). Fastify serves the authenticated four-environment snapshot. No database changes or activation are part of local validation.
+The scheduled Worker combines shared Prometheus targets, metric ranges and independent API health checks. See [the registry and private Worker gateway setting](../docs/BACKEND.md#local-mvp-02). Fastify serves the public read-only four-environment snapshot. No database changes or activation are part of local validation.
 
 - Review [the V2 contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md), [migration prerequisites](migrations/README.md), [H01, H02 and OAuth](../docs/MVP-01-SECURITY.md) and [operational gates](../docs/OPERATIONS.md).
 - Private settings `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_ALLOWED_USER_ID` and optional `GITHUB_OAUTH_CLIENT_SECRET` belong to Fastify only. Missing required settings prevent authentication.
 - A data grant uses `snapshot-read` for the API or `monitoring-write` for the Worker, plus the exact approved `namespace` and `manifestSha256`. Older single-certificate approvals fail closed. Fresh approvals require separate CA and leaf pins even for readiness. Each role receives only its own capability. No default namespace exists.
 - With monitoring authority, the Worker schedules a cycle immediately after a successful initial probe. Polls never overlap. A failed write emits a sanitised event and the next scheduled cycle can recover. No uncommitted value is advertised. Without monitoring authority the original idle behaviour is preserved.
-- Run `npm run validate` in this directory. From the repository root, run `node --test ops/cloudflare/worker/index.test.js web/ITNotifier.Web/scripts/monitoring-client.test.mjs` after compilation. These checks use synthetic dependencies and Fastify injection. Keep the disposable integration harness disabled.
+- Run `npm run validate` in this directory. From the repository root, run `node --test ops/cloudflare/private-bridge.test.mjs ops/cloudflare/worker/index.test.js` after compilation. Run `npm test` separately in `web/ITNotifier.Web`. These checks use synthetic dependencies and Fastify injection. Keep the disposable integration harness disabled.
 
 ## Phase 2 foundation
 

@@ -1,5 +1,6 @@
 import { IncidentPanel } from './IncidentPanel';
 import { privateFeed, useIncidents } from './services/use-incidents';
+import { readPreference, savePreference } from './services/preferences';
 import { NotificationSettings } from './NotificationSettings';
 import { useMonitoring } from './services/use-monitoring';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -134,7 +135,10 @@ function EnvironmentCard({ environment }: { environment: EnvironmentCardModel })
 export default function App() {
   const [page, setPage] = useState<Page>('overview');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('it-notifier-theme') as Theme) || 'system');
+  const [theme, setTheme] = useState<Theme>(() => {
+    const saved = readPreference('it-notifier-theme');
+    return saved === 'light' || saved === 'dark' ? saved : 'system';
+  });
   const api = useApiLiveness();
   const monitoring = useMonitoring(!privateFeed);
   const incidents = useIncidents(monitoring.snapshot);
@@ -150,7 +154,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem('it-notifier-theme', theme);
+    savePreference('it-notifier-theme', theme);
   }, [theme]);
 
   const navigateToPage = (nextPage: Page) => {
@@ -227,7 +231,7 @@ export default function App() {
         <button
           className="toolbar-icon-button refresh-button"
           type="button"
-          onClick={() => { api.refresh(); incidents.refresh(); void monitoring.load(); }}
+          onClick={() => { api.refresh(); incidents.refresh(); monitoring.load(); }}
           disabled={!privateFeed && api.state === 'Unconfigured'}
           aria-label="Check API availability"
           title="Check API availability"
@@ -261,13 +265,12 @@ export default function App() {
                     <span className={`source-indicator ${availability === 'AVAILABLE' ? 'healthy' : availability === 'UNAVAILABLE' ? 'critical' : 'unknown'}`} aria-hidden="true" />
                     Prometheus {availability.charAt(0) + availability.slice(1).toLowerCase()}
                   </span>
-                ) : privateFeed && (incidents.failed || incidents.stale) ? 'Incident data unavailable.' : 'Loading monitoring data...'}
+                ) : privateFeed && (incidents.failed || incidents.stale) ? 'Incident data unavailable.' : monitoring.error ?? 'Loading monitoring data...'}
                 {monitoringSnapshot?.checkedAt && (
                   <span className="prometheus-checked">
                     &middot; Checked <time dateTime={monitoringSnapshot.checkedAt}>{new Date(monitoringSnapshot.checkedAt).toLocaleTimeString()}</time>
                   </span>
                 )}
-                {monitoring.error && <span>{monitoring.error}</span>}
               </div>
             )}
           </div>

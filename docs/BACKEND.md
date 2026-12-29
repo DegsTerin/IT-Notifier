@@ -228,7 +228,7 @@ If more than one Worker instance may run, use a database-backed claim/lease or a
 
 ## 8. Proposed API surface
 
-The public edge permits liveness, device start and poll, logout and the authenticated V2 four-environment snapshot. Readiness stays private. The broader routes and history below remain proposals.
+The public edge permits liveness, device start and poll, logout and the public read-only V2 four-environment snapshot. Readiness stays private. The broader routes and history below remain proposals.
 
 | Method | Endpoint | Purpose |
 |---|---|---|

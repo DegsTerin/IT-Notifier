@@ -19,7 +19,7 @@ The PWA checks API liveness independently of monitoring. The public snapshot and
 - Node.js supported LTS release.
 - npm.
 
-The GitHub Pages workflow currently uses Node.js 22. The backend runtime will be pinned separately to a supported Active LTS version.
+The GitHub Pages workflow currently uses Node.js 22. The backend pins its own versions in `backend/package.json`.
 
 ## Local development
 
@@ -27,14 +27,14 @@ From the repository root:
 
 ```powershell
 Set-Location .\web\ITNotifier.Web
-npm install
+npm ci
 npm run dev
 ```
 
 ## Validation and production build
 
 ```powershell
-npm run typecheck
+npm test
 npm run build
 npm run preview
 ```
@@ -53,13 +53,15 @@ Open [Preferences → Notifications](https://degsterin.github.io/IT-Notifier/#no
 
 This simulation runs on the device. It creates no incident, sends no remote Push and leaves automatic sound preferences unchanged. The public site has no device management endpoint. Web Push enrolment and remote tests require the separate private service. Offline support covers static assets only.
 
-The [monitoring contract](docs/MONITORING_CONTRACT.md) covers 13 rows in four environments. Build the backend workspace first to provide the test fixtures. Run `npm test` for component and service tests. The normal build still runs the icon preparation script.
+The [monitoring contract](docs/MONITORING_CONTRACT.md) covers 13 rows in four environments. The test fixture is the [documented example](docs/monitoring-snapshot.example.json). Keep the repository structure intact because the client imports the shared validator from `ops/cloudflare/worker`. Run `npm test` for component and service tests. The development and production builds check the generated [Pulse icons](docs/IDENTITY.md). Run `npm run icons:generate` after editing the master SVG.
 
 ## Backend configuration
 
-Set the repository Actions variable `VITE_API_BASE_URL` to `https://it-notifier-api.degsterin.workers.dev`. The PWA accepts that exact origin with an optional trailing slash. A change of origin requires a matching change to `src/services/use-api-liveness.ts` and a new Pages build. Restarting the Cloudflare Tunnel connector requires neither. See the [runbook](../../docs/CLOUDFLARE-TUNNEL.md).
+Set the repository Actions variable `VITE_API_BASE_URL` to `https://it-notifier-api.degsterin.workers.dev`. The liveness check accepts that exact origin with an optional trailing slash. A change of origin requires a matching change to `src/services/use-api-liveness.ts` and a new Pages build. Restarting the Cloudflare Tunnel connector requires neither. See the [runbook](../../docs/CLOUDFLARE-TUNNEL.md).
 
 The PWA requests `GET /health/live` on opening, on returning to the page and every 15 seconds while visible. The refresh button repeats the check. Only HTTP 200 with a JSON status of `live` indicates availability. A five-second timeout, a redirect or an invalid response makes the API unavailable. A missing or invalid origin leaves the indicator unconfigured.
+
+The snapshot client defaults to the Worker when the variable is empty. An explicit HTTPS base overrides the snapshot origin. Invalid URLs, embedded credentials and plain HTTP disable the snapshot request. Only use reviewed public origins. The production Worker restricts browser access to Pages, so local previews can show an unavailable snapshot. Use the test fixture for isolated validation.
 
 The public route must contain no private data. CORS limits browser access and does not authenticate callers. Keep readiness, monitoring services and databases private. This check leaves target states unknown.
 

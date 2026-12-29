@@ -4,12 +4,14 @@ on:
   pull_request:
     paths:
       - "web/ITNotifier.Web/**"
+      - "ops/cloudflare/worker/snapshot.*"
       - ".github/workflows/deploy-pwa.yml"
       - ".github/workflows/pwa-mobile-visual-audit.yml"
   push:
     branches: [main]
     paths:
       - "web/ITNotifier.Web/**"
+      - "ops/cloudflare/worker/snapshot.*"
       - ".github/workflows/deploy-pwa.yml"
       - ".github/workflows/pwa-mobile-visual-audit.yml"
   workflow_dispatch:
@@ -18,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-pages
+  group: github-pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,7 +37,9 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+      - name: Test components and services
+        run: npm test
       - name: Type-check and build PWA
         run: npm run build
         env:

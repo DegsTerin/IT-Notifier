@@ -1,7 +1,7 @@
 # IT-Notifier feature inventory
 
 **Status:** existing monitoring infrastructure remains active; PWA/backend implementation is in progress. The approved monitoring scope is defined by ADR-012.
-**Last reviewed:** 21 December 2026.
+**Last reviewed:** 27 December 2026.
 **Documentation language:** English (UK).
 
 This document records existing behaviour to preserve. Status labels describe evidence, not promises.
@@ -70,13 +70,13 @@ Historical validation records are retained under `archive/wpf/docs/validation/`.
 | PWA manifest and service worker | [IMPLEMENTED] | Static shell support. |
 | Responsive desktop/mobile interface | [IMPLEMENTED] | Visual layout has been iteratively validated. |
 | Home Screen icon for iOS | [VALIDATED] | Current icon safe-area change merged and verified by the user. |
-| Existing environment and service catalogue | [IMPLEMENTED] | Initial placeholder states are displayed. |
+| Existing environment and service catalogue | [IMPLEMENTED] | The catalogue shows 13 services across four environments. |
 | Monitoring snapshot TypeScript contract | [IMPLEMENTED] | `docs/MONITORING_CONTRACT.md`. |
-| Live backend API client | [PARTIAL] | The PWA polls Fastify liveness. Monitoring snapshots remain pending. |
+| Live backend API client | [IMPLEMENTED] | The PWA polls liveness and the public V2 projection independently. |
 | Live incident history | [PENDING] | Requires API and PostgreSQL. |
 | WebSocket updates | [PENDING] | Requires backend implementation. |
-| User authentication | [PENDING] | Required before publishing application data or actions. |
-| Web Push registration and dispatch | [PENDING] | Requires backend and platform testing. |
+| User authentication | [PARTIAL] | Fastify supports GitHub Device Flow. The public dashboard has no login prompt. |
+| Web Push registration and dispatch | [PARTIAL] | Local simulations work independently. Remote delivery requires the private notification service and platform testing. |
 
 The PWA must not call Prometheus, Grafana or PostgreSQL directly.
 
@@ -99,7 +99,7 @@ The migration moves the notifier behaviour to:
 - a Node.js/TypeScript backend on Linux;
 - PostgreSQL central persistence;
 - the existing React/TypeScript PWA;
-- [Cloudflare Tunnel](CLOUDFLARE-TUNNEL.md) with a public Worker and private VPC Service for liveness only.
+- [Cloudflare Tunnel](CLOUDFLARE-TUNNEL.md) with a public Worker and private VPC Service for the five approved REST routes.
 
 The approved target categories are operating systems, their registered services and system components, hosted applications and APIs, and database engines. Targeted service-state and API health checks are in scope. Do not add unrelated network-device monitoring, SNMP discovery, generic port scanning, arbitrary external endpoint checks or a general-purpose observability platform.
 

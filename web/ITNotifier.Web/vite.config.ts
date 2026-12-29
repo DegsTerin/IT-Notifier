@@ -8,17 +8,13 @@ export default defineConfig(({ mode }) => ({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: [
-        'favicon.svg',
-        'apple-touch-icon.png',
-        'pwa-192x192.png',
-        'pwa-512x512.png',
-      ],
+      // Workbox already collects all icon formats through globPatterns.
+      includeManifestIcons: false,
       manifest: {
         name: 'IT-Notifier',
         short_name: 'IT-Notifier',
-        description: 'Acompanhamento de alertas e fontes de monitoramento.',
-        lang: 'pt-BR',
+        description: 'Monitor service health and alerts.',
+        lang: 'en-GB',
         start_url: '/IT-Notifier/',
         scope: '/IT-Notifier/',
         display: 'standalone',
@@ -38,6 +34,12 @@ export default defineConfig(({ mode }) => ({
             purpose: 'any',
           },
           {
+            src: '/IT-Notifier/pwa-maskable-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+          {
             src: '/IT-Notifier/favicon.svg',
             sizes: 'any',
             type: 'image/svg+xml',
@@ -48,6 +50,8 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         importScripts: ['push-events.js'],
         navigateFallback: 'index.html',
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^icon-version$/],
+        globIgnores: ['**/it-notifier-1024.png'],
         globPatterns: ['**/*.{js,css,html,svg,ico,png,woff2}'],
       },
     }),

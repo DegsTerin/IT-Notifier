@@ -28,7 +28,7 @@ Do not describe a planned or proposed component as operational.
 | HTML5 | PWA document structure and semantic UI. | In use |
 | CSS3 | Responsive layout, themes, component styling and mobile presentation. | In use |
 | JavaScript | Browser runtime and Node.js ecosystem. | In use |
-| TypeScript | Typed PWA source; approved language for the future API and Worker. | In use for frontend; approved target for backend |
+| TypeScript | Typed PWA, API and Worker source. | In use |
 | JSX / TSX | React component authoring. | In use |
 | JSON | PWA manifest, application configuration, monitoring snapshots and tool configuration. | In use |
 | YAML | Ansible playbooks/inventory examples and GitHub Actions workflows. | In use |
@@ -64,12 +64,11 @@ Implemented in the current frontend:
 - Static asset precaching.
 - Configured production base path `/IT-Notifier/`.
 - Monitoring environment/service catalogue.
-- Monitoring snapshot types and adapter contract.
-- Public Worker origin configured through `VITE_API_BASE_URL` for Fastify liveness.
+- Public V2 snapshot polling, validation and presentation.
+- Public Worker origin configured through `VITE_API_BASE_URL` for Fastify liveness and monitoring.
 
 Not yet implemented as a complete end-to-end feature:
-- Live monitoring snapshot consumption.
-- Backend authentication.
+- Client authentication for future private features.
 - Real-time WebSocket updates.
 - Persistent incident history backed by the new backend.
 - Web Push subscription and delivery.
@@ -93,17 +92,17 @@ The GitHub Pages workflow currently uses Node.js 22. Revalidate and pin a suppor
 
 | Technology / method | Intended use | State |
 |---|---|---|
-| Node.js | Fastify liveness runtime. | Implemented for liveness |
-| TypeScript | API and Worker language. | Approved target |
-| Fastify | HTTP API framework. | Liveness available |
-| REST API | PWA-to-backend request/response contract. | Planned |
-| Node.js Worker | Independent monitoring and incident processing. | Planned |
+| Node.js | Fastify and monitoring runtime. | Implemented |
+| TypeScript | API and Worker language. | Implemented |
+| Fastify | HTTP API framework. | Health, monitoring and device flow |
+| REST API | PWA-to-backend request/response contract. | V2 snapshot implemented |
+| Node.js Worker | Independent monitoring and incident processing. | Polling implemented, incident processing planned |
 | WebSocket | Live client updates. | Planned |
 | Zod or equivalent | Runtime request/configuration validation. | Proposed design choice |
-| PostgreSQL driver | Backend database connectivity. | Planned |
-| Versioned SQL migrations | Repeatable schema evolution. | Planned |
-| Vitest | Unit testing for TypeScript packages. | Proposed design choice |
-| Integration tests | Validate API, Worker and PostgreSQL behaviour. | Planned |
+| PostgreSQL driver | Backend database connectivity. | Implemented with `pg` |
+| Versioned SQL migrations | Repeatable schema evolution. | Six checksummed migrations |
+| Vitest | Unit testing for TypeScript packages. | Used by the PWA and backend |
+| Integration tests | Validate API, Worker and PostgreSQL behaviour. | Synthetic checks available. Database harness requires separate approval |
 | Docker Compose | Local Linux deployment of API, Worker and PostgreSQL. | Recommended target; not deployed |
 
 The API and Worker must be separate processes. The Worker must continue monitoring while no PWA client is connected.
@@ -159,7 +158,7 @@ See [Monitoring platform](MONITORING-PLATFORM.md), [Database topology](DATABASE-
 
 | Database | Final location | Project purpose | State |
 |---|---|---|---|
-| PostgreSQL 18.7 | WSL 2 Ubuntu | Sole application persistence and monitored database | Destination restored and validated; application schema/backend integration pending |
+| PostgreSQL 18.7 | WSL 2 Ubuntu | Sole application persistence and monitored database | Destination restored and monitoring schema implemented |
 | MySQL Community Server 8.4.13 | Hyper-V Ubuntu Server | Monitoring-only target | Destination restored and validated |
 | MongoDB 8 | Docker container in the Windows 11 lab | Monitoring-only target | MongoDB Exporter and Prometheus/Grafana integration historically validated end-to-end; current availability depends on Docker Desktop |
 | Microsoft SQL Server 2025 | Windows 11 | Monitoring-only target | Windows Exporter MSSQL collector and Prometheus target validation pending |
@@ -253,7 +252,7 @@ Actual IP addresses, port-proxy mappings, firewall rules, private keys and accou
 | GitHub Actions | Build and deployment automation. | Implemented |
 | Cloudflare Tunnel | Persistent outbound connector in WSL 2. | Active |
 | Workers VPC | Private HTTP service bound to the tunnel. | Active, open beta |
-| Cloudflare Worker | Stable HTTPS origin on workers.dev. Limits requests to liveness. | Active |
+| Cloudflare Worker | Stable HTTPS origin on workers.dev. Restricts requests to five REST routes. | Active |
 | HTTPS | Secure browser-to-edge transport. | Required for public API |
 
 A Cloudflare account is required. The [current setup](CLOUDFLARE-TUNNEL.md) uses a workers.dev address without a separate domain. The `cf` CLI deploys the Worker. GitHub Actions builds and deploys only the PWA.

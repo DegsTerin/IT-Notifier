@@ -6,7 +6,7 @@
 
 ## MVP-02 implementation boundary
 
-The diagram shows the V2 path. The deployed edge already restricts access to five routes. The PWA checks liveness independently of the private snapshot. The wider architecture below remains the product target.
+The diagram shows the V2 path. The deployed edge already restricts access to five routes. The PWA checks liveness independently of the public read-only snapshot. The wider architecture below remains the product target.
 
 ```mermaid
 flowchart LR
@@ -23,7 +23,7 @@ flowchart LR
   Prom -->|Existing 30 s scrapes| Exporter[WSL 2, Windows, Hyper-V and Docker endpoints]
 ```
 
-Only the Node.js Worker polls the source. The edge controls public routes, CORS, payload limits and forwarding. Fastify owns in-memory sessions and the authorised projection. Three source outcomes and 13 service results share one atomic update. The environment and service ID pair distinguishes the two Linux Exporters. API reads re-evaluate freshness, even after the poller stops. No history, notification, WebSocket or lab configuration change is included. See [security](MVP-01-SECURITY.md).
+Only the Node.js Worker polls the source. The edge controls public routes, CORS, payload limits and forwarding. Fastify owns in-memory sessions and the public status projection. Three source outcomes and 13 service results share one atomic update. The environment and service ID pair distinguishes the two Linux Exporters. API reads re-evaluate freshness, even after the poller stops. No history, notification, WebSocket or lab configuration change is included. See [security](MVP-01-SECURITY.md).
 
 ## 1. Architecture goals
 
@@ -127,7 +127,7 @@ Node.js + TypeScript]
 |---|---|
 | GitHub Pages | Host the static PWA build. |
 | PWA | Display the current status of operating systems, services, systems, applications, APIs and databases, plus status changes and related notifications. Manage user preferences. Do not display raw metrics or performance dashboards. |
-| Cloudflare Worker | Check the exact request and map the response to a single liveness result. |
+| Cloudflare Worker | Validate the five routes, apply CORS and project the response fields. |
 | Cloudflare Tunnel | Carry private HTTP traffic from the VPC Service to the loopback listener. |
 | Fastify API | Validate requests, authenticate users/devices, expose status snapshots and status history, and manage real-time connections. |
 | Monitoring Worker | Poll Prometheus and Grafana independently, evaluate registered operating-system, service, system, application, API and database targets, detect status changes and persist them. |
@@ -159,7 +159,7 @@ GitHub Actions builds the Vite project and publishes the generated `dist/` direc
 
 ### 5.2. Backend
 
-The current WSL 2 deployment runs a restricted Fastify listener at `127.0.0.1:41827`. Its launcher uses the compiled API without starting PostgreSQL access or the monitoring Worker. The diagram also shows the future always-on Linux deployment. Docker Compose remains an option for that deployment.
+The WSL 2 bridge at `127.0.0.1:41827` forwards approved requests to Fastify at `127.0.0.1:41828`. The monitoring Worker runs independently. The diagram also shows the future always-on Linux deployment. Docker Compose remains an option for that deployment.
 
 ### 5.3. Cloudflare Tunnel
 
@@ -189,7 +189,7 @@ See the [Cloudflare Tunnel runbook](CLOUDFLARE-TUNNEL.md) for deployment, limits
 3. The browser requests `GET /health/live` from the permitted Worker origin without credentials.
 4. The Worker checks the path, method and Pages origin and issues a fixed private request through the VPC Service and tunnel.
 5. The loopback listener applies the same restrictions and Fastify returns its liveness result.
-6. The PWA updates API availability independently of the monitoring catalogue. Future authenticated snapshots and WebSocket updates require separate routes and review.
+6. The PWA updates API availability independently of the monitoring catalogue. The dashboard polls the status snapshot separately. WebSocket updates require a separate route and review.
 
 The PWA must display a disconnected or stale state when the API is unreachable. Cached application files do not mean that live monitoring data is available offline.
 
@@ -227,7 +227,7 @@ The initial backend uses TypeScript and Node.js. The proposed HTTP framework is 
 
 ### Public surface
 
-Allow only the five [REST routes](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md). Require a session for the snapshot and keep readiness and internal systems private.
+Allow only the five [REST routes](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md). The snapshot is public. Keep readiness and internal systems private. Device polling and logout require distinct bearer handles.
 
 Do not publish:
 - PostgreSQL port 5432.

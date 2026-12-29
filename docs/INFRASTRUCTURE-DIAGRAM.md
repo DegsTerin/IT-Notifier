@@ -75,15 +75,16 @@ flowchart TB
     VPC["Private HTTP VPC Service"]
     TUNNEL["Cloudflare Tunnel<br/>it-notifier"]
     CF["cloudflared in WSL 2"]
-    API["Fastify liveness<br/>127.0.0.1:41827"]
-    EDGE --> VPC --> TUNNEL --> CF --> API
+    BRIDGE["Private bridge<br/>127.0.0.1:41827"]
+    API["Fastify<br/>127.0.0.1:41828"]
+    EDGE --> VPC --> TUNNEL --> CF --> BRIDGE --> API
   end
-  PWA -->|"HTTPS GET /health/live"| EDGE
-  WORKER["Future Node.js monitoring Worker"]
-  API -.->|"Application persistence"| PG
-  WORKER -.->|"Application persistence"| PG
-  WORKER -.->|"Read-only monitoring APIs"| PROM
-  WORKER -.->|"Read-only alert API"| GRAF
+  PWA -->|"HTTPS liveness and snapshot"| EDGE
+  WORKER["Node.js monitoring Worker"]
+  API -->|"Read snapshot"| PG
+  WORKER -->|"Write observations"| PG
+  WORKER -->|"Monitoring queries"| PROM
+  WORKER -->|"Health check"| GRAF
 
   PROM -->|"Scrape"| NODEWSL
   PROM -->|"Scrape"| PGEXP
@@ -107,7 +108,7 @@ flowchart TB
 - Node Exporter provides operating-system metrics for Ubuntu on WSL 2 and Ubuntu Server on Hyper-V. Windows Exporter provides Windows operating-system metrics. Registered Windows services, Linux systemd units, hosted applications and APIs are separate monitored targets.
 - Database metrics are collected separately from operating-system metrics. PostgreSQL Exporter and MySQL Exporter are mapped to their destination databases. MongoDB Exporter and its Prometheus/Grafana integration were validated end to end when Docker Desktop was running. Its current availability depends on Docker Desktop. The Windows Exporter MSSQL collector still requires validation. Dashed paths identify integrations that remain pending.
 - The SSH forwarding path is a private management/database-access path. The temporary tunnel process is active; its persistent systemd service is enabled but inactive and has not yet taken over. It is not the application database path and does not make MySQL an application dependency.
-- The solid Cloudflare arrows show request flow. The WSL connector opens outbound QUIC connections. Only the liveness check is available. The dotted persistence and monitoring paths remain future work. See the [runbook](CLOUDFLARE-TUNNEL.md).
+- The solid Cloudflare arrows show request flow. The WSL connector opens outbound QUIC connections. The bridge restricts traffic to the five REST routes. The poller operates independently of browser sessions. See the [runbook](CLOUDFLARE-TUNNEL.md).
 
 ## 2. Environment inventory
 
@@ -173,10 +174,10 @@ The exporters left on the former source environments are intentionally excluded 
 |---|---|
 | MongoDB Exporter and Prometheus target | Historically validated end to end; runtime depends on Docker Desktop availability |
 | Windows Exporter MSSQL collector | Enablement and metric validation pending |
-| Node.js API and independent Worker | Fastify liveness only. Monitoring Worker pending |
-| PostgreSQL application schema and backend integration | Pending |
+| Node.js API and independent Worker | Fastify and the monitoring Worker use distinct database roles |
+| PostgreSQL application schema and backend integration | Monitoring state implemented |
 | Cloudflare Tunnel | Private VPC Service behind a public Worker |
-| PWA live API integration | Liveness available. Monitoring data pending |
+| PWA live API integration | Public V2 polling and liveness implemented |
 
 ## 6. Security and diagram boundaries
 

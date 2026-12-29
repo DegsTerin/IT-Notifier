@@ -11,6 +11,7 @@
       changed_when: false
       loop:
         - mysql-8.json
+        - postgresql-18.json
         - services-availability.json
 
     - name: Validate PostgreSQL Prometheus rules

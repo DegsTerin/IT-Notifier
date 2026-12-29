@@ -1,30 +1,51 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { monitoringClient } from './monitoring-client';
-import type { MonitoringSnapshot } from '../types/monitoring.ts';
+import type { MonitoringSnapshot } from '../types/monitoring';
 
 export function useMonitoring(enabled = true) {
   const [snapshot, setSnapshot] = useState<MonitoringSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const client = useMemo(() => monitoringClient(), []);
-
-  const load = useCallback(async () => {
-    if (!enabled) return;
-    try {
-      const value = await client.load();
-      setSnapshot(value);
-      setError(null);
-    } catch {
-      setSnapshot(null);
-      setError('Snapshot unavailable.');
-    }
-  }, [client,enabled]);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
-    void load();
-    const timer = setInterval(() => void load(), 15_000);
-    return () => clearInterval(timer);
-  }, [load,enabled]);
+    const client = monitoringClient();
+    let timer: number | undefined;
+    let request: AbortController | undefined;
 
-  return { snapshot, load, error };
+    function cancel() {
+      window.clearTimeout(timer);
+      request?.abort();
+      request = undefined;
+    }
+
+    async function poll() {
+      cancel();
+      if (document.hidden) {
+        setSnapshot(null);
+        setError(null);
+        return;
+      }
+
+      const current = new AbortController();
+      request = current;
+      const timeout = window.setTimeout(() => current.abort(), 5000);
+      const value = await client.load(current.signal);
+      window.clearTimeout(timeout);
+      // Manual refresh, visibility changes and unmount supersede this result.
+      if (request !== current) return;
+      setSnapshot(value);
+      setError(value ? null : 'Snapshot unavailable.');
+      timer = window.setTimeout(poll, 15_000);
+    }
+
+    void poll();
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      document.removeEventListener('visibilitychange', poll);
+      cancel();
+    };
+  }, [revision, enabled]);
+
+  return { snapshot, load: () => setRevision(value => value + 1), error };
 }

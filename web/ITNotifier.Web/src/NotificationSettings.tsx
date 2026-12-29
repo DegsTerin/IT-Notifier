@@ -1,3 +1,4 @@
+import { readPreference, savePreference } from './services/preferences';
 import { privateFeed, newEvents, type Feed } from './services/use-incidents';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { alertAudio, patterns } from './services/alert-audio';
@@ -8,16 +9,16 @@ import {
 } from './services/notification-client';
 
 function installationId() {
-  const id = localStorage.getItem(localIdKey);
+  const id = readPreference(localIdKey);
   return id && uuid.test(id) ? id : null;
 }
 
 function registrationPending() {
-  return localStorage.getItem(registrationPendingKey) === 'yes';
+  return readPreference(registrationPendingKey) === 'yes';
 }
 
 function audioVolume() {
-  const saved = Number(localStorage.getItem('it-notifier-volume') ?? 70);
+  const saved = Number(readPreference('it-notifier-volume') ?? 70);
   return Number.isFinite(saved) && saved >= 0 && saved <= 100 ? saved : 70;
 }
 function clockTime(at: number) {
@@ -43,7 +44,7 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
     if (!running) setSoundNote('Audio paused. Select Test sound to resume.');
   }));
   const playback = useRef(0);
-  const [sound, setSound] = useState(() => localStorage.getItem('it-notifier-sound') === 'on');
+  const [sound, setSound] = useState(() => readPreference('it-notifier-sound') === 'on');
   const [volume, setVolume] = useState(audioVolume);
   const [retry, setRetry] = useState(0);
   const [unavailable, setUnavailable] = useState(false);
@@ -74,7 +75,7 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
   const pending = useRef(false);
 
   const lastCycle = useRef(0);
-  const [localAlerts,setLocalAlerts] = useState(() => localStorage.getItem('it-resource-notices') === 'on');
+  const [localAlerts,setLocalAlerts] = useState(() => readPreference('it-resource-notices') === 'on');
   useEffect(() => {
     if (!feed || feed.at <= lastCycle.current) return;
     const changes = newEvents(lastCycle.current,feed,Date.now());
@@ -361,7 +362,7 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
             setPermission(grant);
             const allow = on && grant === 'granted';
             setLocalAlerts(allow);
-            localStorage.setItem('it-resource-notices',allow ? 'on' : 'off');
+            savePreference('it-resource-notices',allow ? 'on' : 'off');
           } catch { setNotice('Could not update notification permission.'); }
         }}/></label>}
     {target && <>
@@ -443,7 +444,7 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
     <p>Custom tones play while this app is visible. Your system controls background sounds and Focus settings.</p>
     <label className="preference-row"><span>Enable sound</span><input type="checkbox" disabled={!audioSupported && !sound} checked={sound} onChange={e => {
       const enabled = e.target.checked;
-      setSound(enabled); localStorage.setItem('it-notifier-sound', enabled ? 'on' : 'off');
+      setSound(enabled); savePreference('it-notifier-sound', enabled ? 'on' : 'off');
       if (enabled) void unlock(false);
       else { playback.current++; audio.mute(); setSoundNote(''); }
     }} /></label>
@@ -451,7 +452,7 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
       const value = Number(e.target.value);
       playback.current++;
       audio.setVolume(value); setVolume(value); setSoundNote('');
-      localStorage.setItem('it-notifier-volume', e.target.value);
+      savePreference('it-notifier-volume', e.target.value);
     }} /></label>
     <h3>Simulate an alert</h3>
     <p>Choose a pattern. Simulate alert plays it at the selected volume and requests a system notification. Manual tests leave your preferences and monitoring unchanged.</p>

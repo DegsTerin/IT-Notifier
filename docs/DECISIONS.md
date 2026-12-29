@@ -43,6 +43,8 @@ This log records the approved product and architecture decisions. A planned comp
 
 ## ADR-006: Stable HTTPS liveness through Cloudflare Tunnel
 
+> **Review needed.** The historical decision below specifies liveness only. The [implemented contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) now includes a public status projection and device flow. Confirm the intended exposure with the operator before release and record a superseding decision. See the [audit](AUDIT.md).
+
 - **Date** 4 December 2026, revised 21 December 2026.
 - **Status** Accepted. This supersedes the temporary public hostname decision.
 - **Decision** Use the `it-notifier-api` Cloudflare Worker on `workers.dev`. Its VPC Service connects through the private named tunnel `it-notifier` to `127.0.0.1:41827`. Allow only the Pages request for `GET /health/live`.
@@ -68,7 +70,7 @@ This log records the approved product and architecture decisions. A planned comp
 - **Date:** 4 December 2026
 - **Status:** Accepted as the target transport
 - **Decision:** Use WebSocket for live PWA updates, with REST snapshots/history as the authoritative recovery path.
-- **Consequences:** The PWA must fetch a fresh snapshot after reconnecting. WebSocket delivery must not be the only place an incident is stored. The current public Worker accepts only liveness checks. Any future WebSocket route requires authentication and end-to-end validation.
+- **Consequences:** The PWA must fetch a fresh snapshot after reconnecting. WebSocket delivery must not be the only place an incident is stored. The public Worker accepts the five REST routes. Any future WebSocket route requires authentication and end-to-end validation.
 
 ## ADR-010: PostgreSQL is the only application database; other database engines are monitoring targets
 

@@ -8,7 +8,7 @@
 **Document version:** 1.2.0<br>
 **Reference date:** 21 December 2026<br>
 **Language:** English (United Kingdom)  
-**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. It checks Fastify liveness through a Cloudflare Worker, Workers VPC and a persistent Cloudflare Tunnel. The independent Worker persists live observations. GitHub Device Flow, the authenticated V2 snapshot and logout were verified with the local PWA build. The local MVP-02 implementation covers four environments, ten direct methods and three indirect database checks. See docs/BACKEND.md for the approved selectors and docs/OPERATIONS.md for activation gates. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
+**Status:** The existing Ansible/Prometheus/Grafana/Loki monitoring lab remains the active infrastructure baseline. The PWA is published on GitHub Pages. It checks Fastify liveness through a Cloudflare Worker, Workers VPC and a persistent Cloudflare Tunnel. The independent Worker persists live observations. Earlier lab evidence covers GitHub Device Flow and logout. The current dashboard reads the public V2 projection without sign-in. See docs/AUDIT.md for the unresolved ADR-006 discrepancy. The local MVP-02 implementation covers four environments, ten direct methods and three indirect database checks. See docs/BACKEND.md for the approved selectors and docs/OPERATIONS.md for activation gates. The approved target is a PWA-only product using a TypeScript/Node.js backend, a separate monitoring Worker and PostgreSQL on an always-on local Linux server. The former WPF application, shared C# core, tests, Windows CI workflow and validation evidence have been archived under `archive/wpf/`; WPF is no longer an active client. Previous .NET/Tauri draft PRs are superseded and must not be merged as-is. Human-readable documentation uses English (UK).
 
 > This is the primary reference for people and coding agents working in this repository. Read it before changing code, playbooks, templates, dashboards, the PWA or backend.
 
@@ -121,11 +121,11 @@ flowchart TB
 
 Responsibilities:
 - GitHub Pages hosts the PWA only.
-- The PWA uses the public read-only monitoring snapshot and requires no sign-in. It never calls Prometheus, Grafana or PostgreSQL directly.
-- Fastify exposes REST and WebSocket endpoints.
+- The PWA reads the public V2 projection and never calls Prometheus, Grafana or PostgreSQL directly.
+- Fastify exposes REST endpoints. WebSocket support remains planned.
 - A separate Worker polls the existing sources even when all clients are closed.
-- PostgreSQL stores central incident state, transitions and preferences.
-- Cloudflare Tunnel publishes only the API hostname.
+- PostgreSQL stores monitoring state. The isolated preview also persists incident transitions and Outbox entries. Central preferences remain planned.
+- Cloudflare Tunnel connects the private VPC Service to the loopback bridge.
 - The WPF implementation is archived and is not a product dependency.
 
 ## 3.3. Approved technology direction
@@ -147,11 +147,11 @@ Responsibilities:
 
 ## 3.4. Network path
 
-The PWA at `https://degsterin.github.io/IT-Notifier/` uses the five allow-listed [REST routes](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) including `GET /health/live` from `https://it-notifier-api.degsterin.workers.dev`. The public Cloudflare Worker uses its private `API` binding to reach the `it-notifier-api` VPC Service through the managed Cloudflare Tunnel `it-notifier`. Keep the connector and Fastify listener in the same Linux network namespace. The allow-listed ingress binds only to `127.0.0.1:41827` and forwards fixed paths to Fastify on loopback port 41828. See docs/OPERATIONS.md for the installed state.
+The edge for `https://degsterin.github.io/IT-Notifier/` supports five allow-listed [REST routes](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) including `GET /health/live` from `https://it-notifier-api.degsterin.workers.dev`. The public Cloudflare Worker uses its private `API` binding to reach the `it-notifier-api` VPC Service through the managed Cloudflare Tunnel `it-notifier`. Keep the connector and Fastify listener in the same Linux network namespace. The allow-listed ingress binds only to `127.0.0.1:41827` and forwards fixed paths to Fastify on loopback port 41828. See docs/OPERATIONS.md for the installed state.
 
 Keep the named tunnel private. Do not add public hostname routes, inbound port forwarding or wildcard proxies. Use the `cf` CLI for administration and keep connector tokens outside the repository. Restarting the connector leaves the Worker URL unchanged. Follow [the runbook](docs/CLOUDFLARE-TUNNEL.md) for deployment and recovery.
 
-The response establishes API process liveness only. Readiness, databases, monitoring systems, exporters and administrative endpoints stay private. CORS cannot authenticate users.
+The health response establishes API process liveness only. Readiness, databases, monitoring systems, exporters and administrative endpoints stay private. CORS cannot authenticate users.
 
 ## 3.5. Reliability and security
 
@@ -732,7 +732,7 @@ Grafana alert rules and Loki-backed state history are provisioned from version-c
 
 ## 10.2. Backend technology
 
-- Node.js 26 Active LTS, subject to revalidation when implementation starts.
+- Node.js and npm versions pinned in `backend/package.json`.
 - TypeScript for all main backend code.
 - Fastify for HTTP API.
 - Separate Node.js Worker for source polling and incident processing.
@@ -993,8 +993,9 @@ The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring plat
 - [x] GitHub Pages deployment workflow exists.
 - [x] PWA is published.
 - [x] Responsive UI and Home Screen icon changes have been validated.
+- [VALIDATED] The [Pulse identity](web/ITNotifier.Web/docs/IDENTITY.md) passed local browser checks. Physical installation remains [PENDING]. See the Pages workflow for deployment status.
 - [x] Monitoring snapshot contract exists.
-- [ ] Live Node.js API consumption.
+- [x] Public monitoring client and independent liveness polling.
 - [ ] Authentication and authorisation.
 - [ ] WebSocket updates.
 - [ ] Push subscription and dispatch.
@@ -1004,9 +1005,9 @@ The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring plat
 - [x] TypeScript/Node.js on Linux approved as the target.
 - [x] PostgreSQL approved as central persistence.
 - [x] Separate API and Worker processes approved.
-- [ ] npm workspace and backend projects.
-- [ ] PostgreSQL schema and migrations.
-- [ ] Prometheus and Grafana adapters.
+- [x] npm workspace and backend projects.
+- [x] PostgreSQL monitoring schema and migrations.
+- [x] Prometheus targets and queries, plus Grafana health checks.
 - [ ] Idempotent incident lifecycle processor.
 - [ ] Transactional Outbox and notification dispatcher.
 - [ ] API, authentication and WebSocket endpoints.
@@ -1015,7 +1016,7 @@ The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring plat
 ## 13.4. Cloudflare
 
 - [x] Use a remotely managed Cloudflare Tunnel and a private HTTP VPC Service.
-- [x] Limit the public Worker and the loopback API to the Pages liveness check.
+- [x] Restrict the public Worker and private bridge to the five REST routes.
 - [ ] Validate availability on an always-on host and review Workers VPC pricing before production.
 
 ## 13.5. WPF
@@ -1033,7 +1034,7 @@ Do not introduce a second monitoring platform, unapproved exporters or unrelated
 
 The root remains the Ansible monitoring project and the active PWA lives under `web/ITNotifier.Web`. Do not move the Ansible inventory, roles or playbooks as part of backend implementation.
 
-The planned backend layout is documented in `docs/BACKEND.md`:
+The implemented backend layout is described in `backend/README.md`. The deployment layout remains proposed.
 
 ```text
 backend/
@@ -1047,7 +1048,8 @@ backend/
 │   ├── domain/
 │   ├── application/
 │   └── infrastructure/
-└── tests/
+├── migrations/
+└── test/
 
 deploy/
 ├── compose.yml
@@ -1084,12 +1086,12 @@ Perform these in order:
 2. [x] Check all active documentation links and references after the move.
 3. [ ] Revalidate the Cloudflare route after any move to an always-on Linux host. Keep all services except liveness private.
 4. [ ] Confirm the Linux server is always-on and has a recovery/backup plan.
-5. [ ] Create the Node.js/TypeScript backend workspace.
-6. [ ] Implement PostgreSQL migrations and domain tests.
-7. [ ] Implement the Prometheus and Grafana adapters without expanding source scope.
-8. [ ] Implement the Worker and transactional incident processing.
-9. [ ] Implement authentication, API and WebSocket updates.
-10. [ ] Connect the PWA and validate on Windows, iPhone and Android.
+5. [x] Create the Node.js/TypeScript backend workspace.
+6. [x] Implement monitoring migrations and domain tests.
+7. [ ] Complete alert collection without expanding source scope.
+8. [ ] Add transactional incident processing to the Worker.
+9. [ ] Complete private API authorisation and WebSocket updates.
+10. [ ] Validate the connected PWA on Windows, iPhone and Android.
 11. [ ] Implement push notifications and historical SQLite import only after the core API is stable.
 12. [ ] Validate backup, restore, host restart and network outage scenarios.
 
