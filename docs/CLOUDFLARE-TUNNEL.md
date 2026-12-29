@@ -1,8 +1,8 @@
 # Cloudflare Tunnel for IT-Notifier
 
-The [GitHub Pages PWA](https://degsterin.github.io/IT-Notifier/) checks the running Fastify API through a persistent, remotely managed Cloudflare Tunnel. The public HTTPS address belongs to a Cloudflare Worker. It stays the same when the connector restarts. There is no public hostname on the tunnel itself.
+The [GitHub Pages PWA](https://it-notifier.degsterin.com/) checks the running Fastify API through a persistent, remotely managed Cloudflare Tunnel. The public HTTPS address belongs to a Cloudflare Worker. It stays the same when the connector restarts. There is no public hostname on the tunnel itself.
 
-**[CREATED]** Follow the [custom domain runbook](CUSTOM-DOMAINS.md) before deploying this checkout. The Worker configuration requests `it-notifier-api.degsterin.com`. GitHub Pages will serve `it-notifier.degsterin.com` after separate activation. The existing addresses below describe the pre-change installation.
+**[VALIDATED]** See the [custom domain runbook](CUSTOM-DOMAINS.md) for the deployed addresses and rollback. The original workers.dev host is retained for compatibility.
 
 ## MVP-02 private ingress and restricted edge
 
@@ -20,8 +20,8 @@ The [private ingress](../ops/cloudflare/private-bridge.mjs) replaces the livenes
 
 | Component | Configuration | Where to inspect it |
 |---|---|---|
-| Browser | `GET /health/live` from `https://degsterin.github.io` | PWA availability indicator and browser Network panel |
-| Public Worker | `https://it-notifier-api.degsterin.workers.dev` | [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers) / **it-notifier-api** / Metrics, Settings and Deployments |
+| Browser | `GET /health/live` from `https://it-notifier.degsterin.com` | PWA availability indicator and browser Network panel |
+| Public Worker | `https://it-notifier-api.degsterin.com` | [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers) / **it-notifier-api** / Metrics, Settings and Deployments |
 | Private HTTP binding | `API` / VPC Service `it-notifier-api` | [Workers VPC](https://dash.cloudflare.com/?to=/:account/workers/vpc) / VPC Services |
 | Cloudflare Tunnel | `it-notifier`, remotely managed | [Workers VPC / Tunnels](https://dash.cloudflare.com/?to=/:account/workers/vpc/tunnels) / **it-notifier** |
 | Connector | `it-notifier-tunnel.service`, outbound QUIC | WSL 2 user service and local diagnostics on `127.0.0.1:20245` |
@@ -55,18 +55,18 @@ systemctl --user is-active it-notifier-live it-notifier-tunnel
 loginctl show-user "$USER" -p Linger
 ss -ltn | grep -E '127[.]0[.]0[.]1:(41827|20245) '
 curl -fsS -o /dev/null -w 'Connector HTTP %{http_code}\n' http://127.0.0.1:20245/ready
-origin=https://degsterin.github.io
-base=https://it-notifier-api.degsterin.workers.dev
+origin=https://it-notifier.degsterin.com
+base=https://it-notifier-api.degsterin.com
 curl -i -H "Origin: $origin" http://127.0.0.1:41827/health/live
 curl -i -H "Origin: $origin" "$base/health/live"
 ```
 
-Expect HTTP 200 from the connector and both liveness checks. The public response must contain `{"status":"live"}`, JSON content type, `Cache-Control: no-store`, `Vary: Origin` and `Access-Control-Allow-Origin: https://degsterin.github.io`.
+Expect HTTP 200 from the connector and both liveness checks. The public response must contain `{"status":"live"}`, JSON content type, `Cache-Control: no-store`, `Vary: Origin` and `Access-Control-Allow-Origin: https://it-notifier.degsterin.com`.
 
 | Test at the public Worker | Expected result |
 |---|---|
 | Open the API address with `/health/live` directly in a tab without an Origin header | 403 |
-| Send another origin | 403 |
+| Send an unlisted origin | 403 |
 | POST to liveness, unlisted path, trailing slash or non-empty query | 404 |
 | Private request fails, times out or returns an unexpected response | 503, or a platform error if Cloudflare itself cannot serve the request |
 | Use **Check API availability** in the published PWA | The browser makes a new request and updates the indicator |

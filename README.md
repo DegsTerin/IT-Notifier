@@ -18,9 +18,9 @@ The independent Node.js Worker evaluates 13 services across Docker Desktop, Hype
 For local checks, current access rules and outstanding risks, see the [repository audit](docs/AUDIT.md).
 
 **Repository:** https://github.com/DegsTerin/IT-Notifier  
-**Published PWA:** https://degsterin.github.io/IT-Notifier/
+**Published PWA:** https://it-notifier.degsterin.com/
 
-**[PENDING]** The [custom domain rollout](docs/CUSTOM-DOMAINS.md) targets `https://it-notifier.degsterin.com/` and the read-only Worker at `https://it-notifier-api.degsterin.com`.
+**[VALIDATED]** The PWA uses the [read-only public API](docs/CUSTOM-DOMAINS.md) at `https://it-notifier-api.degsterin.com`.
 
 ![IT-Notifier dashboard](docs/assets/IT-Notifier.png)
 
@@ -264,7 +264,7 @@ Do not publish real addresses, private port-proxy mappings or firewall details i
 
 ### 7.3. Cloudflare
 
-The [published PWA](https://degsterin.github.io/IT-Notifier/) calls `GET /health/live` at `https://it-notifier-api.degsterin.workers.dev`. The public Worker reaches one loopback listener through a private Workers VPC binding and the named Cloudflare Tunnel `it-notifier`. The Worker and the Node.js monitoring Worker have separate responsibilities.
+The [published PWA](https://it-notifier.degsterin.com/) calls `GET /health/live` at `https://it-notifier-api.degsterin.com`. The public Worker reaches one loopback listener through a private Workers VPC binding and the named Cloudflare Tunnel `it-notifier`. The Worker and the Node.js monitoring Worker have separate responsibilities.
 
 The address survives connector restarts. Windows, WSL 2, the API and `cloudflared` must remain running for the check to succeed. The route requires neither a purchased domain nor an inbound router port. Workers Free limits apply and Workers VPC pricing may change after beta.
 
@@ -435,9 +435,9 @@ The same npm commands work from a Linux shell.
 
 The production site is hosted at:
 
-`https://degsterin.github.io/IT-Notifier/`
+`https://it-notifier.degsterin.com/`
 
-Keep the Actions repository variable `VITE_API_BASE_URL` at `https://it-notifier-api.degsterin.workers.dev` until the [new API passes its checks](docs/CUSTOM-DOMAINS.md). Vite embeds it at build time. Redeploy Pages for an origin change. Keep credentials out of public builds.
+Set `VITE_API_BASE_URL=https://it-notifier-api.degsterin.com` and `PWA_URL=https://it-notifier.degsterin.com/` in Actions. The first value is embedded at build time. The second selects the mobile audit target. Keep credentials out of public builds.
 
 ## 15. Repository structure
 

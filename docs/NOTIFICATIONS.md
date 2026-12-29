@@ -2,7 +2,7 @@
 
 **[CREATED]** Local Web Push implementation for Windows and iPhone. The database path has passed isolated validation. Delivery to a physical device remains pending. The following requirements include future work. See [development and device checks](#7-development-and-device-checks) for the implemented subset.
 
-**[PENDING]** The [custom domain](CUSTOM-DOMAINS.md) uses a new browser origin. Open `https://it-notifier.degsterin.com/#notifications` only after HTTPS activation. Existing installations, permissions, local preferences and subscriptions do not transfer. On iPhone, add the new address to the Home Screen and open that installation. Select **Test sound** and **Test local notification** to check permission and playback. Both public sites keep enrolment, remote tests and private incident history disabled. No account or login is required.
+**[APPLIED]** The [custom domain](CUSTOM-DOMAINS.md) uses a new browser origin. Open `https://it-notifier.degsterin.com/#notifications` over HTTPS. Existing installations, permissions, local preferences and subscriptions do not transfer. On iPhone, add the new address to the Home Screen and open that installation. Select **Test sound** and **Test local notification** to check permission and playback. Both public sites keep enrolment, remote tests and private incident history disabled. No account or login is required.
 
 ## 1. Event types to preserve
 

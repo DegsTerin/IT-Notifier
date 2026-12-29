@@ -153,9 +153,9 @@ See [Database topology and responsibilities](DATABASE-TOPOLOGY.md) for the owner
 
 The PWA remains hosted by GitHub Pages:
 
-`https://degsterin.github.io/IT-Notifier/`
+`https://it-notifier.degsterin.com/`
 
-**[CREATED]** The [custom domain rollout](CUSTOM-DOMAINS.md) uses the same Pages artefact at the root of `https://it-notifier.degsterin.com/` and attaches `it-notifier-api.degsterin.com` to the existing Worker. The private network path stays unchanged.
+**[VALIDATED]** The [custom domain rollout](CUSTOM-DOMAINS.md) uses the same Pages artefact at the root of `https://it-notifier.degsterin.com/` and attaches `it-notifier-api.degsterin.com` to the existing Worker. The private network path stays unchanged.
 
 GitHub Actions builds the Vite project and publishes the generated `dist/` directory. The frontend does not connect directly to Prometheus, Grafana, Loki or PostgreSQL.
 

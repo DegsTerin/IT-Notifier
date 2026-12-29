@@ -4,7 +4,7 @@ The edge implementation enforces this contract. Fastify handles GitHub Device Fl
 
 ## Routes
 
-**[CREATED]** The [custom Worker domain](../../../docs/CUSTOM-DOMAINS.md) serves only the two GETs below and their preflights. The new PWA origin also has read-only access on the original Worker. The three legacy POSTs remain restricted to the original workers.dev host and GitHub Pages origin. No login is required by the dashboard.
+**[VALIDATED]** The [custom Worker domain](../../../docs/CUSTOM-DOMAINS.md) serves only the two GETs below and their preflights. The new PWA origin also has read-only access on the original Worker. The three legacy POSTs remain restricted to the original workers.dev host and GitHub Pages origin. No login is required by the dashboard.
 
 | Method and path | Request | Success |
 |---|---|---|

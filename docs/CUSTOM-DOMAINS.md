@@ -1,8 +1,8 @@
 # IT-Notifier custom domains
 
-**[CREATED]** The local build supports the two addresses below. **[PENDING]** Activation requires approval for the release, installed bridge, Worker deployment, Pages settings, DNS and HTTPS. Keep the existing addresses until the new ones pass live checks.
+**[VALIDATED]** On 29 December 2026, [PR #109](https://github.com/DegsTerin/IT-Notifier/pull/109) reached `main`. GitHub Pages serves the custom root over HTTPS. Chrome on Windows loaded the deployed PWA, received HTTP 200 for both public reads and reloaded the static shell offline. The bridge and Worker use the original private binding. Remote Push and a physical iPhone installation remain separate checks.
 
-| Component | Existing address | Target address |
+| Component | Original address | Active address |
 |---|---|---|
 | GitHub Pages PWA | `https://degsterin.github.io/IT-Notifier/` | `https://it-notifier.degsterin.com/` |
 | Cloudflare Worker | `https://it-notifier-api.degsterin.workers.dev` | `https://it-notifier-api.degsterin.com` |
@@ -26,7 +26,7 @@ Keep device management, Push tests, private incident history, collection logs, r
 
 ## Local checks
 
-**[VALIDATED]** The Pages build ran locally in Chrome on Windows at both paths. The checks covered the manifest, icon responses, Service Worker scope, Notifications view and offline shell reload with simulated API responses. The Worker dry run found one existing VPC binding. These checks do not establish live DNS, certificates, browser delivery or iPhone installation.
+**[VALIDATED]** The Pages build ran locally in Chrome on Windows at both paths. The checks covered the manifest, icon responses, Service Worker scope, Notifications view and offline shell reload with simulated API responses. The Worker dry run found one existing VPC binding. The live browser checks above were performed separately.
 
 From the repository root with the locked dependencies available, build the backend before the cross-layer tests.
 
@@ -45,6 +45,8 @@ npm --prefix web/ITNotifier.Web run preview -- --host 127.0.0.1 --port 4175 --st
 ```
 
 ## Activation after approval
+
+This is the recovery and rebuild procedure. The current installation has already completed the cutover. Do not repeat it for routine deployments.
 
 1. Record the current Pages settings, Actions variables, deployed Worker version and installed bridge checksum. Keep a protected copy of the installed bridge for rollback. Verify ownership in [GitHub Pages](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages), the active Cloudflare zone and the availability of both names. Stop on conflicting records or routes. Leave the apex, wildcards and unrelated DNS untouched.
 2. Install the reviewed [bridge](../ops/cloudflare/private-bridge.mjs) at `/opt/it-notifier/bin/private-bridge.mjs` with the existing owner and mode. Check syntax with `node --check` and restart only `systemctl --user restart it-notifier-live.service`. This briefly interrupts requests. Test loopback liveness with each Origin above. Keep the existing tunnel running.
@@ -69,6 +71,8 @@ curl -i -H "Origin: $origin" "$api/health/ready"
 ```
 
 Expect 204 for the preflight, 403 for the unrelated origin and 404 for readiness. Check the V2 schema in the browser. Liveness alone establishes only that Fastify responded. Offline support covers the static shell.
+
+If Pages initially reports NXDOMAIN, compare both authoritative nameservers with the Pages DNS health check. Allow cached negative responses to expire. Once the check shows a valid and HTTPS-eligible domain, check the certificate state. If issuance has stalled, use [GitHub’s certificate recovery procedure](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https#troubleshooting-certificate-provisioning-certificate-not-yet-created-error) during an authorised maintenance window. Recheck the domain association, certificate hostname, HTTPS enforcement and the redirect from the previous URL. Never bypass certificate validation.
 
 ## Rollback
 
