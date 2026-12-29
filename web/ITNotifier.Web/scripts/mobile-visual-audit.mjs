@@ -255,8 +255,6 @@ async function inspectPage(page) {
         return;
       }
       const image = new Image();
-      // A local preview can reference the absolute Pages icon. Reading pixels
-      // requires a CORS-enabled image, otherwise the canvas becomes tainted.
       image.crossOrigin = 'anonymous';
       const failed = () => resolve({ loaded: false, width: 0, height: 0 });
       const timer = setTimeout(failed, 10000);
@@ -270,8 +268,16 @@ async function inspectPage(page) {
           context?.drawImage(image, 0, 0);
           const pixels = context?.getImageData(0, 0, canvas.width, canvas.height).data;
           let opaque = Boolean(pixels);
+          let foregroundRadius = 0;
           if (pixels) {
             for (let index = 3; index < pixels.length; index += 4) {
+              // Pulse uses a dark navy field and a white and cyan foreground.
+              if (pixels[index - 2] > 48) {
+                const x = (index - 3) / 4;
+                const dx = x % canvas.width + 0.5 - canvas.width / 2;
+                const dy = Math.floor(x / canvas.width) + 0.5 - canvas.height / 2;
+                foregroundRadius = Math.max(foregroundRadius, Math.hypot(dx, dy));
+              }
               if (pixels[index] !== 255) {
                 opaque = false;
                 break;
@@ -283,6 +289,7 @@ async function inspectPage(page) {
             width: image.naturalWidth,
             height: image.naturalHeight,
             opaque,
+            foregroundRadius,
           });
         } catch {
           failed();
@@ -423,8 +430,8 @@ function assertCase(profile, metrics) {
     if (!condition) failures.push(`${profile.id}: ${description}`);
   };
 
-  add(metrics.pwaIcons?.appleTouchIconHref === 'https://degsterin.github.io/IT-Notifier/apple-touch-icon.png?v=20261204-4',
-    'iOS must use the absolute, versioned Apple touch icon URL');
+  add(metrics.pwaIcons?.appleTouchIconHref === new URL('apple-touch-icon.png?icon-version=pulse-1', targetUrl).href,
+    'iOS must use the versioned Apple touch icon on the current deployment');
   add(metrics.pwaIcons?.appleTouchIcon?.loaded &&
     metrics.pwaIcons.appleTouchIcon.width === 180 &&
     metrics.pwaIcons.appleTouchIcon.height === 180,
@@ -436,8 +443,15 @@ function assertCase(profile, metrics) {
   const pngIcons = metrics.pwaIcons?.manifestIcons ?? [];
   add(pngIcons.some(icon => icon.sizes === '192x192' && icon.loaded && icon.width === 192 && icon.height === 192),
     'PWA manifest must provide a valid 192x192 PNG icon');
-  add(pngIcons.some(icon => icon.sizes === '512x512' && icon.loaded && icon.width === 512 && icon.height === 512),
-    'PWA manifest must provide a valid 512x512 PNG icon');
+  for (const purpose of ['any', 'maskable']) {
+    add(pngIcons.some(icon => icon.purpose === purpose && icon.sizes === '512x512' &&
+      icon.loaded && icon.opaque && icon.width === 512 && icon.height === 512),
+      `PWA manifest must provide an opaque 512x512 PNG for ${purpose}`);
+  }
+
+  const maskable = pngIcons.find(icon => icon.purpose === 'maskable');
+  add(maskable?.foregroundRadius > 0 && maskable.foregroundRadius <= 512 * 0.4,
+    'Pulse must fit the central safe circle of the maskable icon');
 
   add(metrics.viewport.clientWidth === width, `layout viewport width should be ${width}px, got ${metrics.viewport.clientWidth}px`);
   add(metrics.viewport.meta?.includes('width=device-width'), 'viewport meta must include width=device-width');
