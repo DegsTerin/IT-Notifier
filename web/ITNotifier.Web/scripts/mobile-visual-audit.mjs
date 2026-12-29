@@ -465,7 +465,8 @@ function assertCase(profile, metrics) {
   add(metrics.sidebar === null, 'navigation panel must not be rendered while closed');
   add(metrics.fontSizes.footer?.height > 0, 'application footer must be present');
   add(metrics.footerInfo?.sourceCount === 2, 'footer must show both monitoring API sources');
-  add(metrics.footerInfo?.storeText?.includes('Incident storage is not configured.'), 'footer must show local incident store status');
+  add(metrics.footerInfo?.storeText?.includes('Status changes in this window only.'),
+    'the public footer must explain that status history is limited to the current window');
   add(metrics.footerInfo?.copyright === 'Copyright (c) 2026 DegsTerin. All rights reserved.', 'footer must show the requested copyright');
   if (metrics.pageHeading === 'Infrastructure overview') {
     add(['Online', 'Unavailable', 'Unconfigured'].includes(metrics.apiState),

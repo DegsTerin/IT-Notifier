@@ -75,10 +75,11 @@ describe('App component', () => {
     await screen.findByText('Copyright (c) 2026 DegsTerin. All rights reserved.');
   });
 
-  it('shows READ-ONLY MONITORING message', () => {
+  it('shows read-only monitoring and the scope of public status history in the footer', () => {
     render(createElement(App));
     const footer = screen.getByRole('contentinfo');
     expect(footer).toHaveTextContent('READ-ONLY MONITORING');
+    expect(footer).toHaveTextContent('Status changes in this window only.');
   });
 
   it('does not display a login prompt or GitHub sign-in UI', async () => {
