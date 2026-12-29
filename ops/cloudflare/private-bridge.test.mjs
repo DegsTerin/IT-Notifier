@@ -265,6 +265,24 @@ test('snapshot does not forward Cookie or Authorization headers', async () => {
   assert.deepEqual(capturedUpstream[0].init.headers, { origin });
 });
 
+test('custom Pages origin reaches only the two public reads with exact origin and no credentials',async()=>{
+  const custom = 'https://it-notifier.degsterin.com';
+  capturedUpstream = [];
+  upstreamResponseFactory = () => makeMockResponse({status:'live'});
+  for (const path of [LIVE,SNAP]) {
+    const res = await invoke(path,'GET',{origin:custom,authorization:'Bearer '+'a'.repeat(43),cookie:'test'});
+    assert.equal(res.status,200);
+    assert.deepEqual(capturedUpstream.at(-1).init.headers,{origin:custom});
+    assert.equal(res.headers['access-control-allow-origin'],undefined);
+  }
+  for (const path of [START,POLL,LOGOUT]) {
+    assert.equal((await invoke(path,'POST',{origin:custom})).status,403);
+  }
+  assert.equal((await invoke(LIVE,'GET',{origin:custom+'.invalid'})).status,403);
+  assert.equal((await invoke('/api/v1/incidents','GET',{origin:custom})).status,404);
+  assert.equal(capturedUpstream.length,2);
+});
+
 // --- Rate limit: 240 por 60s (ÚLTIMO teste para não afetar os outros) ---
 test('rate limit: 240 requests per 60 seconds, then 429', async () => {
   const realNow = performance.now;

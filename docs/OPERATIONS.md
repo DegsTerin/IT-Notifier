@@ -263,7 +263,7 @@ Never commit:
 Additional rules:
 - Keep `host_key_checking = True`.
 - Treat all `VITE_*` values as public.
-- Restrict API CORS to the exact GitHub Pages origin.
+- Apply the [exact origin and route matrix](CUSTOM-DOMAINS.md#access-rules) at the Worker and bridge. Keep the custom domain limited to public reads.
 - Require authentication and per-operation authorisation before exposing any application data or actions.
 - Do not publish database, monitoring, exporter, Docker or SSH endpoints.
 - Use read-only monitoring credentials where supported.

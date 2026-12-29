@@ -99,7 +99,7 @@ it('explains the Home Screen requirement on iPhone', () => {
 
 it('keeps the public site offline for push and permits only the isolated targets', async () => {
   expect(notificationTarget('https://alerts.home.arpa')).toBe('https://alerts.home.arpa');
-  for (const origin of ['https://degsterin.github.io', 'http://alerts.home.arpa', 'https://alerts.home.arpa.example']) {
+  for (const origin of ['https://degsterin.github.io', 'https://it-notifier.degsterin.com', 'https://it-notifier-api.degsterin.com', 'http://alerts.home.arpa', 'https://alerts.home.arpa.example']) {
     vi.stubGlobal('location', { origin, hash: '' });
     await expect(notifications.config()).rejects.toThrow();
   }
@@ -607,3 +607,16 @@ it.each([
     icon: 'https://example.invalid/IT-Notifier/pwa-192x192.png', tag: 'it-notifier-' + id, data: { id },
   }]);
 });
+
+it.each(['https://it-notifier.degsterin.com/', 'https://degsterin.github.io/IT-Notifier/'])(
+  'matches the portable production scope under %s without enabling device administration', async base => {
+    const origin = new URL(base).origin;
+    vi.stubEnv('BASE_URL','./');
+    vi.stubGlobal('location',{origin,href:base+'#notifications'});
+    sw.getRegistration.mockResolvedValue({...registration,scope:base,active:{scriptURL:base+'sw.js'}});
+    try {
+      expect((await appRegistration())?.scope).toEqual(base);
+      expect(sw.getRegistration).toHaveBeenCalledWith(base);
+      expect(notificationTarget(origin)).toBeNull();
+    } finally { vi.unstubAllEnvs(); }
+  });

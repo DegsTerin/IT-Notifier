@@ -9,6 +9,8 @@ export default defineConfig({
     name: 'it-notifier-api',
     entrypoint,
     compatibilityDate: '2026-12-21',
+    // Keep the original endpoint during the Pages cutover and rollback window.
+    domains: ['it-notifier-api.degsterin.com'],
     workersDev: true,
     previewUrls: false,
     observability: {

@@ -54,7 +54,7 @@ export function supported() {
 }
 
 export async function appRegistration() {
-  const scope = new URL(import.meta.env.BASE_URL, location.origin).href;
+  const scope = new URL(import.meta.env.BASE_URL, location.href ?? location.origin).href;
   const registration = await navigator.serviceWorker.getRegistration(scope);
   if (registration?.scope !== scope || registration.active?.scriptURL !== new URL('sw.js', scope).href) return;
   return registration;

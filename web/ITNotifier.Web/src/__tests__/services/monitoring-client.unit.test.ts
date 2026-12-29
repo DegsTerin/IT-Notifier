@@ -88,3 +88,20 @@ describe('monitoringClient', () => {
     expect(result).toBeNull();
   });
 });
+
+it('checks liveness and the public snapshot on the new API origin', async () => {
+  const api = 'https://it-notifier-api.degsterin.com';
+  vi.resetModules();
+  vi.stubEnv('VITE_API_BASE_URL',api);
+  try {
+    const mod = await import('../../services/monitoring-client');
+    expect(mod.snapshotPath).toBe(api+'/api/v1/monitoring/snapshot');
+    for (const base of [api,mod.workerOrigin]) {
+      expect(mod.livenessEndpoint(base)).toBe(base+'/health/live');
+      expect(mod.livenessEndpoint(base+'/')).toBe(base+'/health/live');
+    }
+    for (const value of [api+'.invalid',api+'/private',api+':8080','http://it-notifier-api.degsterin.com','']) {
+      expect(mod.livenessEndpoint(value)).toBeNull();
+    }
+  } finally { vi.unstubAllEnvs(); vi.resetModules(); }
+});

@@ -155,6 +155,8 @@ The PWA remains hosted by GitHub Pages:
 
 `https://degsterin.github.io/IT-Notifier/`
 
+**[CREATED]** The [custom domain rollout](CUSTOM-DOMAINS.md) uses the same Pages artefact at the root of `https://it-notifier.degsterin.com/` and attaches `it-notifier-api.degsterin.com` to the existing Worker. The private network path stays unchanged.
+
 GitHub Actions builds the Vite project and publishes the generated `dist/` directory. The frontend does not connect directly to Prometheus, Grafana, Loki or PostgreSQL.
 
 ### 5.2. Backend
@@ -243,7 +245,7 @@ The tunnel provides connectivity. Require authentication and per-operation autho
 
 Required controls:
 - HTTPS from the browser to the public hostname.
-- Exact CORS allow-list for `https://degsterin.github.io`.
+- Exact CORS allow-list for `https://degsterin.github.io` plus `https://it-notifier.degsterin.com` for public reads only. The custom API host excludes legacy authentication routes.
 - Authentication and per-operation authorisation.
 - Safe session/token handling and revocation.
 - Input validation and request size limits.

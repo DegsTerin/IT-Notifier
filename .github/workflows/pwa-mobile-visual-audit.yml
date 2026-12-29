@@ -44,9 +44,14 @@ jobs:
       - name: Run mobile visual audit against GitHub Pages
         working-directory: web/ITNotifier.Web
         env:
-          PWA_URL: https://degsterin.github.io/IT-Notifier/
+          PWA_URL: ${{ vars.PWA_URL || 'https://degsterin.github.io/IT-Notifier/' }}
           AUDIT_OUTPUT_DIR: ${{ github.workspace }}/artifacts/pwa-mobile-audit
-        run: node scripts/mobile-visual-audit.mjs
+        run: |
+          case "$PWA_URL" in
+            https://degsterin.github.io/IT-Notifier/|https://it-notifier.degsterin.com/) ;;
+            *) echo "Unexpected Pages address" >&2; exit 1 ;;
+          esac
+          node scripts/mobile-visual-audit.mjs
 
       - name: Upload mobile screenshots and report
         if: always()

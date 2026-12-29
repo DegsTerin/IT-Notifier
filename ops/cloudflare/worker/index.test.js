@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import edge from './index.js';
 
 const Origin = 'https://degsterin.github.io';
+const customOrigin = 'https://it-notifier.degsterin.com';
+const customApi = 'https://it-notifier-api.degsterin.com';
+const legacyApi = 'https://it-notifier-api.degsterin.workers.dev';
 const snap = '/api/v1/monitoring/snapshot';
 const start = '/api/v1/auth/device/start';
 const token = 'a'.repeat(43);
 const Authorization = 'Bearer ' + token;
 const request = (path, method = 'GET', headers = {}) =>
-  new Request('https://example.invalid' + path, { method, headers: { Origin, ...headers } });
+  new Request(legacyApi + path, { method, headers: { Origin, ...headers } });
 const local = fetch => ({ API: { fetch } });
 
 test('preflight stays at the edge and only accepts supported methods and headers', async () => {
@@ -129,6 +132,10 @@ test('four environments cross the in-memory Worker, API, edge and PWA boundaries
     return new Response(result.statusCode === 204 ? null : result.body, { status: result.statusCode, headers: result.headers });
   });
   try {
+    const fromCustomDomain = await edge.fetch(new Request(customApi + snap, {headers:{Origin:customOrigin}}),env);
+    assert.equal(fromCustomDomain.status, 200);
+    assert.equal(fromCustomDomain.headers.get('Access-Control-Allow-Origin'), customOrigin);
+    assert.equal((await fromCustomDomain.json()).schemaVersion, 2);
     const publicBeforeLogin = await edge.fetch(request(snap), env);
     assert.equal(publicBeforeLogin.status, 200);
     assert.equal(publicBeforeLogin.headers.get('Access-Control-Allow-Origin'), Origin);
@@ -197,7 +204,7 @@ test('accepts an empty POST stream, rejects payloads and never forwards a body',
     return new Response(null, { status: 503 });
   });
   for (const [body, code] of [[new Uint8Array(), 503], ['x', 400], ['{}', 400]]) {
-    const req = new Request('https://example.invalid' + start, {
+    const req = new Request(legacyApi + start, {
       method: 'POST', headers: { Origin, 'Content-Length': '0' }, body,
     });
     assert.equal((await edge.fetch(req, env)).status, code);
@@ -214,4 +221,56 @@ test('never forwards notification operations through the public edge', async () 
     }
   }
   assert.equal(calls, 0);
+});
+
+test('only the configured HTTPS hosts reach the binding', async () => {
+  let calls = 0;
+  for (const host of [customApi + '.example', customApi + ':8443', 'http://it-notifier-api.degsterin.com']) {
+    for (const [path, method] of [[snap, 'GET'], [start, 'POST']]) {
+      const response = await edge.fetch(new Request(host + path, { method, headers: { Origin } }), local(() => calls++));
+      assert.equal(response.status, 404);
+    }
+  }
+  assert.equal(calls, 0);
+});
+
+test('custom API keeps both exact PWA origins for reads and forwards no credentials', async () => {
+  for (const source of [customOrigin, Origin]) {
+    const response = await edge.fetch(new Request(customApi + '/health/live', {
+      headers:{ Origin:source, Authorization, Cookie:'private' },
+    }),local((url,init) => {
+      assert.equal(url,'http://localhost/health/live');
+      assert.deepEqual(init.headers,{Origin:source});
+      return Response.json({status:'live'});
+    }));
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'),source);
+    assert.equal(response.headers.get('Vary'),'Origin');
+    assert.equal(response.headers.get('Access-Control-Allow-Credentials'),null);
+  }
+});
+
+test('custom API denies lookalikes, authentication, private device and incident routes before the VPC', async () => {
+  let calls = 0;
+  const env = local(() => calls++);
+  for (const source of [customOrigin+'.example',customOrigin+':8443','http://it-notifier.degsterin.com',
+    'https://degsterin.com','null','']) {
+    const res = await edge.fetch(new Request(customApi+snap,{headers:{Origin:source}}),env);
+    assert.equal(res.status,403);
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'),null);
+  }
+  for (const source of [Origin,customOrigin]) {
+    for (const path of [start, '/api/v1/auth/device/poll','/api/v1/auth/logout','/api/v1/notifications/test',
+      '/api/v1/notifications/register','/api/v1/incidents','/health/ready']) {
+      for (const method of ['GET','POST','OPTIONS']) {
+        const res = await edge.fetch(new Request(customApi+path,{method,headers:{Origin:source}}),env);
+        assert.equal(res.status,404);
+      }
+    }
+  }
+  const preflight = await edge.fetch(new Request(customApi+snap,{method:'OPTIONS',
+    headers:{Origin:customOrigin,'Access-Control-Request-Method':'GET'}}),env);
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),customOrigin);
+  assert.equal(calls,0);
 });

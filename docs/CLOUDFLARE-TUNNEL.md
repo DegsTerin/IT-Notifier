@@ -2,11 +2,13 @@
 
 The [GitHub Pages PWA](https://degsterin.github.io/IT-Notifier/) checks the running Fastify API through a persistent, remotely managed Cloudflare Tunnel. The public HTTPS address belongs to a Cloudflare Worker. It stays the same when the connector restarts. There is no public hostname on the tunnel itself.
 
+**[CREATED]** Follow the [custom domain runbook](CUSTOM-DOMAINS.md) before deploying this checkout. The Worker configuration requests `it-notifier-api.degsterin.com`. GitHub Pages will serve `it-notifier.degsterin.com` after separate activation. The existing addresses below describe the pre-change installation.
+
 ## MVP-02 private ingress and restricted edge
 
 The deployed [edge module](../ops/cloudflare/worker/index.js) supports the [restricted routes with V2 snapshots](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md). **Do not deploy this checkout as a routine connector restart.** The Tunnel and its private VPC destination are unchanged. Fastify holds the OAuth client ID privately and checks the GitHub user ID before issuing a session.
 
-The Cloudflare Worker alone emits public CORS for `https://degsterin.github.io`. OPTIONS validates the exact route, method and requested headers locally. Only Authorization and Content-Type are permitted for preflight. No credentialed CORS, wildcard, caller cookies, query strings, arbitrary destinations or readiness routes. Fastify checks the origin on authentication routes and validates the handles for polling and logout. The internal liveness-only launcher in this tree no longer emits CORS.
+The Cloudflare Worker alone emits public CORS. The original origin is `https://degsterin.github.io`. The revised bridge and Worker also accept `https://it-notifier.degsterin.com` for the two public GETs. The custom API host permits only those reads and their preflights. OPTIONS validates the exact route, method and requested headers locally. Only Authorization and Content-Type are permitted for preflight. No credentialed CORS, wildcard, caller cookies, query strings, arbitrary destinations or readiness routes. Fastify checks the origin on authentication routes and validates the handles for polling and logout. The internal liveness-only launcher in this tree no longer emits CORS.
 
 The edge forwards GET liveness and public snapshot reads plus POST start, poll and logout to fixed paths through the existing API binding. It rejects redirects, bounds the private request at 4.2 seconds, counts streamed response bytes and returns only the expected fields. Limits are 256 bytes for liveness, 1 KiB for auth and 16 KiB for the snapshot. The public response is never cached.
 
@@ -146,14 +148,13 @@ npm ci --ignore-scripts
 if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
 cf deploy --dry-run --no-provision
 if ($LASTEXITCODE -ne 0) { throw 'Check the Worker build and binding' }
-cf deploy --no-provision
 ```
 
-Pause after the dry run and check for a single `API` VPC Service binding before the live deployment. For a new account the interactive CLI may require a workers.dev subdomain. This installation uses `degsterin`. Allow time for DNS and TLS provisioning. Verify HTTPS without disabling certificate checks. Worker deployment is separate from GitHub Pages deployment.
+Pause after the dry run and check for a single `API` VPC Service binding. Only after approval for the new domain and live deployment, run `cf deploy --no-provision` in the same session. For a new account the interactive CLI may require a workers.dev subdomain. This installation uses `degsterin`. Allow time for DNS and TLS provisioning. Verify HTTPS without disabling certificate checks. Worker deployment is separate from GitHub Pages deployment.
 
 ### 4. Configure GitHub Pages
 
-In **Settings / Secrets and variables / Actions / Variables**, set the repository variable `VITE_API_BASE_URL` to `https://it-notifier-api.degsterin.workers.dev` without a path. The value is public. The [PWA client](../web/ITNotifier.Web/src/services/use-api-liveness.ts) allows that exact origin with an optional trailing slash.
+For the original installation, in **Settings / Secrets and variables / Actions / Variables**, set the repository variable `VITE_API_BASE_URL` to `https://it-notifier-api.degsterin.workers.dev` without a path. The value is public. The [liveness client](../web/ITNotifier.Web/src/services/monitoring-client.ts) accepts that origin or `https://it-notifier-api.degsterin.com` with an optional trailing slash. Follow the [activation order](CUSTOM-DOMAINS.md#activation-after-approval) before switching.
 
 The [Pages workflow](../.github/workflows/deploy-pwa.yml) embeds the value at build time. Use a reviewed pull request for client changes. Deploy from `main` after required checks. For a variable-only correction, rerun the workflow from `main`. Changing a Worker hostname requires a matching client allow-list and variable update. Restarting the tunnel requires neither a new URL nor a Pages deployment.
 

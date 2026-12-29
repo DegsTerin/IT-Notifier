@@ -2,8 +2,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-export default defineConfig(({ mode }) => ({
-  base: mode === 'production' ? '/IT-Notifier/' : '/',
+// One portable Pages artefact for both the project URL and the custom host.
+// Keep the isolated preview on its established path and port.
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === 'build' ? './' : isPreview ? '/IT-Notifier/' : '/',
   plugins: [
     react(),
     VitePWA({
@@ -15,32 +17,32 @@ export default defineConfig(({ mode }) => ({
         short_name: 'IT-Notifier',
         description: 'Monitor service health and alerts.',
         lang: 'en-GB',
-        start_url: '/IT-Notifier/',
-        scope: '/IT-Notifier/',
+        start_url: './',
+        scope: './',
         display: 'standalone',
         background_color: '#10283b',
         theme_color: '#10283b',
         icons: [
           {
-            src: '/IT-Notifier/pwa-192x192.png',
+            src: './pwa-192x192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/IT-Notifier/pwa-512x512.png',
+            src: './pwa-512x512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/IT-Notifier/pwa-maskable-512x512.png',
+            src: './pwa-maskable-512x512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
           },
           {
-            src: '/IT-Notifier/favicon.svg',
+            src: './favicon.svg',
             sizes: 'any',
             type: 'image/svg+xml',
             purpose: 'any',

@@ -41,11 +41,11 @@ npm run preview
 
 ## GitHub Pages
 
-The Pages workflow builds this project and deploys the `dist/` directory. The production base path is:
+The Pages workflow builds this project and deploys the `dist/` directory. The current published address is
 
 `https://degsterin.github.io/IT-Notifier/`
 
-The workflow validates pull requests and deploys after changes reach `main`.
+The workflow validates pull requests and deploys after changes reach `main`. **[CREATED]** The same build supports the [custom domain](../../docs/CUSTOM-DOMAINS.md) at `https://it-notifier.degsterin.com/`. Keep asset URLs, the manifest and the Service Worker scope relative. Preview defaults to `/IT-Notifier/`. Use `npm run preview -- --base /` to check the root.
 
 ## Local MVP-02
 
@@ -57,7 +57,7 @@ The [monitoring contract](docs/MONITORING_CONTRACT.md) covers 13 rows in four en
 
 ## Backend configuration
 
-Set the repository Actions variable `VITE_API_BASE_URL` to `https://it-notifier-api.degsterin.workers.dev`. The liveness check accepts that exact origin with an optional trailing slash. A change of origin requires a matching change to `src/services/use-api-liveness.ts` and a new Pages build. Restarting the Cloudflare Tunnel connector requires neither. See the [runbook](../../docs/CLOUDFLARE-TUNNEL.md).
+Set the repository Actions variable `VITE_API_BASE_URL` to `https://it-notifier-api.degsterin.workers.dev`. After the custom API passes its checks, switch to `https://it-notifier-api.degsterin.com` and rebuild Pages. The liveness check in `src/services/monitoring-client.ts` accepts either exact origin with an optional trailing slash. A connector restart keeps both settings unchanged. See the [runbook](../../docs/CLOUDFLARE-TUNNEL.md).
 
 The PWA requests `GET /health/live` on opening, on returning to the page and every 15 seconds while visible. The refresh button repeats the check. Only HTTP 200 with a JSON status of `live` indicates availability. A five-second timeout, a redirect or an invalid response makes the API unavailable. A missing or invalid origin leaves the indicator unconfigured.
 
@@ -67,9 +67,7 @@ The public route must contain no private data. CORS limits browser access and do
 
 Vite embeds this value into the public frontend bundle. It must contain only the API base URL. Never place credentials, API tokens, private keys or other secrets in `VITE_*` variables.
 
-The Cloudflare Worker alone emits public CORS for the exact origin below.
-
-`https://degsterin.github.io`
+The Cloudflare Worker alone emits public CORS for the exact Pages origin `https://degsterin.github.io` and, after activation, `https://it-notifier.degsterin.com` for the two public reads.
 
 The PWA must present a clear disconnected or stale state when the API cannot be reached. Offline caching covers static application assets; it does not make live monitoring data available offline.
 
