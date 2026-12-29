@@ -20,6 +20,8 @@ For local checks, current access rules and outstanding risks, see the [repositor
 **Repository:** https://github.com/DegsTerin/IT-Notifier  
 **Published PWA:** https://degsterin.github.io/IT-Notifier/
 
+**[PENDING]** The [custom domain rollout](docs/CUSTOM-DOMAINS.md) targets `https://it-notifier.degsterin.com/` and the read-only Worker at `https://it-notifier-api.degsterin.com`.
+
 ![IT-Notifier dashboard](docs/assets/IT-Notifier.png)
 
 ## Contents
@@ -310,7 +312,7 @@ The active frontend is in `web/ITNotifier.Web/`.
 - vite-plugin-pwa for manifest and Service Worker generation.
 - Workbox precaching for application assets.
 - Responsive layout for desktop and mobile browsers.
-- GitHub Pages base path: `/IT-Notifier/`.
+- Relative production assets support the GitHub Pages project path `/IT-Notifier/` and the custom domain root `/`.
 - Public API configuration through `VITE_API_BASE_URL`.
 
 The current PWA shell can be installed as a web app. The iPhone 12 Home Screen installation and app icon have been manually checked. This does not prove that backend data, Web Push or background monitoring are operational.
@@ -435,7 +437,7 @@ The production site is hosted at:
 
 `https://degsterin.github.io/IT-Notifier/`
 
-Set the Actions repository variable `VITE_API_BASE_URL` to `https://it-notifier-api.degsterin.workers.dev`. Vite embeds it at build time. Redeploy Pages for an origin change. Keep credentials out of public builds.
+Keep the Actions repository variable `VITE_API_BASE_URL` at `https://it-notifier-api.degsterin.workers.dev` until the [new API passes its checks](docs/CUSTOM-DOMAINS.md). Vite embeds it at build time. Redeploy Pages for an origin change. Keep credentials out of public builds.
 
 ## 15. Repository structure
 

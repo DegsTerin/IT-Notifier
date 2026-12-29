@@ -1,7 +1,8 @@
 import { createServer } from 'node:http';
 
 // The Tunnel reaches only this loopback ingress. The Worker owns public CORS.
-const origin = 'https://degsterin.github.io';
+const pages = 'https://degsterin.github.io';
+const customPages = 'https://it-notifier.degsterin.com';
 const routes = new Map([
   ['/health/live', 'GET'],
   ['/api/v1/monitoring/snapshot', 'GET'],
@@ -16,7 +17,8 @@ export async function relay(req, res) {
   const end = status => res.writeHead(status, { 'Cache-Control': 'no-store' }).end();
   const path = req.url;
   if (!routes.has(path) || req.method !== routes.get(path)) return end(404);
-  if (req.headers.origin !== origin) return end(403);
+  const origin = req.headers.origin;
+  if (origin !== pages && !(origin === customPages && req.method === 'GET')) return end(403);
   if (req.headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) !== 0) return end(400);
   if (performance.now() - start >= 60000) { start = performance.now(); requests = 0; }
   if (++requests > 240) return end(429);

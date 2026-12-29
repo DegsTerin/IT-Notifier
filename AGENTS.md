@@ -149,6 +149,8 @@ Responsibilities:
 
 The edge for `https://degsterin.github.io/IT-Notifier/` supports five allow-listed [REST routes](web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) including `GET /health/live` from `https://it-notifier-api.degsterin.workers.dev`. The public Cloudflare Worker uses its private `API` binding to reach the `it-notifier-api` VPC Service through the managed Cloudflare Tunnel `it-notifier`. Keep the connector and Fastify listener in the same Linux network namespace. The allow-listed ingress binds only to `127.0.0.1:41827` and forwards fixed paths to Fastify on loopback port 41828. See docs/OPERATIONS.md for the installed state.
 
+**[CREATED]** The [custom domain configuration](docs/CUSTOM-DOMAINS.md) targets `https://it-notifier.degsterin.com/` for Pages and `https://it-notifier-api.degsterin.com` for the public Worker. **[PENDING]** Verify DNS, HTTPS, the installed bridge and both deployments before treating the new addresses as live. Keep the Pages build portable between the project path and root.
+
 Keep the named tunnel private. Do not add public hostname routes, inbound port forwarding or wildcard proxies. Use the `cf` CLI for administration and keep connector tokens outside the repository. Restarting the connector leaves the Worker URL unchanged. Follow [the runbook](docs/CLOUDFLARE-TUNNEL.md) for deployment and recovery.
 
 The health response establishes API process liveness only. Readiness, databases, monitoring systems, exporters and administrative endpoints stay private. CORS cannot authenticate users.
@@ -163,7 +165,7 @@ The health response establishes API process liveness only. Readiness, databases,
 - Use a Transactional Outbox for notification delivery.
 - Keep credentials on the Linux server.
 - `VITE_*` values are public and must not contain secrets.
-- Restrict CORS to `https://degsterin.github.io`.
+- Allow the exact `https://degsterin.github.io` origin. Limit the new origin `https://it-notifier.degsterin.com` and the new API host to liveness and public V2 reads plus their edge preflights. Keep legacy POSTs on the original host and origin only.
 - Preserve access controls for administrative services. Keep the PWA free of account prompts and sessions. [CREATED] Single-user push management runs only in the isolated development composition described in [the notification runbook](docs/NOTIFICATIONS.md#7-development-and-device-checks). Keep it off the public edge.
 - Use WebSocket for live updates and REST snapshots as the reconnect recovery path.
 

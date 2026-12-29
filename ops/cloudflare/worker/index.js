@@ -1,5 +1,8 @@
 import { projectSnapshot, readJson } from './snapshot.js';
 const pages = 'https://degsterin.github.io';
+const customPages = 'https://it-notifier.degsterin.com';
+const customApi = 'https://it-notifier-api.degsterin.com';
+const legacyApi = 'https://it-notifier-api.degsterin.workers.dev';
 const routes = new Map([
   ['/health/live', 'GET'],
   ['/api/v1/monitoring/snapshot', 'GET'],
@@ -37,8 +40,12 @@ export default {
     const denied = status => Response.json({ error: 'request-failed' }, { status, headers });
     if (!method || url.href !== url.origin + path ||
         (request.method !== method && request.method !== 'OPTIONS')) return empty(404);
-    if (request.headers.get('Origin') !== pages) return empty(403);
-    headers['Access-Control-Allow-Origin'] = pages;
+    // The new domain only serves the two public reads. Preserve the old
+    // authentication surface on the existing host for legacy callers.
+    if (url.origin !== legacyApi && !(url.origin === customApi && method === 'GET')) return empty(404);
+    const origin = request.headers.get('Origin');
+    if (origin !== pages && !(origin === customPages && method === 'GET')) return empty(403);
+    headers['Access-Control-Allow-Origin'] = origin;
     if (request.method === 'OPTIONS') {
       const names = request.headers.get('Access-Control-Request-Headers');
       if (request.headers.get('Access-Control-Request-Method') !== method ||
@@ -69,7 +76,7 @@ export default {
         void reader.cancel().catch(() => {});
       }
     }
-    const upstream = { Origin: pages };
+    const upstream = { Origin: origin };
     // PUBLIC: /api/v1/monitoring/snapshot does not require Bearer token
     const isPublicSnapshot = path === '/api/v1/monitoring/snapshot' && method === 'GET';
     if (!isPublicSnapshot && path !== '/health/live' && !path.endsWith('/device/start')) {

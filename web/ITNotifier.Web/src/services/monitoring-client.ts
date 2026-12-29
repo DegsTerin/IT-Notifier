@@ -2,6 +2,12 @@ import { projectSnapshot, readJson } from '../../../../ops/cloudflare/worker/sna
 import type { MonitoringSnapshot } from '../types/monitoring';
 
 export const workerOrigin = 'https://it-notifier-api.degsterin.workers.dev';
+export const customWorkerOrigin = 'https://it-notifier-api.degsterin.com';
+
+export function livenessEndpoint(base: string) {
+  const origin = [workerOrigin, customWorkerOrigin].find(url => base === url || base === url + '/');
+  return origin ? origin + '/health/live' : null;
+}
 
 function snapshotEndpoint(base: string) {
   try {
