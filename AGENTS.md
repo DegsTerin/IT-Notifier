@@ -65,7 +65,7 @@ The PWA must preserve the existing user workflows where supported by web platfor
 
 - Overall states: Healthy, Warning, Critical and Unknown.
 - Separate Prometheus and Grafana source health.
-- Existing environments and service availability.
+- Existing environments and service availability. Keep the [PWA dashboard](web/ITNotifier.Web/README.md#dashboard) service rows compact. Modern is the default. Honour saved layout choices. Use shared navigation and environment cards. Classic expands host details by default. Modern and Focus reveal them on request. Focus prioritises alerts above the inventory. Keep inconclusive checks distinct from confirmed failures and label retained evidence when updates stop. Keep direct coverage separate from availability in all three layouts. Dashboard lists show up to four records before scrolling.
 - Active alerts, source context, severity and incident history.
 - Initial source baseline, cross-source deduplication, severity escalation and recovery.
 - Last-known state preservation when a source is unavailable.
@@ -73,6 +73,10 @@ The PWA must preserve the existing user workflows where supported by web platfor
 - Equivalent theme and notification preferences where supported by the PWA.
 
 Do not claim native Windows tray, hide-to-tray or arbitrary background audio parity. These were WPF capabilities and are not requirements for the PWA-only product.
+
+**[VALIDATED]** The PWA requests the Pulse icon and badge for [system notifications](docs/NOTIFICATIONS.md#notification-icons). Keep operational messages generic. Reserve product-specific notification icons for authorised views or explicitly initiated tests, subject to asset review.
+
+**[VALIDATED]** The local [device setup reminder](docs/NOTIFICATIONS.md#device-setup-on-opening) checks installation, browser permission and the foreground alert preference on each opening. Keep installation and permission prompts user-initiated. Private Web Push registration remains a separate action.
 
 ## 2.2. Scope boundary
 
@@ -179,7 +183,7 @@ Private IP addresses are intentionally omitted from this document to avoid publi
 
 ## 4.1. Physical Windows host
 
-- Lab laptop running Windows 11 Enterprise.
+- Lab laptop running Windows 11 Enterprise. The PWA uses the display names **Windows Server 2025** and **Microsoft SQL Server 2025**. Preserve V2 identities, the actual host inventory and the Windows Exporter selectors when changing presentation labels.
 - Observed CPU: Intel Core i5-10300H, 4 cores / 8 threads.
 - 16 GB RAM and a 1 TB SSD.
 - The laptop's commercial model is omitted from this public documentation; hardware details are retained only as sizing references.
@@ -223,6 +227,7 @@ Private IP addresses are intentionally omitted from this document to avoid publi
 - Node Exporter installed through the Ansible `node_exporter` role.
 - Node Exporter listens on port 9100.
 - VM connected to an internal Hyper-V network.
+- **[CAUTION]** The owner keeps this VM off to conserve physical memory. Leave it off unless the owner explicitly requests a start. Do not infer database failure from the missing scrapes.
 - WSL2-to-VM communication uses Windows `netsh interface portproxy` forwarding. Observed ports: 2222 for SSH and 9100 for metrics.
 - In the Ansible inventory, the remote host uses the alias `lab-ubuntu-srv01` and SSH port 2222.
 
@@ -1001,6 +1006,10 @@ The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring plat
 - [ ] Authentication and authorisation.
 - [ ] WebSocket updates.
 - [ ] Push subscription and dispatch.
+
+**[VALIDATED]** Keep public V2 status changes, logs and notification references in page memory only. Preserve non-sensitive preferences independently. Only the [loopback status preview](web/ITNotifier.Web/README.md#live-status-preview) may persist its experimental V2 journal. Keep private history, device management and delivery off the public edge.
+
+**[PENDING]** The target public portfolio view is aggregate-only. Operational history belongs in PostgreSQL and will require a private API restricted to authorised devices. Retain V2 compatibility during the transition.
 
 ## 13.3. Backend
 

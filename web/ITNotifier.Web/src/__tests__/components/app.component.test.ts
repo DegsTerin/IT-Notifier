@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from '../../App';
+import { displayLabel } from '../../config/monitored-environments';
 import example from '../../../docs/monitoring-snapshot.example.json';
 import type { MonitoringSnapshot } from '../../types/monitoring';
 
@@ -64,6 +65,265 @@ describe('App component', () => {
     expect(document.documentElement.dataset.theme).not.toBe('system');
   });
 
+  it('ignores persisted preview records on a public page and retains non-sensitive preferences', async () => {
+    const origin = 'https://it-notifier.degsterin.com';
+    vi.stubGlobal('location',{origin,href:origin+'/',hash:''});
+    localStorage.setItem('it-notifier-layout','focus');
+    const at = Date.now()-1000;
+    const check = {name:'Seeded',host:'Test',status:'DOWN',key:'test/check',detail:'Direct'};
+    const entry = {...check,at};
+    const seed = JSON.stringify({at,generatedAt:at,checks:[check],active:[entry],history:[entry],log:[]});
+    localStorage.setItem('it-notifier-status-v1',seed);
+    localStorage.setItem('it-notifier-status-notices-v1',JSON.stringify([at+'/test/check']));
+    const first = render(createElement(App));
+    await screen.findByText(/Prometheus Available/);
+    expect(first.container).not.toHaveTextContent('Seeded');
+    fireEvent.click(screen.getByRole('button',{name:'Logs'}));
+    expect(await screen.findByText('Collection log')).toBeVisible();
+    expect(localStorage.getItem('it-notifier-status-v1')).toBe(seed);
+    expect(localStorage.getItem('it-notifier-status-notices-v1')).toBe(JSON.stringify([at+'/test/check']));
+    first.unmount();
+    mockFetch.mockRejectedValue(new Error('Offline'));
+    const second = render(createElement(App));
+    await screen.findByText('Snapshot unavailable.');
+    expect(second.container.querySelector('[data-layout="focus"]')).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'Logs'}));
+    expect(screen.queryByText('Collection log')).toBeNull();
+    expect(second.container).not.toHaveTextContent('Seeded');
+  });
+
+  it('defaults to Modern and saves explicit choices independently of theme and alerts', async () => {
+    localStorage.setItem('it-notifier-theme', 'dark');
+    localStorage.setItem('it-notifier-sound', 'on');
+    let view = render(createElement(App));
+    await screen.findByText(/Prometheus Available/);
+    expect(view.container.querySelector('[data-layout="modern"]')).toBeVisible();
+    expect(view.container.querySelectorAll('.metric-ring')).toHaveLength(4);
+    for (const choice of ['Classic','Focus','Modern']) {
+      fireEvent.click(screen.getByRole('button', { name:'Preferences' }));
+      const calls = mockFetch.mock.calls.length;
+      fireEvent.click(screen.getByRole('radio', { name:choice }));
+      expect(screen.getByRole('radio', { name:choice })).toBeChecked();
+      expect(mockFetch.mock.calls).toHaveLength(calls);
+      expect(localStorage.getItem('it-notifier-layout')).toBe(choice.toLowerCase());
+      expect(localStorage.getItem('it-notifier-theme')).toBe('dark');
+      expect(localStorage.getItem('it-notifier-sound')).toBe('on');
+      view.unmount();
+      view = render(createElement(App));
+      await screen.findByText(/Prometheus Available/);
+      expect(view.container.querySelector('.application-shell')).toHaveAttribute('data-layout',choice.toLowerCase());
+      expect(view.container.querySelector('.toolbar-inner > .navigation')).toBeInTheDocument();
+      expect(view.container.querySelectorAll('.environment-details[open]')).toHaveLength(choice==='Classic'?4:0);
+    }
+  });
+
+  describe.each(['modern', 'classic', 'focus'])('%s active evidence', layout => {
+    const hyperv = example.environments.find(env => env.id === 'ubuntu-hyperv')!.monitorHost;
+    const wsl = example.environments.find(env => env.id === 'ubuntu-wsl2')!.monitorHost;
+    const rows = (list: 'Alerts' | 'Incidents') =>
+      Array.from(screen.getByRole('list', {name:list}).children);
+    const exporter = (host: string) => rows('Alerts').find(item =>
+      item.textContent?.includes(host) && item.textContent.includes('Linux Exporter'))!;
+    const statuses = (list: 'Alerts' | 'Incidents') =>
+      rows(list).map(item => item.querySelector('.status-badge')!.textContent);
+
+    beforeEach(() => {
+      localStorage.setItem('it-notifier-layout', layout);
+      vi.useFakeTimers();
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    async function poll(state: 'UP' | 'DOWN' | 'DEGRADED' | 'UNKNOWN' | 'STALE' | 'OUTAGE' | 'EXPIRED',
+      otherDown = false) {
+      const first = !mockFetch.mock.calls.length;
+      const time = Date.now() + (first ? 0 : 15000);
+      const stamp = new Date(time).toISOString();
+      const source = state === 'OUTAGE' ? 'UNAVAILABLE' : state === 'EXPIRED' ? 'UNKNOWN' : 'AVAILABLE';
+      const data: MonitoringSnapshot = await monitoringResponse(source, stamp).json();
+      if (source === 'AVAILABLE') {
+        for (const env of data.environments) {
+          const service = env.services.find(row => row.id === 'node-exporter');
+          if (!service || (env.monitorHost !== hyperv && !otherDown)) continue;
+          const status = env.monitorHost === hyperv ? state : 'DOWN';
+          if (status === 'UNKNOWN' || status === 'STALE') {
+            Object.assign(service, { status:'UNKNOWN', isAvailable:false,
+              freshness:status === 'STALE' ? 'STALE' : 'MISSING',
+              errorCode:status === 'STALE' ? 'SIGNAL_STALE' : 'TARGET_MISSING',
+              observedAt:status === 'STALE' ? new Date(time-80000).toISOString() : null,
+              lastKnownStatus:status === 'STALE' ? 'DOWN' : null });
+          } else {
+            Object.assign(service, {status,lastKnownStatus:status,errorCode:status === 'DOWN' ? 'SCRAPE_FAILED' : null});
+          }
+          env.healthyTargetCount = env.services.filter(row => row.status === 'UP').length;
+        }
+      }
+      mockFetch.mockResolvedValueOnce(Response.json(data));
+      await act(async () => {
+        if (first) render(createElement(App));
+        else await vi.advanceTimersByTimeAsync(15000);
+      });
+      expect(screen.getByRole('status',{name:'Prometheus monitoring'})).toHaveTextContent(
+        source === 'AVAILABLE' ? 'Prometheus Available' : source === 'UNAVAILABLE' ? 'Prometheus Unavailable' : 'Prometheus Unknown');
+      return stamp;
+    }
+
+    it.each(['UNKNOWN','STALE'] as const)('isolates %s evidence from the other Linux Exporter in a fresh snapshot', async loss => {
+      await poll('UP');
+      const opened = await poll('DOWN',true);
+      expect(statuses('Alerts')).toEqual(['DOWN','DOWN']);
+      await poll(loss,true);
+      expect(screen.queryByText(/Updates unavailable/)).toBeNull();
+      const affected = exporter(hyperv);
+      expect(affected.querySelector('.status-badge')).toHaveTextContent(/^Last DOWN$/);
+      expect(affected.querySelector('.status-badge')).toHaveClass('unknown');
+      expect(affected.querySelector('time')).toHaveAttribute('datetime',opened);
+      expect(affected).toHaveTextContent('Awaiting fresh evidence');
+      expect(exporter(wsl).querySelector('.status-badge')).toHaveTextContent(/^DOWN$/);
+      expect(exporter(wsl).querySelector('.status-badge')).toHaveClass('critical');
+      expect(statuses('Incidents')).toEqual(['DOWN','DOWN']);
+      await poll('DOWN',true);
+      expect(statuses('Alerts')).toEqual(['DOWN','DOWN']);
+      expect(exporter(hyperv).querySelector('time')).toHaveAttribute('datetime',opened);
+      expect(statuses('Incidents')).toEqual(['DOWN','DOWN']);
+    });
+
+    it.each(['DOWN','DEGRADED'] as const)('retains the first %s observation until confirmed recovery', async state => {
+      const opened = await poll(state);
+      await poll('UNKNOWN');
+      expect(statuses('Alerts')).toEqual(['Last '+state]);
+      expect(exporter(hyperv).querySelector('time')).toHaveAttribute('datetime',opened);
+      expect(statuses('Incidents')).toEqual([state]);
+      await poll('UP');
+      expect(screen.queryByRole('list',{name:'Alerts'})).toBeNull();
+      expect(statuses('Incidents')).toEqual(['UP',state]);
+      expect(rows('Incidents')[1].querySelector('time')).toHaveAttribute('datetime',opened);
+    });
+
+    it('marks a retained alert as last known when the whole snapshot is unavailable', async () => {
+      const opened = await poll('DOWN');
+      mockFetch.mockRejectedValueOnce(new Error('Offline'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+      expect(screen.getByText('Snapshot unavailable.')).toBeVisible();
+      expect(statuses('Alerts')).toEqual(['Last DOWN']);
+      expect(exporter(hyperv).querySelector('time')).toHaveAttribute('datetime',opened);
+      expect(statuses('Incidents')).toEqual(['DOWN']);
+      expect(rows('Incidents')[0].querySelector('.status-badge')).toHaveClass('critical');
+    });
+
+    it('distinguishes a current source outage from a globally expired snapshot', async () => {
+      await poll('DOWN');
+      const outage = await poll('OUTAGE');
+      expect(statuses('Alerts').sort()).toEqual(['Last DOWN','UNAVAILABLE']);
+      expect(screen.queryByText(/Updates unavailable/)).toBeNull();
+      await poll('EXPIRED');
+      expect(screen.getAllByText(/Updates unavailable/)).toHaveLength(2);
+      expect(statuses('Alerts').sort()).toEqual(['Last DOWN','Last UNAVAILABLE']);
+      expect(statuses('Incidents')).toEqual(['UNAVAILABLE','DOWN']);
+      const source = rows('Alerts').find(item => item.textContent?.includes('Prometheus inventory'))!;
+      expect(source.querySelector('time')).toHaveAttribute('datetime',outage);
+      fireEvent.click(screen.getByRole('button',{name:/View alerts/}));
+      expect(screen.getByText('Last UNAVAILABLE')).toHaveClass('unknown');
+      expect(screen.getByText('Last DOWN')).toHaveClass('unknown');
+    });
+  });
+
+  it('prioritises Focus alerts, filters services and separates lost evidence from outages', async () => {
+    localStorage.setItem('it-notifier-layout', 'focus');
+    const now = Date.now();
+    const snapshot: MonitoringSnapshot = await monitoringResponse('AVAILABLE', new Date(now-15000).toISOString()).json();
+    const host = snapshot.environments[0];
+    const [linux, mysql] = host.services;
+    linux.status = linux.lastKnownStatus = 'DEGRADED';
+    mysql.status = mysql.lastKnownStatus = 'DOWN';
+    mysql.errorCode = 'SCRAPE_FAILED';
+    host.healthyTargetCount = 0;
+    mockFetch.mockResolvedValueOnce(Response.json(snapshot));
+    const {container} = render(createElement(App));
+    const list = await screen.findByRole('list', {name:'Alerts'});
+    const summaries = list.querySelectorAll('summary');
+    expect(summaries).toHaveLength(2);
+    expect(summaries[0]).toHaveTextContent('MySQL Exporter');
+    expect(summaries[0]).toHaveTextContent('First seen');
+    expect(summaries[1]).toHaveTextContent('Linux Exporter');
+    fireEvent.click(summaries[0]);
+    const details = list.querySelector('details[open]')!;
+    expect(details).toHaveTextContent('scrape failed');
+    expect(details).toHaveTextContent('DOWN · First observation');
+    expect(details).not.toHaveTextContent('DEGRADED');
+
+    const rows = () => container.querySelectorAll('.service-status-row');
+    fireEvent.click(screen.getByRole('button',{name:'Down or degraded 2'}));
+    expect(rows()).toHaveLength(2);
+    expect(container.querySelectorAll('.environment-card')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button',{name:'Unknown 3'}));
+    expect(rows()).toHaveLength(3);
+    expect(container.querySelectorAll('.service-status-row[data-coverage="INDIRECT"]')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button',{name:'All services 13'}));
+    expect(rows()).toHaveLength(13);
+    fireEvent.click(screen.getByRole('button',{name:'Unconfirmed'}));
+    const unknown = screen.getByRole('list',{name:'Unconfirmed'});
+    expect(unknown.children).toHaveLength(3);
+    expect(unknown).toHaveTextContent('Microsoft SQL Server 2025');
+    fireEvent.click(screen.getByRole('button',{name:'Alerts'}));
+    mockFetch.mockImplementation(async () => monitoringResponse('UNAVAILABLE', new Date(now).toISOString()));
+    fireEvent.click(screen.getByRole('button',{name:'Check API availability'}));
+    await screen.findByText(/Prometheus Unavailable/);
+    const updated = screen.getByRole('list',{name:'Alerts'});
+    await waitFor(() => expect(updated.querySelector('summary')).toHaveTextContent('Prometheus inventory'));
+    expect(updated).toHaveTextContent('Last DOWN');
+    expect(updated).toHaveTextContent('Awaiting fresh evidence');
+    expect(updated).toHaveTextContent('source unavailable');
+    expect(updated).not.toHaveTextContent('scrape failed');
+  });
+
+  it('falls back to Modern if a saved layout is unrecognised', async () => {
+    localStorage.setItem('it-notifier-layout', 'invalid');
+    const {container} = render(createElement(App));
+    await screen.findByText(/Prometheus Available/);
+    expect(container.querySelector('[data-layout="modern"]')).toBeVisible();
+  });
+
+  it('keeps the selected layout in memory if storage is unavailable', async () => {
+    const blocked = () => { throw new DOMException('Storage blocked', 'SecurityError'); };
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
+    render(createElement(App));
+    await screen.findByText(/Prometheus Available/);
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preferences' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Focus' }));
+    expect(screen.getByText(/This layout applies to this visit only/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
+    expect(document.querySelectorAll('.environment-details')).toHaveLength(4);
+  });
+
+  it.each(['modern','classic','focus'])('keeps every dashboard record accessible in %s', async layout => {
+    vi.stubGlobal('location',{origin:'http://127.0.0.1:4175',href:'http://127.0.0.1:4175/',hash:''});
+    const at = Date.now()-10000;
+    localStorage.setItem('it-notifier-layout', layout);
+    const checks = Array.from({length:8}, (_,i) => ({
+      name:'Service '+i, key:'test/check-'+i, host:'Test', status:'DOWN', detail:'Direct',
+    }));
+    const history = checks.map((row,i)=>({...row,at:at-i*1000}));
+    const log = history.map(({at})=>({at,sequence:at,unknown:0,summary:'8 down',records:['Example check']}));
+    localStorage.setItem('it-notifier-status-v1',JSON.stringify({at,generatedAt:at,checks,history,active:history,log}));
+    localStorage.setItem('it-notifier-status-notices-v1',JSON.stringify(
+      history.slice(0,6).map(row=>row.at+'/'+row.key)));
+    mockFetch.mockRejectedValue(new Error('Offline'));
+    render(createElement(App));
+    await screen.findByText('Snapshot unavailable.');
+    for (const name of ['Alerts','Incidents','Notifications','Logs','Latest checks']) {
+      fireEvent.click(screen.getByRole('button',{name}));
+      const list = screen.getByRole('list',{name});
+      expect(list).toHaveAttribute('tabindex','0');
+      expect(list.children).toHaveLength(name === 'Notifications' ? 6 : 8);
+      if (name==='Logs') {
+        fireEvent.click(list.querySelector('summary')!);
+        expect(list.querySelector('details')).toHaveAttribute('open');
+        expect(list).toHaveTextContent('Example check');
+      }
+    }
+  });
+
   it('renders page heading', async () => {
     render(createElement(App));
     await screen.findByRole('heading', { level: 1, name: 'Infrastructure overview' });
@@ -79,7 +339,7 @@ describe('App component', () => {
     render(createElement(App));
     const footer = screen.getByRole('contentinfo');
     expect(footer).toHaveTextContent('READ-ONLY MONITORING');
-    expect(footer).toHaveTextContent('Status changes in this window only.');
+    expect(footer).toHaveTextContent('Status history until this page reloads.');
   });
 
   it('does not display a login prompt or GitHub sign-in UI', async () => {
@@ -125,7 +385,7 @@ describe('App component', () => {
     const envNames = [
       'Hyper-V',
       'WSL 2',
-      'Windows 11 Enterprise',
+      'Windows Server 2025',
       'Docker'
     ];
     for (const name of envNames) {
@@ -150,14 +410,48 @@ describe('App component', () => {
     // 'Linux Exporter' appears in two environments
     expect(screen.getAllByText('Linux Exporter')).toHaveLength(2);
     const serviceNames = [
-      'MySQL', 'MySQL Exporter',
+      'MySQL Community Server', 'MySQL Exporter',
       'Grafana API', 'PostgreSQL', 'PostgreSQL Exporter', 'Prometheus API',
-      'Microsoft SQL Server', 'Windows Exporter',
-      'Docker Engine Metrics', 'MongoDB Exporter', 'MongoDB',
+      'Microsoft SQL Server 2025', 'Windows Exporter',
+      'Docker Engine Metrics', 'MongoDB Exporter', 'MongoDB Community Server',
     ];
     for (const name of serviceNames) {
       expect(screen.getByText(name)).toBeInTheDocument();
     }
+  });
+
+  it.each([
+    ['MySQL', 'MySQL Community Server'],
+    ['PostgreSQL', 'PostgreSQL'],
+    ['MongoDB', 'MongoDB Community Server'],
+    ['Microsoft SQL Server', 'Microsoft SQL Server 2025'],
+  ])('shows the current %s label once in saved log records and preserves exporter names', (name, label) => {
+    const record = 'Host · ' + name + ' · UNKNOWN';
+    const formatted = 'Host · ' + label + ' · UNKNOWN';
+    expect(displayLabel(record)).toBe(formatted);
+    expect(displayLabel(formatted)).toBe(formatted);
+    expect(displayLabel(name + ' Exporter')).toBe(name + ' Exporter');
+  });
+
+  it('shortens the previous SQL Server label in saved records', () => {
+    const record = 'Host · Microsoft SQL Server 2025 Standard Developer Edition (17.0.0.0) · UNKNOWN';
+    expect(displayLabel(record)).toBe('Host · Microsoft SQL Server 2025 · UNKNOWN');
+    expect(displayLabel('Microsoft SQL Server 2022')).toBe('Microsoft SQL Server 2022');
+  });
+
+  it('uses the Windows display names with the original V2 snapshot and saved records', async () => {
+    const {container} = render(createElement(App));
+    await screen.findByText(/Prometheus Available/);
+    const card = container.querySelector('[data-environment-id="windows-notebook"]')!;
+    expect(card).toHaveTextContent('Windows Server 2025');
+    expect(card.querySelector('[data-service-id="mssql-server"]')).toHaveTextContent('Microsoft SQL Server 2025');
+    fireEvent.click(screen.getByRole('button',{name:/View alerts/}));
+    await screen.findByText('Microsoft SQL Server 2025');
+    fireEvent.change(screen.getByRole('searchbox'),{target:{value:'Server 2025'}});
+    expect(screen.getByText('Windows Exporter')).toBeInTheDocument();
+    expect(screen.getByText('Microsoft SQL Server 2025')).toBeInTheDocument();
+    expect(screen.queryByText('Windows 11 - Notebook')).not.toBeInTheDocument();
+    expect(screen.queryByText('Microsoft SQL Server 2025 2025')).not.toBeInTheDocument();
   });
 
   it('handles API failure without exposing private information', async () => {
@@ -185,7 +479,7 @@ describe('App component', () => {
     expect(header).toContainElement(status);
     expect(status).toHaveAttribute('aria-live', 'polite');
     await waitFor(() => expect(status).toHaveTextContent(`Prometheus ${label}`));
-    expect(status).toHaveTextContent(`\u00b7 Checked ${new Date(checkedAt).toLocaleTimeString()}`);
+    expect(status).toHaveTextContent(`Checked ${new Date(checkedAt).toLocaleTimeString()}`);
     expect(status.querySelector('time')).toHaveAttribute('datetime', checkedAt);
     expect(screen.queryByText(/Loading monitoring data/)).not.toBeInTheDocument();
     expect(screen.queryByText('Service monitoring')).not.toBeInTheDocument();
@@ -271,17 +565,40 @@ describe('App component', () => {
   });
 
   it('renders four environment cards with status badges', async () => {
+    localStorage.setItem('it-notifier-layout', 'modern');
     render(createElement(App));
     await screen.findByRole('heading', { level: 1, name: 'Infrastructure overview' });
     await waitFor(() => expect(mockFetch).toHaveBeenCalled());
-    // Each environment card displays its unique tag
-    const tags = ['HYPER-V / LINUX VM', 'METRICS / ALERTING', 'WINDOWS HOST', 'DOCKER ENGINE'];
-    for (const tag of tags) {
-      expect(screen.getByText(tag)).toBeInTheDocument();
+    const cards = document.querySelectorAll('.environment-card');
+    expect(cards).toHaveLength(4);
+    for (const card of cards) {
+      const summary = card.querySelector('summary')!;
+      const details = card.querySelector('details')!;
+      expect(details.open).toBe(false);
+      fireEvent.click(summary);
+      expect(details.open).toBe(true);
+      expect(details).toHaveTextContent('Host health unknown');
+      fireEvent.click(summary);
+      expect(details.open).toBe(false);
+      expect(card.querySelector('.service-status-list')).toBeVisible();
     }
     // Only directly verified services can be UP
     const upBadges = screen.getAllByText(/UP/);
     expect(upBadges.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it.each(['classic','modern','focus'])('keeps all service rows compact in %s after a live snapshot arrives', async layout => {
+    localStorage.setItem('it-notifier-layout', layout);
+    const { container } = render(createElement(App));
+    await screen.findByText(/Prometheus Available/);
+    const rows = container.querySelectorAll('.environment-card .service-status-row');
+    expect(rows).toHaveLength(13);
+    for (const row of rows) {
+      expect(row.children).toHaveLength(2);
+      expect(row.firstElementChild).toHaveClass('service-name');
+      expect(row.lastElementChild).toHaveClass('status-badge');
+      expect(row).not.toHaveTextContent(/Indirect only|Direct ·|No current signal|Checked|Observed|Valid until/);
+    }
   });
 
   it('shows Monitoring APIs in the footer', async () => {
@@ -292,10 +609,23 @@ describe('App component', () => {
     expect(screen.getByText('Grafana')).toBeInTheDocument();
   });
 
-  it('shows direct coverage metric in the metrics grid', async () => {
-    render(createElement(App));
-    await screen.findByRole('heading', { level: 1, name: 'Infrastructure overview' });
-    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
-    expect(screen.getByText(/10\/13 direct checks/)).toBeInTheDocument();
+  it('calculates coverage and status rings against the same service total', async () => {
+    localStorage.setItem('it-notifier-layout', 'modern');
+    const { container } = render(createElement(App));
+    await screen.findByText(/Prometheus Available/);
+    const metrics = [...container.querySelectorAll('.metric-card')];
+    expect(metrics.map(card => card.querySelector('.metric-value')?.textContent))
+      .toEqual(['10 / 13', '10 / 13', '0 / 13', '3 / 13']);
+    expect(metrics.map(card => card.querySelector('.metric-ring')?.textContent))
+      .toEqual(['77%', '77%', '0%', '23%']);
+  });
+
+  it('does not report zero outages or an availability percentage without a snapshot', async () => {
+    localStorage.setItem('it-notifier-layout', 'modern');
+    mockFetch.mockRejectedValueOnce(new Error());
+    const { container } = render(createElement(App));
+    await screen.findByText('Snapshot unavailable.');
+    expect(container.querySelector('.metrics-grid')).not.toHaveTextContent(/%|0 \//);
+    expect(container.querySelector('.service-summary')).toHaveTextContent('— / 3 up');
   });
 });

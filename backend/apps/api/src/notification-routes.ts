@@ -33,7 +33,7 @@ export function notificationRoutes(app: FastifyInstance, store: DeviceRegistry, 
   const actions = {
     config: async (input: unknown) => {
       fields(input, []);
-      return { publicKey: store.publicKey };
+      return { publicKey: store.publicKey, resourceAlerts: store.resourceAlerts === true };
     },
     device: async (input: unknown) => ({
       device: await store.device(localPushOwner, text(fields(input, ['id']).id)),

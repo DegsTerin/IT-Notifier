@@ -14,7 +14,7 @@ Edit [it-notifier-mark.svg](../public/it-notifier-mark.svg) in its 128-unit squa
 | `favicon.svg` | Rounded browser icon |
 | `favicon.ico` | Rounded 16, 32 and 48 px PNG frames |
 | `apple-touch-icon.png` | Opaque 180 px RGB image for the Home Screen |
-| `pwa-192x192.png` | Installation, local notifications and the push event handler |
+| `pwa-192x192.png` | Installation, notification icon and badge for foreground and push events |
 | `pwa-512x512.png` | General installation icon |
 | `pwa-maskable-512x512.png` | Dedicated Android maskable entry |
 | `it-notifier-1024.png` | Presentation artwork, excluded from precaching |

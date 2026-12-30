@@ -1,7 +1,7 @@
 # IT-Notifier feature inventory
 
 **Status:** existing monitoring infrastructure remains active; PWA/backend implementation is in progress. The approved monitoring scope is defined by ADR-012.
-**Last reviewed:** 27 December 2026.
+**Last reviewed:** 29 December 2026.
 **Documentation language:** English (UK).
 
 This document records existing behaviour to preserve. Status labels describe evidence, not promises.
@@ -32,8 +32,8 @@ IT-Notifier monitors the health status of supported operating systems, their ser
 | Hosted API health monitoring | [PLANNED] | Check registered API health endpoints or an approved equivalent; do not expose response bodies or detailed telemetry. |
 | PostgreSQL 18 monitoring | [IMPLEMENTED] | PostgreSQL Exporter is configured. Its Prometheus target was observed UP in the latest runtime inspection. |
 | MySQL 8.4 monitoring | [PARTIAL] | MySQL Exporter is configured. Current runtime availability cannot be verified while the Hyper-V host is intentionally powered off. |
-| MongoDB 8 monitoring | [VALIDATED] | MongoDB Exporter and its Prometheus/Grafana integration have historical end-to-end validation evidence. Current availability depends on Docker Desktop. |
-| SQL Server 2025 monitoring | [PLANNED] | Windows Exporter MSSQL collector and its Prometheus target still require validation. |
+| MongoDB 8 monitoring | [VALIDATED] | The rebuilt lab passed its health check and Prometheus received successful connectivity samples. The public V2 database method remains indirect. |
+| SQL Server 2025 monitoring | [PARTIAL] | The collector recovered in the lab. Direct database connectivity remains unverified. |
 | Additional target categories | [OUT OF SCOPE] | Do not add categories beyond operating systems, hosted services/systems/applications/APIs and database engines without a separate decision. |
 
 ## 2. Existing WPF baseline (archived)
@@ -68,12 +68,13 @@ Historical validation records are retained under `archive/wpf/docs/validation/`.
 | React + TypeScript interface | [IMPLEMENTED] | Source under `web/ITNotifier.Web/`. |
 | Vite production build | [VALIDATED] | GitHub Pages workflow builds the PWA. |
 | PWA manifest and service worker | [IMPLEMENTED] | Static shell support. |
-| Responsive desktop/mobile interface | [IMPLEMENTED] | Visual layout has been iteratively validated. |
+| Responsive desktop/mobile interface | [VALIDATED] | The [local dashboard](../web/ITNotifier.Web/README.md#dashboard) defaults to Modern. Preferences saves Modern, Classic or Focus per browser. Classic shares the top navigation and expands host details. Focus prioritises alerts, separates inconclusive checks and filters services by state. Dashboard lists show up to four rows before scrolling. Publication pending. |
 | Home Screen icon for iOS | [VALIDATED] | Current icon safe-area change merged and verified by the user. |
 | Existing environment and service catalogue | [IMPLEMENTED] | The catalogue shows 13 services across four environments. |
 | Monitoring snapshot TypeScript contract | [IMPLEMENTED] | `docs/MONITORING_CONTRACT.md`. |
 | Live backend API client | [IMPLEMENTED] | The PWA polls liveness and the public V2 projection independently. |
-| Live incident history | [PENDING] | Requires API and PostgreSQL. |
+| Status history and collection log | [VALIDATED] | Up to 100 changes and 20 cycles in page memory. Experimental journal persistence is confined to the [local preview](../web/ITNotifier.Web/README.md#live-status-preview). Publication pending. |
+| Live incident history | [PARTIAL] | Committed PostgreSQL history is available only in the isolated resource preview when running. |
 | WebSocket updates | [PENDING] | Requires backend implementation. |
 | User authentication | [PARTIAL] | Fastify supports GitHub Device Flow. The public dashboard has no login prompt. |
 | Web Push registration and dispatch | [PARTIAL] | Local simulations work independently. Remote delivery requires the private notification service and platform testing. |

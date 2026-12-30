@@ -1,12 +1,22 @@
+import { StartupPrompt } from './StartupPrompt';
+import { displayLabel } from './config/monitored-environments';
 import { readPreference, savePreference } from './services/preferences';
-import { privateFeed, newEvents, type Feed } from './services/use-incidents';
+import { privateFeed, newEvents, type Entry, type Feed } from './services/use-incidents';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { alertAudio, patterns } from './services/alert-audio';
 import {
-  localIdKey, registrationPendingKey, needsInstallation, notifications, notificationTarget, registerDevice, RequestFailed, supported, uuid,
+  pulseIcons, localIdKey, registrationPendingKey, needsInstallation, notifications, notificationTarget, registerDevice, RequestFailed, supported, uuid,
   appRegistration, applicationKey, hasExpired, localSupported, matchesKey, showLocalTest,
   type Detail, type Device, type DeviceSummary,
 } from './services/notification-client';
+
+const statusNotices = [
+  ['DOWN','incident.critical'],
+  ['UNAVAILABLE','source.unavailable'],
+  ['DEGRADED','incident.warning'],
+  ['UP','incident.resolved'],
+  ['AVAILABLE','source.recovered'],
+] as const;
 
 function installationId() {
   const id = readPreference(localIdKey);
@@ -36,7 +46,9 @@ function failure(error: unknown) {
   return 'Could not complete the request. Check your connection and notification settings, then try again.';
 }
 
-export function NotificationSettings({ visible, open, feed }: { visible: boolean; open: () => void; feed?: Feed|null }) {
+export function NotificationSettings({ visible, open, feed, changes, startup = false, onNotified }: {
+  startup?: boolean; onNotified?: (entry: Entry) => void;
+  changes?: Entry[]; visible: boolean; open: () => void; feed?: Feed|null }) {
   const [soundNote, setSoundNote] = useState('');
   const [pattern, setPattern] = useState<keyof typeof patterns>('incident.warning');
   const audioSupported = typeof AudioContext === 'function';
@@ -49,6 +61,7 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
   const [retry, setRetry] = useState(0);
   const [unavailable, setUnavailable] = useState(false);
   const [publicKey, setKey] = useState('');
+  const [resourceAlerts, setResourceAlerts] = useState(false);
   const [devices, setDevices] = useState<DeviceSummary[]>();
   const [showDevices, setShowDevices] = useState(false);
   const [mine, setMine] = useState<Device | null>(null);
@@ -60,6 +73,9 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
   const [permission, setPermission] = useState(() => localSupported() ? Notification.permission : 'unsupported');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [permissionNote, setPermissionNote] = useState('');
+  const [requesting, setRequesting] = useState(false);
+  const checkDevice = visible || startup;
   const [detailId, setDetailId] = useState('');
   const [detail, setDetail] = useState<Detail>();
   const [receivedTest, setReceivedTest] = useState<{ id: string; at: number }>();
@@ -75,7 +91,42 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
   const pending = useRef(false);
 
   const lastCycle = useRef(0);
-  const [localAlerts,setLocalAlerts] = useState(() => readPreference('it-resource-notices') === 'on');
+  const preference = privateFeed ? 'it-resource-notices' : 'it-status-notices';
+  const [localAlerts,setLocalAlerts] = useState(() => readPreference(preference) === 'on');
+  const lastStatus = useRef(0);
+  useEffect(() => {
+    // Any visible tab may be the first to record the next cycle.
+    const sync = (event:StorageEvent) => {
+      if (event.key === preference || event.key === null) setLocalAlerts(readPreference(preference) === 'on');
+    };
+    window.addEventListener('storage',sync);
+    return () => window.removeEventListener('storage',sync);
+  },[preference]);
+  useEffect(() => {
+    if (privateFeed || !changes?.length || changes[0].at <= lastStatus.current) return;
+    const at = changes[0].at;
+    lastStatus.current = at;
+    const age = Date.now() - at;
+    if (age < 0 || age >= 45000 || document.visibilityState !== 'visible') return;
+    // Play one tone per cycle, even when several products change.
+    const kind = statusNotices.find(([status]) => changes.some(row => row.status === status));
+    if (!kind) return;
+    const [,tone] = kind;
+    if (sound) {
+      try { audio.play(tone,volume); }
+      catch { setSoundNote('Audio is blocked. Select Test sound to unlock it.'); }
+    }
+    if (!localAlerts || !localSupported() || Notification.permission !== 'granted') return;
+    void appRegistration().then(async reg => {
+      if (document.hidden) return;
+      if (!reg) throw new Error();
+      await reg.showNotification('IT-Notifier', {
+        body: 'A monitoring update is available. Open IT-Notifier for details.',
+        tag: 'it-status-'+at, ...pulseIcons(reg.scope), data: {statusChange:true},
+      });
+      onNotified?.(changes.find(row => row.status === kind[0])!);
+    }).catch(() => setNotice('Could not display a status notification. Check this browser’s settings.'));
+  },[changes,sound,audio,volume,localAlerts,onNotified]);
   useEffect(() => {
     if (!feed || feed.at <= lastCycle.current) return;
     const changes = newEvents(lastCycle.current,feed,Date.now());
@@ -88,12 +139,10 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
     if (!localAlerts || !localSupported() || Notification.permission !== 'granted') return;
     void appRegistration().then(async reg => {
       if (!reg || document.hidden) return;
-      for (const change of changes) {
-        await reg.showNotification('IT-Notifier · '+patterns[change.event!].label,{
-          tag:'it-resource-'+change.sequence+'-'+change.ordinal,
-          icon:new URL('pwa-192x192.png',reg.scope).href, data:{resource:true},
-        });
-      }
+      await reg.showNotification('IT-Notifier', {
+        body: 'A monitoring update is available. Open IT-Notifier for details.',
+        tag: 'it-resource-'+feed.at, ...pulseIcons(reg.scope), data: {resource:true},
+      });
     }).catch(() => setNotice('Could not display a local incident notification.'));
   },[feed,sound,audio,volume,localAlerts]);
 
@@ -113,7 +162,7 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
   }, [canNotify, target]);
 
   useEffect(() => {
-    if (!visible || !canNotify) return;
+    if (!checkDevice || !canNotify) return;
     let cancelled = false;
     const refresh = () => {
       if (cancelled || pending.current || document.hidden) return;
@@ -129,9 +178,12 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
     };
     refresh();
     const workers = navigator.serviceWorker;
-    void workers.ready.then(refresh);
+    void workers.ready.then(refresh).catch(() => {
+      if (!cancelled) setNotice('Service worker unavailable.');
+    });
     workers.addEventListener('controllerchange', refresh);
     window.addEventListener('focus', resume);
+    window.addEventListener('pageshow', resume);
     window.addEventListener('storage', storage);
     document.addEventListener('visibilitychange', resume);
     return () => {
@@ -139,10 +191,11 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
       browserRead.current++;
       workers.removeEventListener('controllerchange', refresh);
       window.removeEventListener('focus', resume);
+      window.removeEventListener('pageshow', resume);
       window.removeEventListener('storage', storage);
       document.removeEventListener('visibilitychange', resume);
     };
-  }, [visible, canNotify, refreshLocal]);
+  }, [checkDevice, canNotify, refreshLocal]);
 
   useEffect(() => {
     const silence = () => {
@@ -204,7 +257,7 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
   }, [open, sound, volume, audio, registration]);
 
   useEffect(() => {
-    if (!visible || !target || install) return;
+    if (!checkDevice || !target || install) return;
     let cancelled = false;
     setUnavailable(false);
     setKey('');
@@ -213,13 +266,14 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
       .then(([config, result]) => {
         if (cancelled) return;
         applicationKey(config.publicKey);
+        setResourceAlerts(config.resourceAlerts === true);
         setKey(config.publicKey);
         setMine(result?.device ?? null);
       }).catch(() => {
         if (!cancelled) setUnavailable(true);
       });
     return () => { cancelled = true; };
-  }, [visible, install, target, deviceId, retry]);
+  }, [checkDevice, install, target, deviceId, retry]);
 
   useEffect(() => {
     if (!visible || !target || !showDevices || !publicKey || busy) return;
@@ -334,38 +388,56 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
     }
   }
 
-  if (!visible) return null;
+  async function updateLocalAlerts(on: boolean) {
+    if (!canNotify || requesting) return;
+    setRequesting(true);
+    setPermissionNote('');
+    try {
+      const grant = on && Notification.permission === 'default'
+        ? await Notification.requestPermission() : Notification.permission;
+      setPermission(grant);
+      const allow = on && grant === 'granted';
+      setLocalAlerts(allow);
+      savePreference(preference, allow ? 'on' : 'off');
+      if (on && grant === 'default') setPermissionNote('Permission was not granted. Try again when ready.');
+    } catch {
+      setPermissionNote('Could not update permission. Check the notification settings for this site.');
+    } finally {
+      setRequesting(false);
+    }
+  }
+
   const enabled = mine?.state === 'active';
   const active = enabled && !unconfirmed && subscription && permission === 'granted' && publicKey &&
     matchesKey(subscription, applicationKey(publicKey)) &&
     !hasExpired(subscription);
   const canEnable = canPush && manager && publicKey && permission !== 'denied';
   const canTestLocal = canNotify && typeof registration?.showNotification === 'function' && permission !== 'denied';
-  return <div className="notification-settings">
+  const prompt = startup && <StartupPrompt
+    permission={permission} alertsOn={localAlerts} ready={canTestLocal} busy={busy || requesting}
+    error={visible ? '' : permissionNote} onEnable={() => void updateLocalAlerts(true)}
+    onPushSetup={!visible && target && canPush && !active ? open : undefined}
+  />;
+  if (!visible) return prompt;
+  return <>{prompt}<div className="notification-settings">
   <article className="detail-panel settings-panel push-panel">
     <h2>Notifications</h2>
-    <p>{privateFeed ? 'Enable incident notifications for this open window. The Web Push controls below use the separate test device service.' :
-      target ? 'Receive incident and source alerts on this device. The lock screen only shows the event type and severity.' :
-      'Test a system notification here, or choose Simulate alert under Sound alerts to hear it too. These tests stay on this device.'}</p>
+    <p>{privateFeed ? 'Enable incident notifications for this open window. Web Push uses a separate device registration.' :
+      'Get notified when a direct service check or monitoring source changes while the app is visible. The initial check is silent.'}</p>
     {install ? <p className="push-note">On iOS 16.4 or later, open Safari, choose Share → Add to Home Screen, enable Open as Web App if shown, then open IT-Notifier from its icon.</p> :
       !canNotify ? <p>Notifications require a supported browser and a secure connection.</p> :
         !registration ? <p>Waiting for the service worker. Use the installed app or a production build.</p> :
           !canPush && <p>This browser does not support Web Push.</p>}
     <div className="preference-row"><span>Browser permission</span><strong>{permission === 'default' ? 'Not requested' : permission}</strong></div>
     <div className="preference-row"><span>Service worker</span><strong>{registration ? 'Ready' : canNotify ? 'Waiting' : 'Unavailable'}</strong></div>
-    {privateFeed && <label className="preference-row"><span>Incident notifications while open</span>
-      <input type="checkbox" checked={localAlerts && permission === 'granted'} disabled={!canNotify || permission==='denied'}
-        onChange={async e => {
-          const on = e.target.checked;
-          try {
-            const grant = on && Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
-            setPermission(grant);
-            const allow = on && grant === 'granted';
-            setLocalAlerts(allow);
-            savePreference('it-resource-notices',allow ? 'on' : 'off');
-          } catch { setNotice('Could not update notification permission.'); }
-        }}/></label>}
+    <label className="preference-row"><span>{privateFeed ? 'Incident notifications while open' : 'Status notifications while open'}</span>
+      <input type="checkbox" checked={localAlerts && permission === 'granted'} disabled={!canNotify || requesting || permission==='denied'}
+        onChange={e => void updateLocalAlerts(e.target.checked)}/></label>
+    {permissionNote && <p role="status">{permissionNote}</p>}
     {target && <>
+    {publicKey && <p className="push-note">{resourceAlerts
+      ? 'Web Push registration covers resource incidents and source changes. Delivery requires a running dispatcher.'
+      : 'This registration does not cover resource incidents. A successful test only checks the device delivery path.'}</p>}
     <div className="preference-row"><span>Browser subscription</span><strong>{subscription ? 'Registered' : 'Not registered'}</strong></div>
     <div className="preference-row"><span>Private service</span>
       <strong>{!target || install ? 'Unavailable here' : unavailable ? 'Offline' : publicKey ? 'Connected' : 'Connecting'}</strong>
@@ -382,12 +454,12 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
       <button className="secondary-button" onClick={() => setRetry(value => value + 1)}>Retry connection</button>
     </div>}
     <div className="push-actions">
-      {target && <button className="secondary-button primary-push" disabled={busy || (!enabled && !canEnable)}
+      {target && <button className="secondary-button primary-push" disabled={busy || requesting || (!enabled && !canEnable)}
         onClick={() => enabled ? void run(async () => {
           await notifications.enable(mine.id, false);
           setMine({ ...mine, state: 'disabled' });
           return 'Notifications disabled on this device.';
-        }) : enable()}>{enabled ? 'Disable notifications' : 'Enable notifications'}</button>}
+        }) : enable()}>{enabled ? 'Disable Web Push' : 'Enable Web Push'}</button>}
       {enabled && canEnable && <button className="secondary-button" disabled={busy}
         onClick={() => enable(!unconfirmed)}>{unconfirmed ? 'Retry registration' : 'Renew subscription'}</button>}
       <button className="secondary-button" disabled={busy || !canTestLocal} onClick={() => void run(async () => {
@@ -410,7 +482,7 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
     {detailId && (!deviceId || !target || unavailable) && <p>Open this installation on the private network to view delivery details.</p>}
     {detailId && !detail && deviceId && target && !unavailable && !notice && <p role="status">Checking delivery…</p>}
     {detail && <div className="push-note" role="status">
-      <strong>{detail.description}</strong>
+      <strong>{displayLabel(detail.description)}</strong>
       <p>{detail.type} · {displayFailure === detailId ? 'Push received, but the browser could not display the notification.' :
         receivedTest?.id === detailId && detail.type === 'test' ? 'Test received in this window.' :
         browserReceipt === detailId ? 'Test notification found on this device.' :
@@ -455,7 +527,7 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
       savePreference('it-notifier-volume', e.target.value);
     }} /></label>
     <h3>Simulate an alert</h3>
-    <p>Choose a pattern. Simulate alert plays it at the selected volume and requests a system notification. Manual tests leave your preferences and monitoring unchanged.</p>
+    <p>Choose a pattern. Simulate alert plays it at the selected volume and uses the Pulse icon. Manual tests leave your preferences and monitoring unchanged.</p>
     <div className="push-actions">
       <select aria-label="Sound pattern" disabled={busy} value={pattern} onChange={e => setPattern(e.target.value as keyof typeof patterns)}>
         {Object.entries(patterns).map(([type, entry]) => <option key={type} value={type}>{entry.label}</option>)}
@@ -472,5 +544,5 @@ export function NotificationSettings({ visible, open, feed }: { visible: boolean
     <p role="status">{!audioSupported ? 'This browser does not support Web Audio.' :
       soundNote || (sound && !audio.ready() ? 'Select Test sound to unlock audio in this window.' : '')}</p>
   </article>
-  </div>;
+  </div></>;
 }

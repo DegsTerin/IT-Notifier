@@ -49,6 +49,24 @@ Fastify computes staleness when presenting the stored cycle. The edge and client
 
 The [coverage matrix](../../../docs/BACKEND.md#local-mvp-02) lists all 13 methods and unresolved database checks. The two identically named Linux Exporters must never share an observation. Alert collection and host-level conclusions remain outside this snapshot.
 
+## Display names
+
+The dashboard uses **Windows Server 2025** and **Microsoft SQL Server 2025** as display aliases. Database product names are catalogue labels. Do not publish additional patch versions from local inventories.
+
+Keep the V2 values `Windows 11 - Notebook`, `Microsoft SQL Server`, `windows-notebook` and `mssql-server` unchanged. Renaming a label must not create an alert, discard browser records or change source matching. The Hyper-V guest is used on demand. Its observed scrape results remain visible while it is switched off.
+
+## Browser status journal
+
+**[VALIDATED]** The client derives a local journal from the sanitised V2 projection. It uses environment and service IDs, with a separate identity for each source. A repeated cycle can expire evidence without creating another log entry. Missing or indirect evidence cannot create or resolve a failure. A source outage preserves the last confirmed state of the affected checks.
+
+The public PWA keeps up to 100 changes and 20 collection cycles in memory for the lifetime of the page. Each tab has its own history. A first observation is silent. A reload or new page starts with a fresh baseline. Notification references link accepted display requests to the leading change in each cycle. They cannot establish delivery to a person.
+
+The [local preview](../README.md#live-status-preview) at the exact origin `http://127.0.0.1:4175` may persist this bounded journal and up to 100 notice references. Its two same-origin GETs return public data only. This development exception never applies to private incident or device records.
+
+Public pages never read, write or synchronise an operational journal through browser storage. Only non-sensitive preferences persist. The service worker caches static assets. Monitoring requests use `no-store`. There is no public history or log endpoint.
+
+**[PENDING]** Retain the existing V2 projection during the transition to an aggregate-only public view. Keep snapshot interpretation separate from storage. Future persistent operational history will come from PostgreSQL through the private API for authorised devices.
+
 ## Product scope beyond MVP-02
 
 The snapshot represents the health status of registered operating-system, service, system, application, API and database targets. It must not return raw time-series samples, performance statistics, PromQL query results, log records or exporter internals.

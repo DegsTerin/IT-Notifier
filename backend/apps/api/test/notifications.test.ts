@@ -32,7 +32,7 @@ it('works without a session and exposes neither login nor a device directory', a
   const { app, store } = fixture();
   try {
     const post = (action: string, body = {}) => app.inject({ method: 'POST', url: prefix + action, headers, payload: body });
-    expect((await post('config')).json()).toEqual({ publicKey: 'public' });
+    expect((await post('config')).json()).toEqual({ publicKey: 'public', resourceAlerts: false });
     expect((await post('devices')).statusCode).toBe(404);
     expect((await app.inject({ url: prefix + 'devices', headers })).statusCode).toBe(404);
     expect((await app.inject({ url: '/api/v1/auth/device/start', method: 'POST', headers })).statusCode).toBe(404);

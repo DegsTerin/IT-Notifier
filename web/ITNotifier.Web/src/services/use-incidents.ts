@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react';
+import { isStatusPreview } from './monitoring-client';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MonitoringSnapshot } from '../types/monitoring';
+import { readJournal, recordSnapshot } from './status-journal';
+export { statusFeed } from './status-journal';
+import { readPreference, savePreference } from './preferences';
 import { patterns } from './alert-audio';
 
-export interface Check { name:string; host:string; status:string; detail:string }
-export interface Entry extends Check { at:number; sequence?:number; ordinal?:number; event?:keyof typeof patterns|null }
+export interface Check { key?:string; name:string; host:string; status:string; detail:string; confirmed?:string }
+export interface Entry extends Check { at:number; baseline?:boolean; sequence?:number; ordinal?:number; event?:keyof typeof patterns|null }
 export interface Feed {
   monitoring?:MonitoringSnapshot;
   generatedAt?:number;
@@ -28,55 +32,70 @@ export function parseFeed(data:Feed) {
   return data;
 }
 
-// The public snapshot offers direct status observations only. Never assign
-// incident severity, manufacture a recovery from UNKNOWN or send a notification.
-export function statusFeed(previous:Feed|null, snapshot:MonitoringSnapshot):Feed|null {
-  const at = Date.parse(snapshot.checkedAt ?? '');
-  const generatedAt = Date.parse(snapshot.generatedAt);
-  if (!Number.isFinite(at) || !Number.isFinite(generatedAt) || (previous && at < previous.at)) return previous;
-  // The API recalculates freshness between worker polls. A later rendering
-  // of the same cycle can expire evidence but cannot record a transition.
-  const sameCycle = previous?.at === at;
-  if (sameCycle && generatedAt <= (previous.generatedAt ?? at)) return previous;
-  const active:Entry[] = [...previous?.active ?? []];
-  const history = [...previous?.history ?? []];
-  const checks: Check[] = [];
-  for (const env of snapshot.environments) {
-    for (const service of env.services) {
-      if (service.coverage !== 'DIRECT') continue;
-      const {name,status} = service;
-      const host = env.monitorHost;
-      const row = {name,host,status,detail:service.errorCode?.replaceAll('_',' ') ?? ''};
-      checks.push(row);
-      const index = active.findIndex(r => r.name === name && r.host === host);
-      if (service.freshness !== 'CURRENT' || status === 'UNKNOWN') {
-        if (index >= 0) active[index] = {...active[index],detail:'Last confirmed · awaiting fresh evidence'};
-        continue;
-      }
-      if (sameCycle) continue;
-      if (index >= 0 && active[index].status === status) {
-        active[index] = {...row,at:active[index].at};
-        continue;
-      }
-      if (index >= 0) active.splice(index,1);
-      if (status !== 'UP') active.push({...row,at});
-      if (index >= 0 || status !== 'UP') history.unshift({...row,at});
-    }
-  }
-  return {at,generatedAt,checks,active,history:history.slice(0,100),log:[]};
-}
-
 export function newEvents(previous:number, data:Feed, now:number) {
   return data.history.filter(e => e.event && previous>0 && e.at>previous && e.at<=now && now-e.at<75000);
 }
 
+// Remember one public history reference per accepted browser banner.
+// No private incident data, notification text or device IDs enter storage.
+const noticeKey = 'it-notifier-status-notices-v1';
+const noticeId = (entry: Entry) => entry.at + '/' + entry.key;
+
+function readNotices(): string[] {
+  if (!isStatusPreview()) return [];
+  try {
+    const ids = JSON.parse(readPreference(noticeKey) ?? '[]');
+    if (Array.isArray(ids) && ids.length <= 100 &&
+      ids.every(id => typeof id === 'string' && /^\d+\/[a-z0-9-]+\/[a-z0-9-]+$/.test(id))) return ids;
+  } catch { /* Ignore invalid local data. */ }
+  return [];
+}
+
 export function useIncidents(snapshot:MonitoringSnapshot|null) {
-  const [feed,setFeed] = useState<Feed|null>(null);
+  const [feed,setFeed] = useState<Feed|null>(() => privateFeed ? null : readJournal());
+  const [notices, setNotices] = useState(readNotices);
+  const noticeRefs = useRef(notices);
+  const recordNotice = useCallback((entry:Entry) => {
+    if (privateFeed || !entry.key) return;
+    const ids = [noticeId(entry), ...noticeRefs.current].slice(0,100);
+    noticeRefs.current = ids;
+    setNotices(ids);
+    if (isStatusPreview()) savePreference(noticeKey, JSON.stringify(ids));
+  }, []);
+  useEffect(() => {
+    if (!isStatusPreview()) return;
+    function sync(event: StorageEvent) {
+      if (event.key !== noticeKey && event.key !== null) return;
+      noticeRefs.current = readNotices();
+      setNotices(noticeRefs.current);
+    }
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
+  const current = useRef(feed);
+  const first = useRef(true);
+  const [stored,setStored] = useState(!!feed);
+  const [changes,setChanges] = useState<Entry[]>([]);
   const [revision,setRevision] = useState(0);
   const [failed,setFailed] = useState(false);
   const [now,setNow] = useState(Date.now);
   useEffect(() => {
-    if (!privateFeed && snapshot) setFeed(prev => statusFeed(prev,snapshot));
+    if (privateFeed || !snapshot) return;
+    let cancelled = false;
+    const update = () => {
+      if (cancelled) return;
+      const next = recordSnapshot(current.current,snapshot,first.current);
+      current.current = next.feed;
+      first.current = false;
+      setStored(next.stored);
+      setChanges(next.changes);
+      setFeed(next.feed);
+    };
+    try {
+      if (isStatusPreview() && navigator.locks) void navigator.locks.request('it-notifier-status',update).catch(update);
+      else update();
+    } catch { update(); }
+    return () => { cancelled = true; };
   },[snapshot]);
   useEffect(() => {
     let pending = false;
@@ -103,5 +122,9 @@ export function useIncidents(snapshot:MonitoringSnapshot|null) {
     document.addEventListener('visibilitychange',load);
     return () => { stop.abort(); clearInterval(timer); document.removeEventListener('visibilitychange',load); };
   },[revision]);
-  return {feed,failed,refresh:()=>setRevision(v=>v+1),stale:!!feed && (failed || now-feed.at>(privateFeed ? 75000 : 45000) || (!privateFeed && !snapshot))};
+  const currentSnapshot = snapshot?.checkedAt && Date.parse(snapshot.checkedAt) === feed?.at &&
+    Date.parse(snapshot.generatedAt) - feed.at < 45000;
+  const stale = !!feed && (failed || now-feed.at >= (privateFeed ? 75000 : 45000) || (!privateFeed && !currentSnapshot));
+  const notifications = feed?.history.filter(entry => privateFeed ? !!entry.event : notices.includes(noticeId(entry))) ?? [];
+  return {feed,failed,stored,changes,notifications,recordNotice,refresh:()=>setRevision(v=>v+1),stale};
 }

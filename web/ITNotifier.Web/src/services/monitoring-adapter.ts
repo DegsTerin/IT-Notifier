@@ -10,7 +10,7 @@ export function buildEnvironmentCards(snapshot: MonitoringSnapshot | null): Envi
     const env = snapshot?.environments.find(item => item.id === definition.id);
     const services = definition.services.map(service => {
       const live = env?.services.find(row => row.id === service.id);
-      return { ...service, status: 'UNKNOWN' as const, isAvailable: false, ...live };
+      return { ...service, status: 'UNKNOWN' as const, isAvailable: false, ...live, name:service.name };
     }).sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
     const count = (state: MonitoringStatus) => services.filter(s => s.status === state).length;
     const statusDetail = env

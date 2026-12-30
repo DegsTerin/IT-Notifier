@@ -16,6 +16,13 @@ export function expression(labels: Labels, kind: string) {
   const up = 'up{'+sel+'}';
   const fresh = (s: string) => '(time() - timestamp('+s+') < 45)';
   if (kind === 'up') return up+' and '+fresh(up);
+  if (kind === 'pg_up') {
+    // The exporter can answer while PostgreSQL is unreachable. Require a
+    // connectivity sample from that exact successful scrape, never an old one.
+    const pg = 'pg_up{'+sel+'}';
+    return pg+' and on ('+group+') ('+up+' == 1 and '+fresh(up)+')'+
+      ' and (timestamp('+pg+') == on ('+group+') group_left timestamp('+up+'))';
+  }
   let value: string;
   if (kind === 'cpu' || kind.startsWith('traffic-')) {
     const incoming = kind === 'traffic-in';
@@ -121,21 +128,22 @@ export function resourceCollector(gateway: string | undefined, mbps: number): Bi
       let receivedMatrix = false;
       const failures = new Set<'TIMEOUT' | 'CONNECTION_FAILED' | 'INVALID'>();
       const jobs = [...catalogue.filter(d => d.source === sourceId).map(d => ({
-        key:d.key, exporter:d.key, metric:'up',
+        key:d.key, exporter:d.key === 'pg-connectivity' ? 'pg-exporter' : d.key,
+        metric:d.key === 'pg-connectivity' ? 'pg_up' : 'up',
       })), ...resourceChecks];
       async function run() {
         while (jobs.length) {
           const {key,exporter,metric} = jobs.shift()!;
           const labels = targets[exporter];
           if (!labels) { checks.push({key,status:'UNKNOWN'}); continue; }
-          const start = end - (metric === 'up' ? 60 : metric.startsWith('traffic-') ? 0 : 300);
+          const start = end - (metric === 'up' || metric === 'pg_up' ? 60 : metric.startsWith('traffic-') ? 0 : 300);
           const query = new URLSearchParams({query:expression(labels,metric), start:String(start),end:String(end),step:'30'});
           const result = await read(prometheus+'/api/v1/query_range?'+query,signal);
           if ('error' in result) failures.add(result.error);
           else if (matrix(result.data)) receivedMatrix = true;
           else failures.add('INVALID');
           const values = 'error' in result ? [] : samples(result.data,labels,end);
-          const status = classifySeries(values,metric,mbps);
+          const status = classifySeries(values,metric === 'pg_up' ? 'up' : metric,mbps);
           if (status !== 'UNKNOWN') readings[key] = values.at(-1)!;
           checks.push({key,status});
         }

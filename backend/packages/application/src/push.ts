@@ -12,6 +12,7 @@ export const localPushOwner = 'local';
 
 export interface DeviceRegistry {
   publicKey: string;
+  readonly resourceAlerts?: boolean;
   summary(owner: string, id: string | null): Promise<DeviceSummary[]>;
   device(owner: string, id: string): Promise<PushDevice | null>;
   register(owner: string, id: string, label: DeviceLabel, subscription: BrowserSubscription): Promise<string>;

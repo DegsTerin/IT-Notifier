@@ -199,3 +199,10 @@ it('fails closed before opening a pool or constructing a sender if dispatch is n
   await expect(openPushWorker(disabled)).rejects.toThrow('Push development access denied');
   await expect(openPushApi({ PUSH_VAPID_PRIVATE_KEY: 'forbidden' })).rejects.toThrow('Private VAPID key forbidden');
 });
+
+it('only identifies registrations in the resource inventory scope as covering resource alerts',()=>{
+  const call = vi.fn();
+  expect(deviceRegistry(call,vault,'test-n02-devices','local',point).resourceAlerts).toBe(false);
+  expect(deviceRegistry(call,vault,'resource-alerts-v1','local',point).resourceAlerts).toBe(true);
+  expect(call).not.toHaveBeenCalled();
+});

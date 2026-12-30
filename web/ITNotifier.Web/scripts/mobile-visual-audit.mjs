@@ -79,7 +79,6 @@ async function inspectPage(page) {
 
     const toolbar = document.querySelector('.application-toolbar');
     const menuToggle = document.querySelector('.menu-toggle');
-    const sidebar = document.querySelector('.sidebar');
     const main = document.querySelector('.main-content');
     const nav = document.querySelector('.navigation');
     const metrics = document.querySelector('.metrics-grid');
@@ -144,7 +143,8 @@ async function inspectPage(page) {
         services: [...card.querySelectorAll('.service-status-row')].map(row => ({
           id: row.getAttribute('data-service-id'),
           name: row.querySelector('span:first-child')?.textContent?.trim() ?? '',
-          hasObservation: Boolean(row.querySelector('.target-observation')),
+          hasObservation: row.dataset.coverage === 'DIRECT' && row.dataset.freshness === 'CURRENT',
+          compact: row.children.length === 2 && !row.querySelector('time, small'),
           status: row.querySelector('.status-badge')?.lastChild?.textContent?.trim() ?? '',
         })),
         ubuntuIcon: ubuntuImage?.getAttribute('src') ?? null,
@@ -240,7 +240,7 @@ async function inspectPage(page) {
 
     const keyElements = [
       'html', 'body', '#root', '.application-shell', '.application-toolbar',
-      '.application-body', '.sidebar', '.main-content', '.overview-page',
+      '.toolbar-inner', '.navigation', '.main-content', '.overview-page',
       '.metrics-grid', '.environment-grid', '.activity-grid', '.application-footer',
     ].map((selector) => {
       const element = document.querySelector(selector);
@@ -331,7 +331,9 @@ async function inspectPage(page) {
     }
 
     return {
+      layout: document.querySelector('.application-shell')?.dataset.layout,
       pwaIcons: pwaIconMetadata,
+      brandIcon: document.querySelector('.toolbar-brand img')?.currentSrc,
       title: document.title,
       apiState: document.querySelector('.api-liveness')?.dataset.state,
       pageHeading: document.querySelector('.page-heading h1')?.textContent?.trim() ?? null,
@@ -362,12 +364,6 @@ async function inspectPage(page) {
         expanded: menuToggle.getAttribute('aria-expanded'),
         label: menuToggle.getAttribute('aria-label'),
       } : null,
-      sidebar: sidebar ? {
-        ...elementSummary(sidebar),
-        workspaceText: sidebar.querySelector('.workspace-label')?.innerText ?? null,
-        navigationCount: sidebar.querySelectorAll('.navigation-button').length,
-        navigationLabels: [...sidebar.querySelectorAll('.navigation-button')].map(button => button.innerText.replace(/\s+/g, ' ').trim()),
-      } : null,
       mainPosition: main ? {
         left: Math.round(main.getBoundingClientRect().left),
         top: Math.round(main.getBoundingClientRect().top),
@@ -380,7 +376,7 @@ async function inspectPage(page) {
         width: Math.round(toolbar.getBoundingClientRect().width),
       } : null,
       navigation: nav ? {
-        display: getComputedStyle(nav).display,
+        display: nav.offsetHeight ? getComputedStyle(nav).display : 'none',
         overflowX: getComputedStyle(nav).overflowX,
         gridTemplateColumns: getComputedStyle(nav).gridTemplateColumns,
         clientWidth: nav.clientWidth,
@@ -388,6 +384,7 @@ async function inspectPage(page) {
         buttonMinHeight: read('.navigation-button')?.height ?? null,
       } : null,
       footerInfo: {
+        belowContent: document.querySelector('.application-footer')?.getBoundingClientRect().top >= main?.getBoundingClientRect().bottom - 1,
         sourceCount: document.querySelectorAll('.footer-source').length,
         storeText: document.querySelector('.footer-store')?.innerText ?? null,
         copyright: document.querySelector('.footer-copyright')?.innerText ?? null,
@@ -400,18 +397,17 @@ async function inspectPage(page) {
       stylesheets: stylesheetUrls,
       fontSizes: {
         brand: read('.toolbar-brand strong'),
-        healthLabel: read('.health-copy > span'),
-        healthSummary: read('.health-copy strong'),
-        healthDescription: read('.health-copy small'),
+        brandIcon: read('.toolbar-brand img'),
         menuToggle: read('.menu-toggle'),
         themeButton: read('.toolbar-icon-button'),
         refreshButton: read('.refresh-button'),
         navigationButton: read('.navigation-button'),
         pageTitle: read('.page-heading h1'),
         pageDescription: read('.page-heading p'),
-        lastRefresh: read('.last-refresh'),
+        lastRefresh: read('.prometheus-status'),
         metricLabel: read('.metric-label'),
         metricValue: read('.metric-value'),
+        metricRing: read('.metric-ring'),
         metricCaption: read('.metric-caption'),
         sectionTitle: read('.section-heading h2'),
         environmentTitle: read('.environment-title strong'),
@@ -430,6 +426,8 @@ function assertCase(profile, metrics) {
     if (!condition) failures.push(`${profile.id}: ${description}`);
   };
 
+  add(metrics.brandIcon === new URL('it-notifier-mark.svg', targetUrl).href &&
+    metrics.fontSizes.brandIcon?.height >= 24, 'the original Pulse mark must remain visible at every width');
   add(metrics.pwaIcons?.appleTouchIconHref === new URL('apple-touch-icon.png?icon-version=pulse-1', targetUrl).href,
     'iOS must use the versioned Apple touch icon on the current deployment');
   add(metrics.pwaIcons?.appleTouchIcon?.loaded &&
@@ -462,11 +460,15 @@ function assertCase(profile, metrics) {
 
   add(metrics.menuToggle !== null, 'hamburger navigation button must be present');
   add(metrics.menuToggle?.expanded === 'false', 'navigation must start closed');
-  add(metrics.sidebar === null, 'navigation panel must not be rendered while closed');
+  add(metrics.layout === profile.layout, 'the selected layout must be active');
+  add(metrics.navigation?.display === (profile.collapsible ? 'none' : 'flex'),
+    'all wide layouts keep the navigation bar open');
+  add(metrics.footerInfo.belowContent, 'the footer must follow the main content');
   add(metrics.fontSizes.footer?.height > 0, 'application footer must be present');
   add(metrics.footerInfo?.sourceCount === 2, 'footer must show both monitoring API sources');
-  add(metrics.footerInfo?.storeText?.includes('Status changes in this window only.'),
-    'the public footer must explain that status history is limited to the current window');
+  add(metrics.footerInfo?.storeText?.includes('Status history until this page reloads.') ||
+    (new URL(targetUrl).origin === 'http://127.0.0.1:4175' && metrics.footerInfo?.storeText?.includes('Status history saved in the local preview.')),
+    'the footer must explain the lifetime of status history');
   add(metrics.footerInfo?.copyright === 'Copyright (c) 2026 DegsTerin. All rights reserved.', 'footer must show the requested copyright');
   if (metrics.pageHeading === 'Infrastructure overview') {
     add(['Online', 'Unavailable', 'Unconfigured'].includes(metrics.apiState),
@@ -486,6 +488,8 @@ function assertCase(profile, metrics) {
       add(environment?.services.length === serviceIds.length &&
         serviceIds.every(id => environment.services.some(service => service.id === id)),
         `${environmentId} must expose every configured service slot`);
+      add(environment?.services.every(service => service.compact),
+        `${environmentId} service rows must show only the service name and status`);
       // Network idle can occur after a successful poll. A conclusive badge
       // needs a direct observation, while placeholders must remain unknown.
       add(environment?.services.every(service =>
@@ -521,21 +525,22 @@ function assertCase(profile, metrics) {
     }
   }
 
-  if (width <= 820) {
-    add(metrics.toolbar?.display === 'grid', 'mobile toolbar must use the two-row grid layout');
+  if (profile.collapsible) {
     add(metrics.fontSizes.menuToggle?.height >= 44, 'mobile menu button must be at least 44px high');
-    add(metrics.mainPosition?.left === 0, 'mobile content must use the full available width while the menu is closed');
   } else {
-    add(metrics.toolbar?.display === 'grid', 'desktop toolbar must use the header grid layout');
-    add(metrics.mainPosition?.left === 0, 'desktop content must start at the left edge while the menu is closed');
+    add(metrics.fontSizes.menuToggle?.height === 0, 'desktop navigation should not need a hamburger menu');
   }
+  add(metrics.mainPosition?.left === 0, 'content must use the available viewport at audit widths');
+  add(metrics.fontSizes.themeButton?.height >= 44 && metrics.fontSizes.refreshButton?.height >= 44,
+    'toolbar controls must have a 44px touch target');
 
   if (width <= 520) {
     add(metrics.fontSizes.pageTitle?.fontSize >= 24, 'page title must be at least 24px');
-    add(metrics.fontSizes.pageDescription?.fontSize >= 14, 'page description must be at least 14px');
+    if (metrics.fontSizes.pageDescription) add(metrics.fontSizes.pageDescription.fontSize >= 14, 'page description must be at least 14px');
     if (metrics.metricsGrid) {
       add(metrics.fontSizes.metricLabel?.fontSize >= 12, 'metric labels must be at least 12px');
-      add(metrics.fontSizes.metricCaption?.fontSize >= 12, 'metric descriptions must be at least 12px');
+      const detail = profile.layout === 'classic' ? metrics.fontSizes.metricCaption : metrics.fontSizes.metricRing;
+      add(detail?.fontSize >= 12, 'metric captions or percentages must be at least 12px');
       add(metrics.metricsGrid.columns?.trim().split(/\s+/).length === 2, 'overview metrics must display in two columns');
     }
   }
@@ -543,7 +548,13 @@ function assertCase(profile, metrics) {
   return checks;
 }
 
-for (const profile of profiles) {
+const layoutProfiles = profiles.flatMap(profile => ['modern', 'classic', 'focus'].map(layout => ({
+  ...profile, layout, id: profile.id + '-' + layout,
+  allRoutes: ['iphone-13-webkit', 'desktop-1440-chromium'].includes(profile.id),
+  collapsible: profile.viewport.width < 1180,
+})));
+
+for (const profile of layoutProfiles) {
   const width = profile.viewport.width;
   let browser;
   let context;
@@ -573,66 +584,56 @@ for (const profile of profiles) {
       throw new Error(`Page request failed: HTTP ${response?.status() ?? 'no response'}`);
     }
 
+    await page.locator('[data-layout="modern"]').waitFor({ timeout: 10000 });
+    if (profile.layout !== 'modern') {
+      if (width < 1180) await page.locator('.menu-toggle').click();
+      await page.getByRole('button', { name: 'Preferences' }).click();
+      await page.locator('input[name="dashboard-layout"][value="'+profile.layout+'"]').check();
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.locator('[data-layout="'+profile.layout+'"]').waitFor({ timeout: 10000 });
+    }
     await page.locator('.application-toolbar').waitFor({ state: 'visible', timeout: 15000 });
     await page.locator('.page-heading h1').waitFor({ state: 'visible', timeout: 15000 });
     await page.evaluate(() => document.fonts?.ready);
     await page.waitForTimeout(300);
 
     await page.locator('.api-liveness:not([data-state="Checking"])').waitFor({ timeout: 10000 });
+    // Measure the system artwork in the expanded details, then restore the default view.
+    const details = page.locator('.environment-details');
+    await details.evaluateAll(items => items.forEach(item => { item.open = true; }));
     const overview = await inspectPage(page);
+    await details.evaluateAll((items, open) => items.forEach(item => { item.open = open; }), profile.layout === "classic");
     const checks = assertCase(profile, overview);
-
-    // Verify that opening the navigation keeps it in normal document flow.
-    await page.locator('.menu-toggle').click();
-    await page.locator('.sidebar').waitFor({ state: 'visible' });
-    const sidebarChecks = await page.evaluate(() => {
-      const sidebar = document.querySelector('.sidebar');
-      const toolbar = document.querySelector('.application-toolbar');
+    const navigation = page.locator('.navigation');
+    const toggle = page.locator('.menu-toggle');
+    if (profile.collapsible) await toggle.click();
+    await navigation.waitFor({ state: 'visible' });
+    const layout = await navigation.evaluate(nav => {
+      const buttons = [...nav.querySelectorAll('button')];
       const main = document.querySelector('.main-content');
-      if (!sidebar || !toolbar || !main) return { present: false };
-      const menuRect = sidebar.getBoundingClientRect();
-      const toolbarRect = toolbar.getBoundingClientRect();
-      const mainRect = main.getBoundingClientRect();
-      const buttons = [...sidebar.querySelectorAll('.navigation-button')];
+      const rect = nav.getBoundingClientRect();
+      const content = main.getBoundingClientRect();
       return {
-        present: true,
-        menuPosition: getComputedStyle(sidebar).position,
-        menuBeforeMain: menuRect.bottom <= mainRect.top + 1,
-        belowToolbar: menuRect.top >= toolbarRect.bottom - 1,
-        allItemsVisible: buttons.length === 5 && buttons.every(button => {
-          const rect = button.getBoundingClientRect();
-          return rect.top >= 0 && rect.bottom <= window.innerHeight;
+        inFlow: getComputedStyle(nav).position === 'static' && rect.bottom <= content.top + 1,
+        visible: buttons.length === 5 && buttons.every(button => {
+          const box = button.getBoundingClientRect();
+          return box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth &&
+            box.height >= 44 && parseFloat(getComputedStyle(button).fontSize) >= 12;
         }),
-        navigationFontSizes: buttons.map(button => Number.parseFloat(getComputedStyle(button).fontSize)),
-        sidebarWidth: Math.round(menuRect.width),
-        mainLeft: Math.round(mainRect.left),
-        sidebarRight: Math.round(menuRect.right),
       };
     });
-    const menuCheck = (condition, description) => {
-      checks.push({ description, passed: Boolean(condition) });
-      if (!condition) failures.push(`${profile.id}: ${description}`);
-    };
-    menuCheck(sidebarChecks.present, 'navigation panel must appear after opening the menu');
-    menuCheck(sidebarChecks.menuPosition === 'static', 'navigation panel must stay in document flow, not overlay the page');
-    menuCheck(sidebarChecks.allItemsVisible, 'all five navigation options must be visible in the viewport');
-    menuCheck(Array.isArray(sidebarChecks.navigationFontSizes) && sidebarChecks.navigationFontSizes.every(size => size >= 12), 'navigation labels must remain at least 12px');
-    if (width <= 820) {
-      menuCheck(sidebarChecks.belowToolbar && sidebarChecks.menuBeforeMain, 'mobile menu must push page content down between toolbar and title');
-    } else {
-      menuCheck(sidebarChecks.mainLeft >= sidebarChecks.sidebarRight, 'desktop content must shift right when the sidebar opens');
-      menuCheck(Math.abs(sidebarChecks.sidebarWidth - 264) <= 2, 'desktop sidebar must retain its 264px width');
+    for (const [passed, description] of [
+      [layout.inFlow, 'navigation must remain above the main content without overlap'],
+      [layout.visible, 'all five navigation controls must be legible and fully visible'],
+    ]) {
+      checks.push({ description, passed });
+      if (!passed) failures.push(`${profile.id}: ${description}`);
     }
-
-    await page.screenshot({
-      path: resolve(outputDir, `${profile.id}-menu-open.png`),
-      fullPage: false,
-      animations: 'disabled',
-    });
-
-    await page.locator('.menu-toggle').click();
-    await page.locator('.sidebar').waitFor({ state: 'hidden' });
-    checks.push({ description: 'menu toggle must close the navigation panel', passed: true });
+    if (profile.collapsible) {
+      await page.screenshot({ path: resolve(outputDir, `${profile.id}-menu-open.png`), animations: 'disabled' });
+      await toggle.click();
+      await navigation.waitFor({ state: 'hidden' });
+    }
 
     await page.screenshot({
       path: resolve(outputDir, `${profile.id}-overview-viewport.png`),
@@ -646,7 +647,7 @@ for (const profile of profiles) {
     });
 
     const pageScreenshots = [];
-    if (profile.id === 'iphone-13-webkit') {
+    if (profile.allRoutes) {
       const routes = [
         ['overview', 'Overview'],
         ['alerts', 'Active alerts'],
@@ -656,12 +657,14 @@ for (const profile of profiles) {
       ];
 
       for (const [id, label] of routes) {
-        await page.locator('.menu-toggle').click();
-        await page.locator('.sidebar').waitFor({ state: 'visible' });
+        if (profile.collapsible) await toggle.click();
+        await navigation.waitFor({ state: 'visible' });
         await page.locator('.navigation-button').filter({ hasText: label }).click();
-        await page.locator('.sidebar').waitFor({ state: 'hidden' });
+        if (profile.collapsible) await navigation.waitFor({ state: 'hidden' });
         await page.waitForTimeout(150);
+        if (id === 'overview') await details.evaluateAll(items => items.forEach(item => { item.open = true; }));
         const routeMetrics = await inspectPage(page);
+        if (id === 'overview') await details.evaluateAll((items, open) => items.forEach(item => { item.open = open; }), profile.layout === "classic");
         const routeChecks = assertCase(profile, routeMetrics);
         checks.push(...routeChecks);
         await page.screenshot({
@@ -674,16 +677,16 @@ for (const profile of profiles) {
     }
 
     // A fresh load must always start with navigation closed.
-    if (profile.id === 'iphone-13-webkit' || profile.id === 'desktop-1440-chromium') {
+    if (profile.collapsible) {
       await page.locator('.menu-toggle').click();
-      await page.locator('.sidebar').waitFor({ state: 'visible' });
+      await navigation.waitFor({ state: 'visible' });
       await page.reload({ waitUntil: 'networkidle' });
       await page.locator('.menu-toggle').waitFor({ state: 'visible' });
       const reloadedMenu = await page.evaluate(() => ({
         expanded: document.querySelector('.menu-toggle')?.getAttribute('aria-expanded') ?? null,
-        sidebarExists: Boolean(document.querySelector('.sidebar')),
+        menuVisible: Boolean(document.querySelector('.navigation')?.offsetHeight),
       }));
-      const passed = reloadedMenu.expanded === 'false' && !reloadedMenu.sidebarExists;
+      const passed = reloadedMenu.expanded === 'false' && !reloadedMenu.menuVisible;
       checks.push({ description: 'navigation must return to closed state after reload', passed });
       if (!passed) failures.push(`${profile.id}: navigation must return to closed state after reload`);
     }

@@ -105,3 +105,13 @@ it('checks liveness and the public snapshot on the new API origin', async () => 
     }
   } finally { vi.unstubAllEnvs(); vi.resetModules(); }
 });
+
+it('uses same-origin reads exclusively on the dedicated lab preview',async()=>{
+  vi.resetModules();
+  try {
+    vi.stubGlobal('location',{origin:'http://127.0.0.1:4175'});
+    const preview=await import('../../services/monitoring-client');
+    expect(preview.snapshotPath).toBe('/api/v1/monitoring/snapshot');
+    expect(preview.livenessEndpoint('')).toBe('/health/live');
+  } finally { vi.unstubAllGlobals(); vi.resetModules(); }
+});
