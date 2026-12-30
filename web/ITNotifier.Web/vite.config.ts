@@ -20,6 +20,11 @@ export default defineConfig(({ command, isPreview }) => ({
         start_url: './',
         scope: './',
         display: 'standalone',
+        // Desktop detection uses the absolute, existing start URL as the app ID.
+        related_applications: [
+          { platform: 'webapp', url: './manifest.webmanifest', id: 'https://it-notifier.degsterin.com/' },
+          { platform: 'webapp', url: './manifest.webmanifest', id: 'https://degsterin.github.io/IT-Notifier/' },
+        ],
         background_color: '#10283b',
         theme_color: '#10283b',
         icons: [

@@ -4,6 +4,25 @@
 
 **[APPLIED]** The [custom domain](CUSTOM-DOMAINS.md) uses a new browser origin. Open `https://it-notifier.degsterin.com/#notifications` over HTTPS. Existing installations, permissions, local preferences and subscriptions do not transfer. On iPhone, add the new address to the Home Screen and open that installation. Select **Test sound** and **Test local notification** to check permission and playback. Both public sites keep enrolment, remote tests and private incident history disabled. No account or login is required.
 
+### Device setup on opening
+
+**[VALIDATED]** On each load and back-forward cache restoration the local PWA checks for missing installation and notification settings. The reminder is dismissible for this visit. It leaves monitoring and navigation available. Opening the app never requests permission, subscribes a device or sends a test automatically.
+
+- **Install app** uses the browser's [installation prompt](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/How_to/Trigger_install_prompt) on a click. **How to install** gives manual steps where that prompt is unavailable. An installed window, a successful install event or [matching installed app](https://developer.chrome.com/docs/capabilities/get-installed-related-apps) suppresses the installation step. Some browsers cannot confirm installations from a regular tab. Open the installed app from its icon in that case.
+- On iPhone and iPad, use **Share → Add to Home Screen** and open the app there before [requesting permission](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
+- **Enable notifications** shares the foreground switch in Preferences. It asks for [permission](https://developer.mozilla.org/en-US/docs/Web/API/Notification/requestPermission_static) on a click only when required. If blocked, change the permission in the browser or operating system and return. If the browser cannot support notifications, the reminder explains the requirements.
+- On a private installation, **Set up Web Push** opens Preferences for a separate opt-in. Public installations support foreground alerts only.
+
+The local checks exercised Chromium, Firefox and WebKit, with simulated permission and install responses. Physical device prompts and public publication remain **[PENDING]**.
+
+### Foreground status changes
+
+**[VALIDATED]** While the page is visible, an opted-in browser can request one generic Pulse notification per collection cycle. A click opens history. Custom audio plays at most once per cycle. Changes while closed can be missed. The public history lasts until the page reloads or closes. Private incident processing and the Outbox are separate.
+
+First observations, repeats, expired evidence and gaps of 45 seconds or more are silent. Public tabs keep independent histories. Notifications for changes in the same cycle share a tag. Only the dedicated loopback preview can coordinate its journal via Web Locks and shared storage. Automated checks simulate permission and display. Physical display and sound need device confirmation.
+
+**[CREATED]** The private configuration response reports whether the registry uses the resource scope. A test registration does not transfer to that scope. The indicator cannot establish dispatcher health or delivery.
+
 ## 1. Event types to preserve
 
 - New firing incident.
@@ -13,7 +32,13 @@
 - Monitoring source recovered.
 - Optional stale-data or backend-health warning, only where required by the existing behaviour.
 
-A source outage must not be reported as a resource outage. Show only type and severity on the lock screen. Keep environment and service details inside the PWA.
+A source outage must not be reported as a resource outage. Keep operational details inside the application.
+
+### Notification icons
+
+**[VALIDATED]** The foreground client and service worker request Pulse as both the icon and badge. Operating systems control their appearance. Automated tests verify a uniform operational title and message without service names, hosts, severity or event details. The worker uses the existing opaque delivery ID for routing and only signals a visible client after validating the payload.
+
+Local tests and simulations require a user action and use Pulse. Product-specific notification icons remain reserved for authorised views or explicit tests after a separate asset review. No product identifier is added to the push contract.
 
 ## 2. Notification architecture
 
@@ -99,7 +124,7 @@ The existing monitoring poller writes observations. It does not assign N01 sever
 
 The dispatch allow-list is `incident.warning`, `incident.critical`, `incident.escalated`, `incident.resolved`, `source.unavailable` and `source.recovered`. An explicit test targets one active device and creates a delivery with a distinct test UUID. It never inserts incident history or an Outbox row. This is the first device test to perform once the prerequisites are in place.
 
-The PWA requires no account, login, cookies or session. Browser permission and an interaction to unlock sound remain necessary. **Disable notifications** stops future deliveries to this installation. **Remove this device** erases its protected delivery material and requests browser unsubscription. Work already accepted by a provider or in flight may still arrive.
+The PWA requires no account, login, cookies or session. Browser permission and an interaction to unlock sound remain necessary. **Disable Web Push** stops future deliveries to this installation. **Remove this device** erases its protected delivery material and requests browser unsubscription. Work already accepted by a provider or in flight may still arrive.
 
 Each browser profile or Home Screen installation manages its own registration. The server uses a fixed local storage partition within the configured scope. Re-registration reuses the installation UUID or existing endpoint. Up to 20 devices may be registered per scope. **View registered devices** requests a read-only summary on the private installation. It shows the browser label, state, a six-character marker and which device is current. Markers may coincide. The summary never supplies a complete installation ID, endpoint or subscription key. Actions in the PWA apply to this installation only.
 
@@ -121,7 +146,7 @@ Each browser profile or Home Screen installation manages its own registration. T
 | `PUSH_SCOPE_ID` | Same materialised scope on both processes. |
 | `PUSH_ENCRYPTION_KEY`, `PUSH_INDEX_KEY` | Independent random 32-byte values encoded as unpadded base64url. Protect both. AES-256-GCM seals the endpoint and browser keys. HMAC-SHA-256 indexes the endpoint and material without logging them. |
 | `PUSH_KEY_VERSION` | Shared key identifier of 1–24 lower-case letters, digits, underscores or hyphens. Rotation requires planned re-enrolment or a separately reviewed re-encryption procedure. |
-| `PUSH_VAPID_PUBLIC_KEY` | Same uncompressed P-256 public key in unpadded base64url on both processes. The API returns only this public key. |
+| `PUSH_VAPID_PUBLIC_KEY` | Same uncompressed P-256 public key in unpadded base64url on both processes. The API returns the public key and the resource coverage flag. |
 | `PUSH_VAPID_PRIVATE_KEY`, `PUSH_VAPID_SUBJECT` | Delivery process only. A matching 32-byte private key encoded as unpadded base64url and a monitored mailto address or public HTTPS contact page without credentials, query or fragment. Keep the pair stable for existing subscriptions. |
 | `PUSH_API_ENABLED`, `PUSH_PREVIEW` | Set both to `yes` for the isolated Windows preview. The API rejects the private VAPID key. |
 | `API_PORT`, `DATABASE_URL` | Use 41838 and the approved isolated API connection for the existing readiness probe. The preview origin must be exactly `http://127.0.0.1:4173`. |
@@ -162,7 +187,7 @@ Use the build and preview commands above. The Fastify API, dispatcher, PostgreSQ
 1. Open `http://127.0.0.1:4173/IT-Notifier/` in a normal Edge or Chrome window on the Windows host. If the page fails to load, run `curl.exe --noproxy "*" -I http://127.0.0.1:4173/IT-Notifier/` in Windows PowerShell. Check the preview process and WSL loopback forwarding before investigating audio. Keep port 4173 on loopback. A phone cannot access the PC through its own loopback address.
 2. Open **Preferences → Sound alerts**. The initial volume is 70%. With **Enable sound** off, select each pattern and press **Test sound**. This exercises the same Web Audio patterns as foreground delivery. It does not send a notification, write a preference, create an incident or require notification permission.
 3. Check the six patterns below. Move the volume to zero and confirm silence. Restore the volume and turn on **Enable sound** to unlock future foreground alerts. Reload and confirm the preferences persist without automatic playback. A suspended or newly opened window may require another press of **Test sound**.
-4. Under **Notifications**, check for **Service worker · Ready**. Press **Test local notification** and allow notifications. Check the system banner or notification centre for **IT-Notifier · Local test**. Click it to open the settings. The service worker registration creates this notification on the device without subscribing or sending a Web Push.
+4. Under **Notifications**, check for **Service worker · Ready**. Press **Test local notification** and allow notifications. Check the Pulse icon and badge where supported. Check the system banner or notification centre for **IT-Notifier · Local test**. Click it to open the settings. The service worker registration creates this notification on the device without subscribing or sending a Web Push.
 5. If blocked, check the site's permission in [Edge](https://support.microsoft.com/en-gb/edge/manage-website-notifications-in-microsoft-edge) or [Chrome](https://support.google.com/chrome/answer/3220216?hl=en-uk). In [Windows notification settings](https://support.microsoft.com/en-gb/windows/experience/notifications-and-do-not-disturb-in-windows), check **Settings → System → Notifications**, the sender's banner and sound settings, and **Do not disturb**. Check the browser tab mute state and Windows volume mixer separately for foreground audio.
 
 | Sound | Pattern in Hz | Duration per tone | Relative gain |
@@ -178,17 +203,17 @@ Use the build and preview commands above. The Fastify API, dispatcher, PostgreSQ
 
 1. Use iOS 16.4 or later. On the trusted network, open the approved private HTTPS installation at `/IT-Notifier/` in Safari.
 2. Select **Share → Add to Home Screen**. Enable **Open as Web App** where shown and select **Add**. Launch from the installed icon. A Safari tab alone cannot validate this flow. See [Apple's installation guidance](https://support.apple.com/en-gb/guide/iphone/iphea86e5236/ios).
-3. Use **Test sound** in the visible app to unlock audio. Select **Enable notifications** from the installed app and grant permission directly in response to the tap. Check the app's notification settings and Focus mode. [Apple's Web Push guidance](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers) requires immediate visible presentation of incoming pushes.
+3. Use **Test sound** in the visible app to unlock audio. Select **Enable Web Push** from the installed app and grant permission directly in response to the tap. Check the app's notification settings and Focus mode. [Apple's Web Push guidance](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers) requires immediate visible presentation of incoming pushes.
 
 ### Real Web Push acceptance after separate authorisation
 
 For a single Windows test, use one normal browser profile and select one scenario. Keep the window visible with sound unlocked for foreground playback, or minimise it straight after submission for background delivery. Use **Send test notification** once. Wait for the receipt and confirm actual display separately. Skip repeat submissions and additional device checks until separately authorised. The general acceptance procedure below covers multiple sends.
 
 1. Complete the private setup above. Verify that **Private service** is connected. Use a separate registration for Edge, Chrome and the iPhone Home Screen app.
-2. Select **Enable notifications** and allow permission. Verify **Registered** and **Active**, then check **View registered devices**. Reopening the app must not duplicate the registration. If the subscription has gone stale, **Renew subscription** replaces it for this browser while retaining its installation ID. Renewal interrupts delivery until registration succeeds. If the server still lists the old registration as active, **Registration pending** blocks remote tests across reloads. Select **Retry registration** to confirm the replacement without unsubscribing again. Keep a working subscription when a test is merely delayed.
+2. Select **Enable Web Push** and allow permission. Verify **Registered** and **Active**, then check **View registered devices**. Reopening the app must not duplicate the registration. If the subscription has gone stale, **Renew subscription** replaces it for this browser while retaining its installation ID. Renewal interrupts delivery until registration succeeds. If the server still lists the old registration as active, **Registration pending** blocks remote tests across reloads. Select **Retry registration** to confirm the replacement without unsubscribing again. Keep a working subscription when a test is merely delayed.
 3. Select **Send test notification** once. The API allows three new tests per minute per scope. A queued receipt means the backend recorded the request. Provider acceptance does not establish that the device displayed it. Keep the window open to compare the local request and receipt times. Verify the system notification and open it to see the matching details. Check the custom test sound while the app is visible and unlocked.
 4. Repeat with the PWA in the background, then closed. Submit a test and immediately minimise or close the window or lock the phone before dispatch. If it arrives too soon, repeat after the rate limit resets. Inspect the lock screen, notification centre and click behaviour. The operating system controls background delivery and sounds. It may also play its own notification sound in the foreground. There is no custom background audio on iPhone.
-5. Select **Disable notifications**. Confirm that the device is disabled and the remote test button is unavailable. Re-enable, then select **Remove this device**. Confirm removal from the private summary and local unsubscription. Check for duplicate registrations and distinguish in-flight deliveries from newly scheduled ones.
+5. Select **Disable Web Push**. Confirm that the device is disabled and the remote test button is unavailable. Re-enable, then select **Remove this device**. Confirm removal from the private summary and local unsubscription. Check for duplicate registrations and distinguish in-flight deliveries from newly scheduled ones.
 6. Record actual versions, foreground and background observations, and failures without endpoint material or secrets. Real incident acceptance also depends on N03 and committed N01 events. No collector status is converted directly to an incident severity.
 
 ### Validation boundary
@@ -213,7 +238,7 @@ Manual tests allow a single network attempt. A timeout leaves an uncertain outco
 
 The Service Worker starts system display and foreground signalling independently. A rejected display is reported to the selected window separately. Only the matching Push message triggers the custom tone. A matching notification tag and opaque ID found via the browser notification API can confirm local presence after a visibility change without replaying audio. The page records request and window receipt times in memory. The provider response alone never generates a sound or a receipt.
 
-The isolated prefix is `/api/v1/notifications/`. JSON POST requests use `config`, `device`, `device-summary`, `register`, `preferences`, `remove`, `test` and `details`. The last requires both the installation ID and matching delivery ID. Notification messages contain only the opaque UUID, format version, event type and applicable severity. Workbox imports the push handler into the existing service worker. It displays immediately, including a generic fallback for malformed input, and selects one visible client for custom audio.
+The isolated prefix is `/api/v1/notifications/`. JSON POST requests use `config`, `device`, `device-summary`, `register`, `preferences`, `remove`, `test` and `details`. The last requires both the installation ID and matching delivery ID. Version 1 contains only the opaque UUID, format version, event type and applicable severity. Workbox imports the push handler into the existing service worker. Malformed input produces a generic fallback without a delivery link. The dispatcher remains isolated and remote operational delivery is pending.
 
 Migration 010 stores encrypted subscriptions, per-device deliveries and separate attempts. Enrolment records the current committed cursor under the scope lock. Re-enabling starts at the current cursor. New eligible events are projected from the existing Outbox without rewriting it. A unique scope, event and device prevents duplicate logical deliveries. Delivery attempts carry independent claim UUIDs and a 90-second lease. The dispatcher polls every five seconds, claims up to 20 deliveries with SKIP LOCKED and uses four concurrent senders. Each operation uses its own bounded transaction. A fresh check of the subscription generation precedes the HTTPS request outside the transaction.
 
@@ -230,7 +255,7 @@ To stop the feature, stop the dedicated delivery process and disable its flag. C
 1. Open [Active alerts](http://127.0.0.1:4173/IT-Notifier/#alerts) on the Windows host. Check **Incident API Online** and the check time. Search for a host, Memory, Disk, CPU or Mbps under **Latest checks**.
 2. Open [Incident history](http://127.0.0.1:4173/IT-Notifier/#history). Expand a cycle under **Collection log** to see its recorded values. The view shows up to 100 transitions and 20 committed collection cycles. These are display limits. The fixture has no automatic retention policy. A baseline records an existing problem silently. Outbox means an event was committed. It does not confirm delivery.
 3. Open [Preferences → Notifications](http://127.0.0.1:4173/IT-Notifier/#notifications). Enable **Incident notifications while open**, allow browser notifications, enable **Enable sound** and select **Test sound** to unlock audio. Leave the window visible. Adjust the Windows notification settings, Focus and volume if necessary. An initial load never replays old events. Subsequent visible polls request notifications for new Outbox events under 75 seconds old. Sound is opt-in, with one pattern per batch. A browser reload may require another audio gesture.
-4. The separate device test controls still use the original Push test scope. No subscription is transferred between scopes. No private API is reachable through the public Worker. Outside this preview, the updated client can display observed direct status changes for the lifetime of the window using the existing public V2 snapshot. Those changes never produce incident notifications.
+4. The separate device test controls still use the original Push test scope. No subscription is transferred between scopes. No private API is reachable through the public Worker. The separate [browser journal](#foreground-status-changes) uses the public projection. Its status notices never create incident or Outbox rows.
 
 ### Checks and evidence
 
@@ -241,6 +266,7 @@ To stop the feature, stop the dedicated delivery process and disable its flag. C
 | Disk used | Above 80% for 5 minutes | Linux root, Hyper-V /data, Windows C: |
 | Network traffic | Above 100 Mbps averaged over 5 minutes | Highest per-interface rate per host, inbound and outbound separately |
 | Exporter availability | Three failed evaluations spanning one minute | Pinned exporter job, host and instance only |
+| PostgreSQL connectivity | Three failed checks over one minute | Fresh `pg_up` from the same successful exporter scrape |
 | API health | HTTP 503 or a Grafana HTTP 200 response reporting database failing | Prometheus readiness and Grafana health on loopback |
 
 An explicit negative health result counts as a successful poll of the source and a critical failure of the checked API. An invalid response leaves the check inconclusive. A successful Prometheus probe alone cannot signal recovery if every range query fails. A valid empty matrix confirms a response and leaves the affected check unknown.
@@ -249,7 +275,7 @@ The private cards keep the last confirmed service status during a source outage.
 
 The Worker uses read-only [Prometheus range queries](https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries) and [counter rates](https://prometheus.io/docs/prometheus/latest/querying/functions/#rate) on loopback. The rate is converted from bytes per second to decimal megabits per second. Network traffic measures throughput, not a count of TCP connections. Set a positive integer in RESOURCE_TRAFFIC_MBPS before starting the Worker to change the limit. CPU, disk, memory and exporter rules follow the existing lab defaults. The Worker does not change Grafana or Prometheus configuration.
 
-Resource checks are additional identities on the existing three sources. The original N02 inventory and public V2 schema remain unchanged. Records include the evaluation time and current reading when available. Absence, ambiguous series, missing results and invalid values cannot clear an existing incident. A failed scrape concerns the exporter endpoint. It cannot establish host failure or database failure. The private collector does not evaluate database connectivity or ingest arbitrary Grafana or Loki logs. The history contains N01 changes and the collection log contains cycle outcomes and measurements.
+Resource checks are additional identities on the existing three sources. The original N02 inventory and public V2 schema remain unchanged. Records include the evaluation time and current reading when available. Absence, ambiguous series, missing results and invalid values cannot clear an existing incident. A failed scrape concerns the exporter endpoint. It cannot establish host failure or database failure. The private collector checks PostgreSQL through Prometheus. MySQL, MongoDB and Microsoft SQL Server remain indirect. The log includes inconclusive checks and source failures. It excludes raw Grafana and Loki logs. The history contains N01 changes and the collection log contains cycle outcomes and measurements.
 
 ### Isolated development composition
 

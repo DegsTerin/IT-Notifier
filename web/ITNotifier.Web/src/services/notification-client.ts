@@ -28,7 +28,7 @@ async function request<T>(action: string, body: object): Promise<T> {
 }
 
 export const notifications = {
-  config: () => request<{ publicKey: string }>('config', {}),
+  config: () => request<{ publicKey: string; resourceAlerts?: boolean }>('config', {}),
   device: (id: string) => request<{ device: Device | null }>('device', { id }),
   summary: (id: string | null) => request<{ devices: DeviceSummary[] }>('device-summary', { id }),
   details: (deviceId: string, id: string) => request<Detail>('details', { deviceId, id }),
@@ -59,9 +59,19 @@ export async function appRegistration() {
   if (registration?.scope !== scope || registration.active?.scriptURL !== new URL('sw.js', scope).href) return;
   return registration;
 }
+export function runningAsApp() {
+  return (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    ['standalone', 'minimal-ui', 'window-controls-overlay'].some(mode =>
+      window.matchMedia?.('(display-mode: ' + mode + ')').matches);
+}
+
+export function appleMobile() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}
+
 export function needsInstallation() {
-  return /iPhone/.test(navigator.userAgent) && !(navigator as Navigator & { standalone?: boolean }).standalone &&
-    !window.matchMedia?.('(display-mode: standalone)').matches;
+  return appleMobile() && !runningAsApp();
 }
 
 async function allowNotifications() {
@@ -71,12 +81,17 @@ async function allowNotifications() {
   }
 }
 
+export function pulseIcons(scope: string) {
+  const icon = new URL('pwa-192x192.png', scope).href;
+  return { icon, badge: icon };
+}
+
 export async function showLocalTest(registration: ServiceWorkerRegistration, pattern?: keyof typeof patterns) {
   await allowNotifications();
   const label = pattern && Object.hasOwn(patterns, pattern) ? patterns[pattern].label : null;
   await registration.showNotification(label ? 'IT-Notifier · Test · ' + label : 'IT-Notifier · Local test', {
     body: label ? 'Local alert simulation on this device.' : 'This notification was created on this device.',
-    icon: new URL('pwa-192x192.png', registration.scope).href,
+    ...pulseIcons(registration.scope),
     tag: label ? 'it-notifier-simulation-' + crypto.randomUUID() : 'it-notifier-local-test',
   });
 }

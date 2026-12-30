@@ -1,14 +1,9 @@
 // Loaded by the existing Workbox service worker. Never render arbitrary payload text.
 (() => {
-  const titles = {
-    'incident.warning': 'Warning incident',
-    'incident.critical': 'Critical incident',
-    'incident.escalated': 'Incident escalated · Critical',
-    'incident.resolved': 'Incident resolved',
-    'source.unavailable': 'Monitoring source unavailable',
-    'source.recovered': 'Monitoring source recovered',
-    test: 'IT-Notifier test notification',
-  };
+  const events = new Set([
+    'incident.warning', 'incident.critical', 'incident.escalated', 'incident.resolved',
+    'source.unavailable', 'source.recovered', 'test',
+  ]);
   const severity = {
     'incident.warning': 'WARNING', 'incident.critical': 'CRITICAL', 'incident.escalated': 'CRITICAL',
   };
@@ -27,23 +22,25 @@
     return target;
   }
 
-  async function displayNotification(title, id) {
-    await self.registration.showNotification(title, {
-      icon: new URL('pwa-192x192.png', scope).href,
+  async function displayNotification(test, id) {
+    const icon = new URL('pwa-192x192.png', scope).href;
+    await self.registration.showNotification(test ? 'IT-Notifier test notification' : 'IT-Notifier', {
+      icon, badge: icon,
+      ...(!test && { body: 'A monitoring update is available. Open IT-Notifier for details.' }),
       tag: 'it-notifier-' + id, data: { id },
     });
   }
   self.addEventListener('push', event => {
     let message;
     try { message = event.data?.json(); } catch { /* A malformed push must still be visible. */ }
-    const valid = message?.version === 1 && typeof message.id === 'string' && uuid.test(message.id) &&
-      typeof message.type === 'string' && Object.hasOwn(titles, message.type) &&
-      message.severity === (severity[message.type] ?? null) && Object.keys(message).length === 4;
+    const valid = message?.version === 1 && Object.keys(message).length === 4 &&
+      typeof message.id === 'string' && uuid.test(message.id) &&
+      typeof message.type === 'string' && events.has(message.type) &&
+      message.severity === (severity[message.type] ?? null);
     const id = valid ? message.id : '';
-    const title = valid ? titles[message.type] : 'IT-Notifier';
     // Start display immediately. A slow icon fetch or a rejected OS notification
     // must not prevent the visible client from receiving the real Push event.
-    const display = displayNotification(title, id);
+    const display = displayNotification(valid && message.type === 'test', id);
     const foreground = signalWindow(id, message?.type);
     event.waitUntil((async () => {
       const [shown, notified] = await Promise.allSettled([display, foreground]);
@@ -58,7 +55,8 @@
   self.addEventListener('notificationclick', event => {
     event.notification.close();
     const id = event.notification.data?.id;
-    const fragment = event.notification.data?.resource === true ? '#alerts' : typeof id === 'string' && uuid.test(id) ? '#notification/' + id : '#notifications';
+    const fragment = event.notification.data?.statusChange === true ? '#history' :
+      event.notification.data?.resource === true ? '#alerts' : typeof id === 'string' && uuid.test(id) ? '#notification/' + id : '#notifications';
     event.waitUntil((async () => {
       for (const client of await windows().catch(() => [])) {
         try {

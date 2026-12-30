@@ -1,4 +1,4 @@
-import { resourceInventory, localPushOwner, PushFailure, type DeviceRegistry, type DeliveryQueue } from '@it-notifier/application';
+import { resourceInventory, resourceScope, localPushOwner, PushFailure, type DeviceRegistry, type DeliveryQueue } from '@it-notifier/application';
 import { deviceLabels, pushEvents, sources, type DeliveryDetail, type PushType } from '@it-notifier/contracts';
 import type { RuntimeEnvironment } from './runtime-config.js';
 import { connectionOptions, assertCleanEnvironment } from './connection-policy.js';
@@ -86,6 +86,7 @@ export function deviceRegistry(call: Call, vault: Vault, scope: string, owner: s
   }
   return {
     publicKey,
+    resourceAlerts: scope === resourceScope,
     async summary(subject, id) {
       authorise(subject);
       const rows = await call('summary', [id]);

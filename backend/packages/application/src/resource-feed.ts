@@ -17,6 +17,8 @@ function description(key:string, readings:Readings) {
   const def = resourceInventory.catalogue.find(d => d.key === key);
   if (!def) throw new Error('Invalid check.');
   const value = readings?.[key];
+  if (key === 'pg-connectivity') return value === 0 ? 'Connection failed' :
+    value === 1 ? 'Connection successful' : 'No current reading';
   if (!('metric' in def)) return value === 0 ? 'Scrape failed' : value === 1 ? 'Scrape successful' : '';
   const traffic = def.metric.startsWith('traffic-');
   const threshold = traffic ? readings?.trafficLimit :
@@ -39,7 +41,7 @@ function serviceStatus(cycle: CycleLog, service: Definition) {
   if (feed?.outcome !== 'COMPLETE') return 'UNKNOWN';
   const check = feed.checks.find(c => c.key === service.key);
   if (check?.status === 'CLEAR') return 'UP';
-  if (check?.status === 'CRITICAL' || (service.method === 'prometheus_target' &&
+  if (check?.status === 'CRITICAL' || ((service.method === 'prometheus_target' || service.key === 'pg-connectivity') &&
     check?.status === 'PENDING' && cycle.readings?.[service.key] === 0)) return 'DOWN';
   return 'UNKNOWN';
 }
@@ -81,7 +83,8 @@ function monitoring(latest: CycleLog, {state, log, lastSuccess}: Feed): Snapshot
         return {id:d.id,name:d.name,sourceId:d.source,targetType:d.type,coverage:d.coverage,status,
           lastKnownStatus:known.get(d.key) ?? null,observedAt:null,checkedAt,isAvailable:status !== 'UNKNOWN',
           freshness:status === 'UNKNOWN' ? 'MISSING' : 'CURRENT',
-          errorCode:status === 'DOWN' ? d.method === 'http_health' ? 'HEALTH_FAILED' : 'SCRAPE_FAILED' : null};
+          errorCode:status === 'DOWN' ? d.method === 'http_health' ? 'HEALTH_FAILED' :
+            d.key === 'pg-connectivity' ? 'CONNECTION_FAILED' : 'SCRAPE_FAILED' : null};
       });
       return {id,monitorHost:hosts[id],status:'UNKNOWN',services,targetCount:services.length,
         healthyTargetCount:services.filter(s=>s.status==='UP').length,directCount:services.filter(s=>s.coverage==='DIRECT').length};
@@ -94,12 +97,23 @@ export function presentFeed(input:unknown) {
   const latest = log[0];
   if (!latest || latest.sequence !== cursor || latest.at !== state.lastEvaluatedAt || log.length>20 ||
       history.length>100 || !Number.isSafeInteger(latest.at)) throw new Error('Invalid incident feed.');
-  const presentChecks = (cycle:CycleLog) => cycle.results.flatMap(r => r.outcome === 'COMPLETE' ? r.checks.map(c => {
-    const def = resourceInventory.catalogue.find(d => d.key === c.key && d.source === r.sourceId);
-    if (!def) throw new Error('Invalid check.');
-    return {name:def.name,host:checkName(def.environment,def.id).host,status:c.status,
-      detail:description(c.key,cycle.readings),key:c.key};
-  }) : []);
+  const presentChecks = (cycle:CycleLog) => {
+    const results = new Map(cycle.results.map(result => [result.sourceId, result]));
+    for (const result of cycle.results) {
+      if (result.outcome === 'COMPLETE' && result.checks.some(c =>
+        !resourceInventory.catalogue.some(d => d.key === c.key && d.source === result.sourceId))) {
+        throw new Error('Invalid check.');
+      }
+    }
+    return resourceInventory.catalogue.map(def => {
+      const source = results.get(def.source);
+      const check = source?.outcome === 'COMPLETE' ? source.checks.find(c => c.key === def.key) : undefined;
+      const status = def.coverage === 'INDIRECT' ? 'INDIRECT' : check ? check.status : 'UNKNOWN';
+      return {name:def.name,host:checkName(def.environment,def.id).host,status,
+        detail:status === 'INDIRECT' ? 'No direct connectivity check' : check ? description(def.key,cycle.readings)
+          : 'Source · '+(source?.outcome ?? 'MISSING'),key:def.key};
+    });
+  };
   const checks = presentChecks(latest);
   const active = state.active.map(item => {
     const {host,name,key} = checkName(item.identity.environmentId,item.identity.targetId);
@@ -122,11 +136,11 @@ export function presentFeed(input:unknown) {
   });
   return {at:latest.at,monitoring:monitoring(latest,input as Feed),active:[...outages,...active],history:activity,
     checks:checks.map(({host,name,detail,status}) => ({host,name,detail,status})),
-    log:log.map(cycle => ({at:cycle.at,sequence:cycle.sequence,
-      records:presentChecks(cycle).filter(c => c.detail && c.detail !== 'No current reading')
-        .map(({host,name,detail}) => host+' · '+name+' · '+detail.split(' · ')[0]),
-      summary:cycle.results.map(r =>
-      sourceName(r.sourceId).name+' '+r.outcome).join(' · '),
-      unknown:cycle.results.reduce((sum,r) => sum+(r.outcome === 'COMPLETE' ?
-        r.checks.filter(c => ['UNKNOWN','STALE'].includes(c.status)).length : 0),0)}))};
+    log:log.map(cycle => {
+      const rows = presentChecks(cycle);
+      return {at:cycle.at,sequence:cycle.sequence,
+        records:rows.map(({host,name,status,detail}) => [host,name,status,detail].filter(Boolean).join(' · ')),
+        summary:cycle.results.map(r => sourceName(r.sourceId).name+' '+r.outcome).join(' · '),
+        unknown:rows.filter(c => ['UNKNOWN','STALE','INDIRECT'].includes(c.status)).length};
+    })};
 }

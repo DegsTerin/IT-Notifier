@@ -14,12 +14,44 @@ The PWA does not:
 
 The PWA checks API liveness independently of monitoring. The public snapshot and notification settings require no login. WebSocket updates and real device delivery checks remain pending.
 
+## Device setup
+
+**[VALIDATED]** The local build shows a [setup reminder](../../docs/NOTIFICATIONS.md#device-setup-on-opening) on each opening until installation and foreground notifications are enabled. Closing the reminder postpones it for the current visit. Browser support determines whether the install button or instructions appear. On iPhone and iPad, open the Home Screen app to enable alerts.
+
+## Dashboard
+
+**[VALIDATED]** Choose **Preferences → Dashboard layout** in the local preview. Changes take effect immediately. The browser stores the choice in `it-notifier-layout` independently of the colour theme, notification settings and status history. If storage is unavailable, the choice lasts for the current visit.
+
+- **Modern** is the default for a new browser or an unknown saved layout. It shows navigation across the top on wide screens. Select an environment heading to reveal host details. Each ring uses the total number of services in the snapshot.
+- **Classic** shares the navigation, environment grid and activity panels with Modern. Numeric totals replace the rings. Host details start expanded and can be collapsed independently.
+- **Focus** puts active alerts and recent activity above the environments. Unavailable sources appear first, followed by critical or down entries, then warnings or degraded entries. Within each group the oldest alerts appear first.
+
+In Focus, expand an alert or check to inspect its evidence and up to three changes for that check on the same host. **First seen** measures the interval from the recorded observation to the latest collection. A fault may have started earlier. If updates stop or evidence expires, the alert shows the last known state. **Unconfirmed** includes unknown, stale and indirect checks. A failed exporter alone cannot confirm a database outage.
+
+Use **All services**, **Down or degraded** and **Unknown** to filter the Focus environment cards. The totals at the top, alert lists and per-host availability counts still cover their full inventories. The filter resets when you leave the overview.
+
+All three layouts use the same monitoring data, palette and Pulse icon. Direct coverage describes the monitoring method and can overlap any status. A missing snapshot displays a dash. Select **View alerts** or **View history** for details, dates and search.
+
+**[VALIDATED]** The dashboard displays up to four complete rows per list. Scroll within the panel for older records. Use **Latest checks** for current observations and **Incidents**, **Notifications** or **Logs** for recent activity. Expand a log entry for its individual checks. The public notification list links accepted foreground display requests to the current page history. Reloading or closing the page clears the history, collection log and notification list. Theme, layout, sound and notification preferences are independent. The private list uses Outbox events. Neither proves that a person saw the banner.
+
+The build bundles Inter locally with its [licence](public/Inter-LICENSE.txt). The visual audit in `scripts/mobile-visual-audit.mjs` accepts `PWA_URL` and `AUDIT_OUTPUT_DIR` for local Chromium and WebKit checks.
+
 ## Requirements
 
 - Node.js supported LTS release.
 - npm.
 
 The GitHub Pages workflow currently uses Node.js 22. The backend pins its own versions in `backend/package.json`.
+
+## Live status preview
+
+**[VALIDATED]** On the lab host, build the PWA from this directory with `npm run build`. Start the preview with `npm run preview:status`. It binds only to 127.0.0.1 on port 4175 and uses the existing local Fastify listener on port 41828. Stop it with Ctrl+C. The private resource preview remains on port 4173.
+
+1. Open [Active alerts](http://127.0.0.1:4175/IT-Notifier/#alerts). Check the evaluation time and the individual service and source rows.
+2. Open [Incident history](http://127.0.0.1:4175/IT-Notifier/#history). Filter by service or host and expand a collection cycle. This experimental preview alone persists the V2 journal across reloads on this origin. It records observations while the dashboard is visible. Blocked storage limits it to the current page.
+3. In [Preferences](http://127.0.0.1:4175/IT-Notifier/#notifications), enable **Status notifications while open** and grant browser permission. For audible alerts, enable **Enable sound** and press **Test sound** after reloading. Permission, storage and audio activation are specific to this browser and origin.
+
+Only the fixed liveness and V2 reads are available through this preview. It uses the same public projection as the edge. Keep this development server local. No public origin, firewall or tunnel change is needed.
 
 ## Local development
 
@@ -49,7 +81,7 @@ The workflow validates pull requests and deploys after changes reach `main`. **[
 
 ## Local MVP-02
 
-Open [Preferences → Notifications](https://it-notifier.degsterin.com/#notifications) in a normal browser window. On iPhone, add the PWA to the Home Screen from Safari and open it from its icon. Under **Sound alerts**, select a pattern and press **Simulate alert**. Allow notifications and keep the window visible. The browser requests a system notification labelled as a test and plays the selected tones at the chosen volume. **Test sound** and **Test local notification** check each part separately.
+Open [Preferences → Notifications](https://it-notifier.degsterin.com/#notifications) in a normal browser window. On iPhone, add the PWA to the Home Screen from Safari and open it from its icon. Operational notifications use Pulse and generic wording. Under **Sound alerts**, select a pattern and press **Simulate alert**. Allow notifications and keep the window visible. The browser requests a system notification labelled as a test and plays the selected tones at the chosen volume. **Test sound** and **Test local notification** check each part separately.
 
 This simulation runs on the device. It creates no incident, sends no remote Push and leaves automatic sound preferences unchanged. The public site has no device management endpoint. Web Push enrolment and remote tests require the separate private service. Offline support covers static assets only.
 

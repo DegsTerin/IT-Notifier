@@ -4,7 +4,10 @@ import type { MonitoringSnapshot } from '../types/monitoring';
 export const workerOrigin = 'https://it-notifier-api.degsterin.workers.dev';
 export const customWorkerOrigin = 'https://it-notifier-api.degsterin.com';
 
+export const isStatusPreview = () => location.origin === 'http://127.0.0.1:4175';
+
 export function livenessEndpoint(base: string) {
+  if (isStatusPreview()) return '/health/live';
   const origin = [workerOrigin, customWorkerOrigin].find(url => base === url || base === url + '/');
   return origin ? origin + '/health/live' : null;
 }
@@ -19,7 +22,7 @@ function snapshotEndpoint(base: string) {
   }
 }
 
-export const snapshotPath = snapshotEndpoint(import.meta.env.VITE_API_BASE_URL?.trim() ?? '');
+export const snapshotPath = isStatusPreview() ? '/api/v1/monitoring/snapshot' : snapshotEndpoint(import.meta.env.VITE_API_BASE_URL?.trim() ?? '');
 
 export function monitoringClient(request: typeof fetch = fetch) {
   async function load(signal?: AbortSignal): Promise<MonitoringSnapshot | null> {

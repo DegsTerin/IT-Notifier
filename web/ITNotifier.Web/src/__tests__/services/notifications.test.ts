@@ -81,7 +81,7 @@ it('supports test, disable and removal directly without any login', async () => 
   fireEvent.click(screen.getByText('Send test notification'));
   expect(await screen.findByText('Test notification')).toBeInTheDocument();
   expect(notifications.test).toHaveBeenCalledWith(id, expect.any(String));
-  fireEvent.click(screen.getByText('Disable notifications'));
+  fireEvent.click(screen.getByText('Disable Web Push'));
   await waitFor(() => expect(screen.getByText('Remove this device')).toBeEnabled());
   expect(notifications.enable).toHaveBeenCalledWith(id, false);
   fireEvent.click(screen.getByText('Remove this device'));
@@ -110,7 +110,7 @@ it('recovers from an offline service without a sign-in prompt or automatic permi
   vi.mocked(fetch).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(Response.json({ publicKey: key }));
   render(createElement(NotificationSettings, { visible: true, open: vi.fn() }));
   fireEvent.click(await screen.findByText('Retry connection'));
-  await waitFor(() => expect(screen.getByText('Enable notifications')).toBeEnabled());
+  await waitFor(() => expect(screen.getByText('Enable Web Push')).toBeEnabled());
   expect(screen.queryByText(/sign in|sign out|GitHub/i)).not.toBeInTheDocument();
   expect(permission.requestPermission).not.toHaveBeenCalled();
   for (const [url, init] of vi.mocked(fetch).mock.calls) {
@@ -120,7 +120,7 @@ it('recovers from an offline service without a sign-in prompt or automatic permi
   }
 });
 
-function serviceWorker(visible = true) {
+function serviceWorker(visible = true, caches?: Pick<CacheStorage, 'match'>) {
   const scope = 'https://example.invalid/IT-Notifier/';
   const callbacks: Record<string, (event: unknown) => void> = {};
   const showNotification = vi.fn(async (_title: string, _options: NotificationOptions) => { });
@@ -129,7 +129,7 @@ function serviceWorker(visible = true) {
   const other = { ...client, focused: false, postMessage: vi.fn() };
   const matchAll = vi.fn(async () => [other, client]);
   new Function('self', worker)({
-    registration: { scope, showNotification }, clients: { matchAll, openWindow },
+    registration: { scope, showNotification }, clients: { matchAll, openWindow }, caches,
     addEventListener: (name: string, handler: (event: unknown) => void) => { callbacks[name] = handler; }
   });
   function fire(name: string, event: object) {
@@ -147,7 +147,7 @@ it('displays immediately, strips private fields and sounds only one foreground w
   expect(showNotification).toHaveBeenCalledOnce();
   await first;
   await fire('push', event);
-  expect(showNotification.mock.calls[0]).toEqual(['Critical incident', expect.objectContaining({ tag: 'it-notifier-' + id })]);
+  expect(showNotification.mock.calls[0]).toEqual(['IT-Notifier', expect.objectContaining({ tag: 'it-notifier-' + id })]);
   expect(JSON.stringify(showNotification.mock.calls)).not.toContain('secret');
   expect(client.postMessage).toHaveBeenCalledOnce();
   expect(other.postMessage).not.toHaveBeenCalled();
@@ -238,11 +238,11 @@ it('uses the local service worker without a backend, subscription or incident', 
   await screen.findByText(/No push was sent/);
   expect(permission.requestPermission).toHaveBeenCalledOnce();
   expect(registration.showNotification).toHaveBeenCalledWith('IT-Notifier · Local test',
-    expect.objectContaining({ icon: base + 'pwa-192x192.png' }));
+    expect.objectContaining({ icon: base + 'pwa-192x192.png', badge: base + 'pwa-192x192.png' }));
   expect(fetch).not.toHaveBeenCalled();
   expect(manager.subscribe).not.toHaveBeenCalled();
   expect(screen.queryByText('Send test notification')).not.toBeInTheDocument();
-  expect(screen.queryByText('Enable notifications')).not.toBeInTheDocument();
+  expect(screen.queryByText('Enable Web Push')).not.toBeInTheDocument();
   expect(manager.getSubscription).not.toHaveBeenCalled();
 });
 
@@ -261,7 +261,7 @@ it.each([
   render(createElement(NotificationSettings, { visible: true, open: vi.fn() }));
   const simulate = screen.getByRole('button', { name: 'Simulate alert' });
   await waitFor(() => expect(simulate).toBeEnabled());
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: pattern } });
+  fireEvent.change(screen.getByRole('combobox', {name:'Sound pattern'}), { target: { value: pattern } });
   expect(oscillators).toHaveLength(0);
   expect(permission.requestPermission).not.toHaveBeenCalled();
   fireEvent.click(simulate);
@@ -269,7 +269,7 @@ it.each([
   expect(permission.requestPermission).toHaveBeenCalledOnce();
   expect(registration.showNotification).toHaveBeenCalledOnce();
   expect(registration.showNotification).toHaveBeenCalledWith('IT-Notifier · Test · ' + label,
-    expect.objectContaining({ body: 'Local alert simulation on this device.' }));
+    expect.objectContaining({ body: 'Local alert simulation on this device.', icon: origin+'/pwa-192x192.png' }));
   expect(oscillators).toHaveLength(count);
   expect(fetch).not.toHaveBeenCalled();
   expect(manager.subscribe).not.toHaveBeenCalled();
@@ -301,7 +301,7 @@ it('keeps sound controls independent of notification support', () => {
   vi.stubGlobal('AudioContext', class {});
   render(createElement(NotificationSettings, { visible: true, open: vi.fn() }));
   expect(screen.getByText('Test local notification')).toBeDisabled();
-  expect(screen.getByText('Enable notifications')).toBeDisabled();
+  expect(screen.getByText('Enable Web Push')).toBeDisabled();
   expect(screen.getByText('Test sound')).toBeEnabled();
 });
 
@@ -338,7 +338,7 @@ it('shows only the private summaries and allows disabling after revocation', asy
   expect(document.body.innerHTML).not.toContain(id);
   expect(screen.getAllByText('Remove this device')).toHaveLength(1);
   expect(screen.getByText('Send test notification')).toBeDisabled();
-  fireEvent.click(screen.getByText('Disable notifications'));
+  fireEvent.click(screen.getByText('Disable Web Push'));
   await waitFor(() => expect(notifications.enable).toHaveBeenCalledWith(id, false));
   expect(permission.requestPermission).not.toHaveBeenCalled();
 });
@@ -517,7 +517,7 @@ it('plays the selected manual pattern independently and silences foreground aler
   const { unmount } = render(createElement(NotificationSettings, { visible: true, open: vi.fn() }));
   const volume = screen.getByRole('slider');
   expect(volume).toHaveValue('70');
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'source.recovered' } });
+  fireEvent.change(screen.getByRole('combobox', {name:'Sound pattern'}), { target: { value: 'source.recovered' } });
   expect(oscillators).toHaveLength(0);
   fireEvent.click(screen.getByText('Test sound'));
   await waitFor(() => expect(oscillators).toHaveLength(1));
@@ -525,7 +525,7 @@ it('plays the selected manual pattern independently and silences foreground aler
   fireEvent.change(volume, { target: { value: '40' } });
   expect(gains[0].setTargetAtTime).toHaveBeenCalledWith(0.048, 0, 0.01);
   expect(localStorage.getItem('it-notifier-volume')).toBe('40');
-  const toggle = screen.getByRole('checkbox');
+  const toggle = screen.getByRole('checkbox', {name:'Enable sound'});
   await act(async () => fireEvent.click(toggle));
   expect(localStorage.getItem('it-notifier-sound')).toBe('on');
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
@@ -593,17 +593,19 @@ it('reuses the manual delivery ID after a lost response and guards concurrent cl
 });
 
 it.each([
-  ['incident.warning', 'WARNING', 'Warning incident'],
-  ['incident.critical', 'CRITICAL', 'Critical incident'],
-  ['incident.escalated', 'CRITICAL', 'Incident escalated · Critical'],
-  ['incident.resolved', null, 'Incident resolved'],
-  ['source.unavailable', null, 'Monitoring source unavailable'],
-  ['source.recovered', null, 'Monitoring source recovered'],
-  ['test', null, 'IT-Notifier test notification'],
-])('shows only the approved title and scoped icon for %s', async (type, severity, title) => {
+  ['incident.warning', 'WARNING'],
+  ['incident.critical', 'CRITICAL'],
+  ['incident.escalated', 'CRITICAL'],
+  ['incident.resolved', null],
+  ['source.unavailable', null],
+  ['source.recovered', null],
+  ['test', null],
+])('shows only the generic message and scoped Pulse icon for %s', async (type, severity) => {
   const { fire, showNotification } = serviceWorker(false);
   await fire('push', { data: { json: () => ({ id, version: 1, type, severity }) } });
-  expect(showNotification.mock.calls[0]).toEqual([title, {
+  expect(showNotification.mock.calls[0]).toEqual([type === 'test' ? 'IT-Notifier test notification' : 'IT-Notifier', {
+    ...(type !== 'test' && {body:'A monitoring update is available. Open IT-Notifier for details.'}),
+    badge: 'https://example.invalid/IT-Notifier/pwa-192x192.png',
     icon: 'https://example.invalid/IT-Notifier/pwa-192x192.png', tag: 'it-notifier-' + id, data: { id },
   }]);
 });
@@ -620,3 +622,246 @@ it.each(['https://it-notifier.degsterin.com/', 'https://degsterin.github.io/IT-N
       expect(notificationTarget(origin)).toBeNull();
     } finally { vi.unstubAllEnvs(); }
   });
+
+it('batches public changes into a single generic notification and opens history', async () => {
+  const origin = 'https://it-notifier.degsterin.com';
+  vi.stubGlobal('location',{origin,hash:''});
+  sw.getRegistration.mockResolvedValue({...registration, scope:origin+'/', active:{scriptURL:origin+'/sw.js'}});
+  permission.permission = 'granted';
+  const props = {visible:true, open:vi.fn()};
+  const view = render(createElement(NotificationSettings,props));
+  const toggle = screen.getByRole('checkbox',{name:'Status notifications while open'});
+  await act(async () => fireEvent.click(toggle));
+  expect(localStorage.getItem('it-status-notices')).toBe('on');
+  const at = Date.now();
+  const row = {at,host:'private',name:'private',status:'DOWN',detail:'private'};
+  const update = (time:number) => view.rerender(createElement(NotificationSettings,{...props,visible:false,
+    changes:[{...row,at:time,status:'UP'}, {...row,at:time}]}));
+  update(at-60000);
+  expect(registration.showNotification).not.toHaveBeenCalled();
+  update(at);
+  await waitFor(() => expect(registration.showNotification).toHaveBeenCalledOnce());
+  expect(registration.showNotification).toHaveBeenCalledWith('IT-Notifier',
+    expect.objectContaining({tag:'it-status-'+at, data:{statusChange:true}}));
+  expect(JSON.stringify(registration.showNotification.mock.calls)).not.toContain('private');
+  update(at);
+  expect(registration.showNotification).toHaveBeenCalledOnce();
+  expect(fetch).not.toHaveBeenCalled();
+  const {fire,other} = serviceWorker();
+  await fire('notificationclick',{notification:{close:vi.fn(),data:{statusChange:true}}});
+  expect(other.postMessage).toHaveBeenCalledWith({kind:'it-notifier-open',fragment:'#history'});
+});
+
+it.each([true,false])('discloses resource incident coverage of a private registration (%s)',async resourceAlerts=>{
+  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({publicKey:key,resourceAlerts})));
+  render(createElement(NotificationSettings,{visible:true,open:vi.fn()}));
+  await screen.findByText(resourceAlerts ? /registration covers resource incidents/ : /registration does not cover resource incidents/);
+});
+
+it('honours another tab disabling notices even when Preferences is closed',async()=>{
+  const origin='https://it-notifier.degsterin.com';
+  vi.stubGlobal('location',{origin,hash:''});
+  sw.getRegistration.mockResolvedValue({...registration,scope:origin+'/',active:{scriptURL:origin+'/sw.js'}});
+  permission.permission='granted';
+  const key='it-status-notices';
+  localStorage.setItem(key,'on');
+  const props={visible:false,open:vi.fn()};
+  const view=render(createElement(NotificationSettings,props));
+  localStorage.setItem(key,'off');
+  act(()=>{window.dispatchEvent(new StorageEvent('storage',{key,newValue:'off'}));});
+  view.rerender(createElement(NotificationSettings,{...props,changes:[
+    {at:Date.now(),name:'Service',host:'Host',status:'DOWN',detail:''},
+  ]}));
+  await act(async()=>{});
+  expect(registration.showNotification).not.toHaveBeenCalled();
+});
+
+it.each(['mysql','../mysql','https://example.invalid/private','constructor', ['mysql'], null])(
+  'rejects a branded push payload with icon %j', async icon => {
+    const {fire, showNotification, client} = serviceWorker();
+    await fire('push', {data:{json:()=>({id, version:2, type:'incident.warning', severity:'WARNING', icon})}});
+    expect(showNotification).toHaveBeenCalledWith('IT-Notifier', expect.objectContaining({
+      icon: 'https://example.invalid/IT-Notifier/pwa-192x192.png', data:{id:''},
+    }));
+    expect(client.postMessage).not.toHaveBeenCalled();
+  });
+
+it('batches simultaneous products without identifying any in an OS notification', async () => {
+  const origin = 'https://it-notifier.degsterin.com';
+  vi.stubGlobal('location',{origin,hash:''});
+  sw.getRegistration.mockResolvedValue({...registration,scope:origin+'/',active:{scriptURL:origin+'/sw.js'}});
+  permission.permission = 'granted';
+  localStorage.setItem('it-status-notices','on');
+  const at = Date.now();
+  const changes = ['ubuntu-hyperv/mysql-exporter','ubuntu-wsl2/postgresql','ubuntu-wsl2/postgresql-exporter']
+    .map((key,i)=>({key,at,host:'private',name:'private',status:i?'UP':'DOWN',detail:'private'}));
+  const onNotified = vi.fn();
+  render(createElement(NotificationSettings,{visible:false,open:vi.fn(),changes,onNotified}));
+  await waitFor(()=>expect(onNotified).toHaveBeenCalledOnce());
+  expect(onNotified).toHaveBeenCalledWith(changes[0]);
+  expect(registration.showNotification.mock.calls).toEqual([['IT-Notifier',{
+    body:'A monitoring update is available. Open IT-Notifier for details.',
+    tag:'it-status-'+at,icon:origin+'/pwa-192x192.png',badge:origin+'/pwa-192x192.png',data:{statusChange:true},
+  }]]);
+  expect(JSON.stringify(registration.showNotification.mock.calls)).not.toContain('private');
+});
+
+it('protects private incident and source details with one Pulse notification', async () => {
+  permission.permission = 'granted';
+  // The feed origin is selected at module load, after the private location is set.
+  vi.resetModules();
+  const { NotificationSettings } = await import('../../NotificationSettings');
+  localStorage.setItem('it-resource-notices','on');
+  const at = Date.now();
+  const props = {visible:false,open:vi.fn()};
+  const feed = {at:at-1000,active:[],checks:[],history:[],log:[]};
+  const view = render(createElement(NotificationSettings,{...props,feed}));
+  const common = {sequence:2,at,status:'OPENED',detail:'private'};
+  view.rerender(createElement(NotificationSettings,{...props,feed:{...feed,at,history:[
+    {...common,ordinal:1,name:'Microsoft SQL Server',host:'Windows 11 - Notebook',event:'incident.warning'},
+    {...common,ordinal:2,name:'grafana-health',host:'Monitoring source',event:'source.unavailable'},
+  ]}}));
+  await waitFor(()=>expect(registration.showNotification).toHaveBeenCalledOnce());
+  expect(registration.showNotification.mock.calls).toEqual([['IT-Notifier',{
+    body:'A monitoring update is available. Open IT-Notifier for details.',
+    icon:scope+'pwa-192x192.png',badge:scope+'pwa-192x192.png',tag:'it-resource-'+at,data:{resource:true},
+  }]]);
+});
+
+it('never consults the appearance cache for an operational push',async()=>{
+  const match=vi.fn();
+  const {fire}=serviceWorker(false,{match});
+  await fire('push',{data:{json:()=>({id,version:1,type:'incident.critical',severity:'CRITICAL'})}});
+  expect(match).not.toHaveBeenCalled();
+});
+
+function openDashboard(standalone = false, ua = 'Windows Chrome') {
+  const base = 'https://it-notifier.degsterin.com/';
+  vi.stubGlobal('location', {origin:base.slice(0,-1), href:base, hash:''});
+  vi.stubGlobal('navigator', {userAgent:ua, serviceWorker:sw, standalone});
+  sw.getRegistration.mockResolvedValue({...registration, scope:base, active:{scriptURL:base+'sw.js'}});
+  return render(createElement(NotificationSettings, {startup:true, visible:false, open:vi.fn()}));
+}
+
+it('asks only on a click, enables the public alert preference and stops when installed', async () => {
+  openDashboard();
+  const enable = await screen.findByRole('button',{name:'Enable notifications'});
+  expect(permission.requestPermission).not.toHaveBeenCalled();
+  fireEvent.click(enable);
+  await waitFor(()=>expect(localStorage.getItem('it-status-notices')).toBe('on'));
+  expect(permission.requestPermission).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('button',{name:'Enable notifications'})).toBeNull();
+  expect(screen.getByRole('button',{name:'How to install'})).toBeEnabled();
+  act(()=>{window.dispatchEvent(new Event('appinstalled'));});
+  expect(screen.queryByLabelText('Device setup')).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(manager.subscribe).not.toHaveBeenCalled();
+});
+
+it('uses the deferred install prompt once per offer and keeps incomplete setup on dismissal', async () => {
+  openDashboard();
+  const prompt = vi.fn(async()=>({outcome:'dismissed'}));
+  const event = Object.assign(new Event('beforeinstallprompt',{cancelable:true}),{prompt});
+  act(()=>{window.dispatchEvent(event);});
+  expect(event.defaultPrevented).toBe(true);
+  expect(prompt).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'Install app'}));
+  await screen.findByText(/Look for Install/);
+  expect(prompt).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('button',{name:'Install app'})).toBeNull();
+  expect(permission.requestPermission).not.toHaveBeenCalled();
+});
+
+it('dismisses for one opening only, including a back-forward cache restoration', async () => {
+  permission.permission = 'granted';
+  const view = openDashboard(true);
+  await screen.findByRole('button',{name:'Enable notifications'});
+  const close = () => fireEvent.click(screen.getByRole('button',{name:'Remind me next time'}));
+  close();
+  expect(screen.queryByLabelText('Device setup')).toBeNull();
+  act(()=>{window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});
+  expect(screen.getByLabelText('Device setup')).toBeVisible();
+  close();
+  view.unmount();
+  openDashboard(true);
+  fireEvent.click(await screen.findByRole('button',{name:'Enable notifications'}));
+  expect(permission.requestPermission).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText('Device setup')).toBeNull();
+});
+
+it('offers only notifications for the installed PWA and reacts to unblocking in settings', async () => {
+  permission.permission = 'denied';
+  openDashboard(true);
+  expect(screen.getByText(/Notifications are blocked/)).toBeVisible();
+  expect(screen.queryByRole('button',{name:'How to install'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Enable notifications'})).toBeNull();
+  permission.permission = 'granted';
+  act(()=>{window.dispatchEvent(new Event('focus'));});
+  fireEvent.click(await screen.findByRole('button',{name:'Enable notifications'}));
+  expect(screen.queryByLabelText('Device setup')).toBeNull();
+  expect(permission.requestPermission).not.toHaveBeenCalled();
+});
+
+it.each(['iPhone','iPad','Macintosh'])('requires Home Screen launch first on %s', async ua => {
+  const view = openDashboard(false, ua);
+  if (ua === 'Macintosh') {
+    Object.defineProperty(navigator,'maxTouchPoints',{value:5});
+    view.rerender(createElement(NotificationSettings,{startup:true,visible:false,open:vi.fn()}));
+  }
+  expect(screen.getByText(/Share → Add to Home Screen/)).toBeVisible();
+  expect(screen.queryByRole('button',{name:'Enable notifications'})).toBeNull();
+  expect(permission.requestPermission).not.toHaveBeenCalled();
+  view.unmount();
+  openDashboard(true,ua);
+  expect(await screen.findByRole('button',{name:'Enable notifications'})).toBeEnabled();
+  expect(screen.queryByText(/Add to Home Screen/)).toBeNull();
+});
+
+it('keeps the dashboard usable without notification support', () => {
+  vi.stubGlobal('Notification',undefined);
+  openDashboard(false,'Linux Firefox');
+  expect(screen.getByText(/supported browser and a secure connection/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'How to install'}));
+  expect(screen.getByText(/Look for Install/)).toBeVisible();
+  expect(screen.queryByRole('button',{name:'Enable notifications'})).toBeNull();
+});
+
+it('does not automatically subscribe when private push is missing', async () => {
+  const open = vi.fn();
+  permission.permission = 'granted';
+  localStorage.setItem('it-status-notices','on');
+  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({publicKey:key,resourceAlerts:true})));
+  render(createElement(NotificationSettings, {visible:false, startup:true, open}));
+  fireEvent.click(await screen.findByRole('button',{name:'Set up Web Push'}));
+  expect(open).toHaveBeenCalledOnce();
+  expect(manager.subscribe).not.toHaveBeenCalled();
+});
+
+it('recognises this installation from a regular tab and ignores other apps', async () => {
+  permission.permission = 'granted';
+  localStorage.setItem('it-status-notices','on');
+  const base = 'https://degsterin.github.io/IT-Notifier/';
+  vi.stubEnv('BASE_URL','./');
+  try {
+    vi.stubGlobal('location',{origin:new URL(base).origin, href:base+'#history', hash:''});
+    const lookup = vi.fn(async () => [{platform:'webapp',id:'https://degsterin.github.io/other/'}]);
+    vi.stubGlobal('navigator',{userAgent:'Windows',serviceWorker:sw,getInstalledRelatedApps:lookup});
+    const props = {startup:true, visible:false, open:vi.fn()};
+    const view = render(createElement(NotificationSettings,props));
+    await act(async()=>{});
+    expect(screen.getByRole('button',{name:'How to install'})).toBeVisible();
+    view.unmount();
+    lookup.mockResolvedValue([{platform:'webapp',id:base}]);
+    render(createElement(NotificationSettings,props));
+    await waitFor(()=>expect(screen.queryByLabelText('Device setup')).toBeNull());
+  } finally { vi.unstubAllEnvs(); }
+});
+
+it('keeps alerts off after a refusal and gives recovery guidance', async () => {
+  permission.requestPermission.mockResolvedValueOnce('denied');
+  openDashboard(true);
+  fireEvent.click(await screen.findByRole('button',{name:'Enable notifications'}));
+  expect(await screen.findByText(/Notifications are blocked/)).toBeVisible();
+  expect(localStorage.getItem('it-status-notices')).toBe('off');
+  expect(permission.requestPermission).toHaveBeenCalledOnce();
+});

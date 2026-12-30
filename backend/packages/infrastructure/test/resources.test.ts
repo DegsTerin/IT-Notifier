@@ -67,6 +67,48 @@ describe('private resource collection', () => {
     await expect(poll('prometheus')).resolves.toMatchObject({outcome:'COMPLETE'});
   });
 
+  it('requires independent PostgreSQL evidence and preserves an incident across lost scrapes',async () => {
+    let samples: number[] = [];
+    vi.stubGlobal('fetch',async (url:string) => {
+      if (url.includes('/query?')) return Response.json({status:'success',data:{resultType:'vector',result:[]}});
+      const params = new URL(url).searchParams;
+      const query = params.get('query')!;
+      const end = Number(params.get('end'));
+      const result = [];
+      if (query.startsWith('pg_up{')) {
+        const metric = {job:'postgres_destination',instance:'127.0.0.1:9187',monitor_host:'PostgreSQL 18 - Ubuntu 24.04 - WSL2'};
+        expect(query).toContain('timestamp(pg_up{');
+        expect(query).toContain('group_left timestamp(up{');
+        expect(query).toContain(' == 1 and ');
+        if (samples.length) result.push({metric,values:samples.map((n,i)=>[end-(samples.length-i-1)*30,String(n)])});
+      }
+      return Response.json({status:'success',data:{resultType:'matrix',result}});
+    });
+    async function run(state:ReturnType<typeof initialIncidentState>, at:number, values:number[]) {
+      samples = values;
+      const response = await poll('prometheus');
+      const results = sources.map(id=>id === 'prometheus' ? normaliseForInventory(response,resourceInventory)
+        : {sourceId:id,outcome:'MISSING'} as const);
+      const decision = decide(state,results,at,resourceInventory);
+      const feed = presentFeed({state:decision.nextState,cursor:at,history:[],
+        log:[{at,sequence:at,results,readings:response.readings}]});
+      return {...decision,feed};
+    }
+    const initial = await run(initialIncidentState(),1,[1]);
+    expect(initial.events).toEqual([]);
+    const pending = await run(initial.nextState,2,[1,0,0]);
+    expect(pending.events).toEqual([]);
+    const down = await run(pending.nextState,3,[0,0,0]);
+    expect(down.events.map(e=>e.type)).toEqual(['incident.critical']);
+    expect(down.feed.monitoring.environments.flatMap(e=>e.services).find(s=>s.id==='postgresql'))
+      .toMatchObject({status:'DOWN',errorCode:'CONNECTION_FAILED'});
+    expect(down.feed.active[0]?.detail).toBe('Connection failed');
+    expect(down.feed.log[0]?.records).toHaveLength(resourceInventory.catalogue.length);
+    const missing = await run(down.nextState,4,[]);
+    expect(missing.nextState.active).toEqual(down.nextState.active);
+    expect((await run(missing.nextState,5,[1])).events.map(e=>e.type)).toEqual(['incident.resolved']);
+  });
+
   it('preserves last known service states and independent successes beyond the collection log',() => {
     const good = sources.map(sourceId=>normaliseForInventory({sourceId,outcome:'COMPLETE',
       checks:resourceInventory.catalogue.filter(d=>d.source===sourceId).map(d=>({
@@ -78,7 +120,10 @@ describe('private resource collection', () => {
     const outage = {at:22,sequence:22,results,readings:null};
     const prior = {at:1,sequence:1,results:good,readings:null};
     for (const input of [{log:[outage,prior]},{log:[outage],lastSuccess:{prometheus:1}}]) {
-      const {monitoring} = presentFeed({cursor:22,state,history:[],...input});
+      const {monitoring,checks,log} = presentFeed({cursor:22,state,history:[],...input});
+      expect(checks).toHaveLength(resourceInventory.catalogue.length);
+      expect(checks.find(c=>c.name==='Windows Exporter')).toMatchObject({status:'UNKNOWN',detail:'Source · TIMEOUT'});
+      expect(log[0]?.unknown).toBe(resourceInventory.catalogue.length-2);
       expect(monitoring.sources[0]).toMatchObject({availability:'UNAVAILABLE',lastSuccessAt:new Date(1).toISOString()});
       expect(monitoring.sources[1]?.lastSuccessAt).toBe(new Date(22).toISOString());
       const services = monitoring.environments.flatMap(env=>env.services);
