@@ -10,6 +10,18 @@ export function isUnconfirmed(row: Check) {
   return ['UNKNOWN', 'STALE', 'INDIRECT'].includes(row.status);
 }
 
+// Public checks have stable keys. The isolated feed only supplies host and name.
+function sameCheck(row: Check, item: Check) {
+  return row.key ? item.key === row.key : item.host === row.host && item.name === row.name;
+}
+
+export function activeEvidence(row: Entry, feed: Feed, stale: boolean) {
+  const check = feed.checks.find(item => sameCheck(row, item));
+  // Private source outages can be reported without a corresponding service check.
+  const lastKnown = stale || (check ? isUnconfirmed(check) : !!row.key);
+  return { check, lastKnown };
+}
+
 export function byPriority(a: Entry, b: Entry) {
   return (priority[a.status] ?? 3) - (priority[b.status] ?? 3) || a.at - b.at;
 }
@@ -27,12 +39,9 @@ const date = (at: number) => new Date(at).toLocaleString('en-GB');
 export function TriageRow({ row, feed, stale, active, tone }: {
   row: Entry; feed: Feed; stale: boolean; active: boolean; tone: string;
 }) {
-  const matches = (item: Feed['checks'][number]) => row.key
-    ? item.key === row.key : item.host === row.host && item.name === row.name;
-  const check = feed.checks.find(matches);
-  const awaiting = active && check && isUnconfirmed(check);
-  const lastKnown = stale || awaiting;
-  const changes = feed.history.filter(matches).slice(0, 3);
+  const { check, lastKnown } = active ? activeEvidence(row, feed, stale) : { check: row, lastKnown: stale };
+  const awaiting = active && lastKnown;
+  const changes = feed.history.filter(item => sameCheck(row, item)).slice(0, 3);
   return <li className="triage-row">
     <details>
       <summary>

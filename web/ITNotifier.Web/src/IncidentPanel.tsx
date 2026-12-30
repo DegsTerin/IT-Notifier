@@ -1,5 +1,5 @@
 import { isStatusPreview } from './services/monitoring-client';
-import { byPriority, isUnconfirmed, TriageRow } from './TriageRow';
+import { activeEvidence, byPriority, isUnconfirmed, TriageRow } from './TriageRow';
 import { Icon } from './Icon';
 import { displayLabel } from './config/monitored-environments';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -11,15 +11,17 @@ const tones:Record<string,string> = {
   AVAILABLE:'healthy', CLEAR:'healthy', UP:'healthy', RESOLVED:'healthy', RECOVERED:'healthy',
 };
 const date = (at:number) => new Date(at).toLocaleString('en-GB');
-function ActivityRow({ row }: { row: Entry }) {
-  const tone = tones[row.status] ?? 'unknown';
+function ActivityRow({ row, lastKnown }: { row: Entry; lastKnown: boolean }) {
+  const tone = lastKnown ? 'unknown' : tones[row.status] ?? 'unknown';
   const icon = tone === 'healthy' ? 'up' : tone === 'critical' ? 'down' : 'alert';
   const at = new Date(row.at);
   const today = at.toDateString() === new Date().toDateString();
   return <li className="activity-row">
     <span className={`event-symbol ${tone}`}><Icon name={icon} size={20} /></span>
-    <div><strong>{displayLabel(row.name)}</strong><span>{displayLabel(row.host)}</span></div>
-    <span className={`status-badge ${tone}`}>{row.status}</span>
+    <div><strong>{displayLabel(row.name)}</strong><span>{displayLabel(row.host)}
+      {lastKnown && <><br />Awaiting fresh evidence.</>}
+    </span></div>
+    <span className={`status-badge ${tone}`}>{lastKnown && 'Last '}{row.status}</span>
     <time dateTime={at.toISOString()} title={date(row.at)}>
       <Icon name="clock" size={15} />
       {today ? at.toLocaleTimeString('en-GB') : at.toLocaleString('en-GB', { dateStyle:'short', timeStyle:'short' })}
@@ -27,11 +29,12 @@ function ActivityRow({ row }: { row: Entry }) {
   </li>;
 }
 
-function Row({row}:{row:Entry|Check}) {
+function Row({row, lastKnown=false}:{row:Entry|Check; lastKnown?:boolean}) {
+  const tone = lastKnown ? 'unknown' : tones[row.status] ?? 'unknown';
   return <li>
     <div><strong>{displayLabel(row.name)}</strong><span>{displayLabel(row.host)}</span>
-      {row.detail && <small>{row.detail}</small>}</div>
-    <div><span className={'status-badge '+(tones[row.status] ?? 'unknown')}>{row.status}</span>
+      {lastKnown ? <small>Awaiting fresh evidence. Current status unknown.</small> : row.detail && <small>{row.detail}</small>}</div>
+    <div><span className={'status-badge '+tone}>{lastKnown && 'Last '}{row.status}</span>
       {'at' in row && <time dateTime={new Date(row.at).toISOString()}>{date(row.at)}</time>}
       {'baseline' in row && row.baseline && <small>First observation</small>}
       {'sequence' in row && <small>Cycle #{row.sequence} · {row.event ? 'Outbox' : 'Silent'}</small>}</div>
@@ -100,7 +103,7 @@ function OverviewPanel({incidents, history, open, triage}: {incidents:Incidents;
       const key = [row.key ?? row.host,row.name,row.ordinal,checks ? '' : row.at].join('/');
       return triage
         ? <TriageRow key={key} row={row} feed={feed} active={view==='Alerts'} stale={stale} tone={tones[row.status] ?? 'unknown'} />
-        : <ActivityRow key={key} row={row}/>;
+        : <ActivityRow key={key} row={row} lastKnown={view === 'Alerts' && activeEvidence(row, feed, stale).lastKnown}/>;
     });
   const empty = !feed ? failed ? 'Private incident service unavailable.' : 'Waiting for monitoring data.'
     : view === 'Logs' ? 'No collection cycles recorded yet.'
@@ -158,7 +161,7 @@ export function IncidentPanel({incidents,history=false,open,triage=false}:{
       placeholder="Filter by host, check or status" value={filter} onChange={e=>setFilter(e.target.value)}/>}
     {items.length ? <ul className="incident-list">{items.map(row => {
       const key = [row.host,row.name,row.at,row.ordinal].join('/');
-      return <Row key={key} row={row}/>;
+      return <Row key={key} row={row} lastKnown={!history && !!feed && activeEvidence(row, feed, stale).lastKnown}/>;
     })}</ul> :
       <p className="incident-empty">{!feed ? failed ? 'Private incident service unavailable.' : 'Waiting for monitoring data.'
         : filter ? history ? 'No matching changes.' : 'No matching active alerts.' : history ? 'No changes recorded yet.' : stale ? 'Current state unknown.'

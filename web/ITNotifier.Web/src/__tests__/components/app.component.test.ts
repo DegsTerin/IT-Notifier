@@ -117,6 +117,116 @@ describe('App component', () => {
     }
   });
 
+  describe.each(['modern', 'classic', 'focus'])('%s active evidence', layout => {
+    const hyperv = example.environments.find(env => env.id === 'ubuntu-hyperv')!.monitorHost;
+    const wsl = example.environments.find(env => env.id === 'ubuntu-wsl2')!.monitorHost;
+    const rows = (list: 'Alerts' | 'Incidents') =>
+      Array.from(screen.getByRole('list', {name:list}).children);
+    const exporter = (host: string) => rows('Alerts').find(item =>
+      item.textContent?.includes(host) && item.textContent.includes('Linux Exporter'))!;
+    const statuses = (list: 'Alerts' | 'Incidents') =>
+      rows(list).map(item => item.querySelector('.status-badge')!.textContent);
+
+    beforeEach(() => {
+      localStorage.setItem('it-notifier-layout', layout);
+      vi.useFakeTimers();
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    async function poll(state: 'UP' | 'DOWN' | 'DEGRADED' | 'UNKNOWN' | 'STALE' | 'OUTAGE' | 'EXPIRED',
+      otherDown = false) {
+      const first = !mockFetch.mock.calls.length;
+      const time = Date.now() + (first ? 0 : 15000);
+      const stamp = new Date(time).toISOString();
+      const source = state === 'OUTAGE' ? 'UNAVAILABLE' : state === 'EXPIRED' ? 'UNKNOWN' : 'AVAILABLE';
+      const data: MonitoringSnapshot = await monitoringResponse(source, stamp).json();
+      if (source === 'AVAILABLE') {
+        for (const env of data.environments) {
+          const service = env.services.find(row => row.id === 'node-exporter');
+          if (!service || (env.monitorHost !== hyperv && !otherDown)) continue;
+          const status = env.monitorHost === hyperv ? state : 'DOWN';
+          if (status === 'UNKNOWN' || status === 'STALE') {
+            Object.assign(service, { status:'UNKNOWN', isAvailable:false,
+              freshness:status === 'STALE' ? 'STALE' : 'MISSING',
+              errorCode:status === 'STALE' ? 'SIGNAL_STALE' : 'TARGET_MISSING',
+              observedAt:status === 'STALE' ? new Date(time-80000).toISOString() : null,
+              lastKnownStatus:status === 'STALE' ? 'DOWN' : null });
+          } else {
+            Object.assign(service, {status,lastKnownStatus:status,errorCode:status === 'DOWN' ? 'SCRAPE_FAILED' : null});
+          }
+          env.healthyTargetCount = env.services.filter(row => row.status === 'UP').length;
+        }
+      }
+      mockFetch.mockResolvedValueOnce(Response.json(data));
+      await act(async () => {
+        if (first) render(createElement(App));
+        else await vi.advanceTimersByTimeAsync(15000);
+      });
+      expect(screen.getByRole('status',{name:'Prometheus monitoring'})).toHaveTextContent(
+        source === 'AVAILABLE' ? 'Prometheus Available' : source === 'UNAVAILABLE' ? 'Prometheus Unavailable' : 'Prometheus Unknown');
+      return stamp;
+    }
+
+    it.each(['UNKNOWN','STALE'] as const)('isolates %s evidence from the other Linux Exporter in a fresh snapshot', async loss => {
+      await poll('UP');
+      const opened = await poll('DOWN',true);
+      expect(statuses('Alerts')).toEqual(['DOWN','DOWN']);
+      await poll(loss,true);
+      expect(screen.queryByText(/Updates unavailable/)).toBeNull();
+      const affected = exporter(hyperv);
+      expect(affected.querySelector('.status-badge')).toHaveTextContent(/^Last DOWN$/);
+      expect(affected.querySelector('.status-badge')).toHaveClass('unknown');
+      expect(affected.querySelector('time')).toHaveAttribute('datetime',opened);
+      expect(affected).toHaveTextContent('Awaiting fresh evidence');
+      expect(exporter(wsl).querySelector('.status-badge')).toHaveTextContent(/^DOWN$/);
+      expect(exporter(wsl).querySelector('.status-badge')).toHaveClass('critical');
+      expect(statuses('Incidents')).toEqual(['DOWN','DOWN']);
+      await poll('DOWN',true);
+      expect(statuses('Alerts')).toEqual(['DOWN','DOWN']);
+      expect(exporter(hyperv).querySelector('time')).toHaveAttribute('datetime',opened);
+      expect(statuses('Incidents')).toEqual(['DOWN','DOWN']);
+    });
+
+    it.each(['DOWN','DEGRADED'] as const)('retains the first %s observation until confirmed recovery', async state => {
+      const opened = await poll(state);
+      await poll('UNKNOWN');
+      expect(statuses('Alerts')).toEqual(['Last '+state]);
+      expect(exporter(hyperv).querySelector('time')).toHaveAttribute('datetime',opened);
+      expect(statuses('Incidents')).toEqual([state]);
+      await poll('UP');
+      expect(screen.queryByRole('list',{name:'Alerts'})).toBeNull();
+      expect(statuses('Incidents')).toEqual(['UP',state]);
+      expect(rows('Incidents')[1].querySelector('time')).toHaveAttribute('datetime',opened);
+    });
+
+    it('marks a retained alert as last known when the whole snapshot is unavailable', async () => {
+      const opened = await poll('DOWN');
+      mockFetch.mockRejectedValueOnce(new Error('Offline'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+      expect(screen.getByText('Snapshot unavailable.')).toBeVisible();
+      expect(statuses('Alerts')).toEqual(['Last DOWN']);
+      expect(exporter(hyperv).querySelector('time')).toHaveAttribute('datetime',opened);
+      expect(statuses('Incidents')).toEqual(['DOWN']);
+      expect(rows('Incidents')[0].querySelector('.status-badge')).toHaveClass('critical');
+    });
+
+    it('distinguishes a current source outage from a globally expired snapshot', async () => {
+      await poll('DOWN');
+      const outage = await poll('OUTAGE');
+      expect(statuses('Alerts').sort()).toEqual(['Last DOWN','UNAVAILABLE']);
+      expect(screen.queryByText(/Updates unavailable/)).toBeNull();
+      await poll('EXPIRED');
+      expect(screen.getAllByText(/Updates unavailable/)).toHaveLength(2);
+      expect(statuses('Alerts').sort()).toEqual(['Last DOWN','Last UNAVAILABLE']);
+      expect(statuses('Incidents')).toEqual(['UNAVAILABLE','DOWN']);
+      const source = rows('Alerts').find(item => item.textContent?.includes('Prometheus inventory'))!;
+      expect(source.querySelector('time')).toHaveAttribute('datetime',outage);
+      fireEvent.click(screen.getByRole('button',{name:/View alerts/}));
+      expect(screen.getByText('Last UNAVAILABLE')).toHaveClass('unknown');
+      expect(screen.getByText('Last DOWN')).toHaveClass('unknown');
+    });
+  });
+
   it('prioritises Focus alerts, filters services and separates lost evidence from outages', async () => {
     localStorage.setItem('it-notifier-layout', 'focus');
     const now = Date.now();

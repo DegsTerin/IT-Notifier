@@ -125,3 +125,23 @@ it.each(['https://it-notifier.degsterin.com','https://degsterin.github.io','http
   expect(getItem).not.toHaveBeenCalled();
   expect(setItem).not.toHaveBeenCalled();
 });
+
+it.each(['DOWN','DEGRADED'] as const)('preserves a first %s across expiry, reconfirmation and recovery', status => {
+  const initial = recordSnapshot(null,snapshot(1000,status),true);
+  expect(initial.changes).toEqual([]);
+  const original = initial.feed!.history[0];
+  expect(original).toMatchObject({key:'test/service',status,at:1000,baseline:true});
+
+  const expiry = {...snapshot(1000,'UNKNOWN'),generatedAt:new Date(2000).toISOString()};
+  const lost = recordSnapshot(initial.feed,expiry,false);
+  const confirmed = recordSnapshot(lost.feed,snapshot(3000,status),false);
+  for (const result of [lost,confirmed]) {
+    expect(result.changes).toEqual([]);
+    expect(result.feed!.active).toMatchObject([{key:'test/service',status,at:1000}]);
+    expect(result.feed!.history).toEqual([original]);
+  }
+  const clear = recordSnapshot(confirmed.feed,snapshot(4000,'UP'),false);
+  expect(clear.feed!.active).toEqual([]);
+  expect(clear.changes).toMatchObject([{status:'UP',at:4000,baseline:false}]);
+  expect(clear.feed!.history).toEqual([clear.changes[0],original]);
+});
