@@ -3,6 +3,22 @@
 **Status:** migration plan. Items are not complete merely because they are documented.  
 **Reference date:** 21 December 2026.
 
+## Notification increments
+
+[N03-A](N03-RELIABLE-INCIDENT-COLLECTION.md) covers evaluation contracts only. Require independent review and explicit authorisation at every boundary from N03-A to N03-G. The following work remains pending.
+
+| Increment | Acceptance boundary |
+| --- | --- |
+| N03 | Trusted collection and durable incident processing with the PWA closed |
+| N04 | Private incident reads, isolated authorisation contract tests and separation of the aggregate public projection from operational detail |
+| N05 | Authorised devices, access restoration for previously authorised installations only, explicit logout, revocation and Web Push integration |
+| N06 | Authorised delivery of service, CPU, memory and disk events with generic Pulse content on the lock screen |
+| N07 | GPU and VRAM by validated adapter, with separate dedicated and shared memory semantics |
+| N08 | Physical Windows, Linux, Android and iOS acceptance, including background delivery where supported |
+| N09 | Individual preferences, configurable thresholds and recovery policies |
+
+Keep V2 compatible during the transition. Private reads and delivery remain blocked until the approved authorisation mechanism exists. Record hardware limitations separately from acceptance of the other resource categories.
+
 ## MVP-02 four-environment delivery
 
 - [x] Implement the local V2 projection, 13 service mappings, ten direct methods and three explicit indirect checks.

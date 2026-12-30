@@ -124,6 +124,12 @@ This log records the approved product and architecture decisions. A planned comp
   - Existing Prometheus, Grafana, Loki and exporter infrastructure remains the initial collection platform.
   - Status-change history and notifications may refer to any registered target category.
 
+## N03-A implementation note for ADR-012
+
+**[CREATED]** The [N03-A evaluation contract](N03-RELIABLE-INCIDENT-COLLECTION.md) separates observed evidence from the expectation that a target should be running. It derives 23 checks from the existing catalogues. Hyper-V starts intentionally off. After a suspension, both the calculation and confirmation windows require new evidence. The collector, incident engine, SQL and delivery paths retain their previous behaviour.
+
+**[PROPOSED]** The recovery thresholds and timings are isolated candidates. Operational activation, the migration number and critical resource limits remain separate decisions. GPU and dedicated GPU memory retain their own N07 review.
+
 ## Superseded proposals
 
 The following earlier proposals are no longer the approved target:

@@ -36,3 +36,34 @@ evaluateIncidents(state, { observations: batch.observations }, 1);
 batch.expectedSources.push({ sourceId: 'extra', kind: 'checks' });
 // @ts-expect-error Historical changes are immutable.
 evaluation.changes.pop();
+
+import {
+  evaluateWindow, evidenceEligibility, n03Inventory, n03Policy, operatingState, sourceCoverage,
+  validateEvaluationPolicy, type CollectionEvidence, type EvidenceEligibility, type EvidenceProvenance,
+  type EvaluationPolicy, type OperatingSchedule, type PolicyValidationResult, type ResumptionBoundary,
+  type SourceCoverage, type WindowDecision, type WindowInput,
+} from '@it-notifier/application';
+
+type EvaluateWindow = Expect<Equal<typeof evaluateWindow, (input: WindowInput) => WindowDecision>>;
+type Eligibility = Expect<Equal<typeof evidenceEligibility,
+  (request: EvidenceProvenance, operation: CollectionEvidence) => EvidenceEligibility>>;
+type Coverage = Expect<Equal<typeof sourceCoverage,
+  (request: EvidenceProvenance, operations: readonly CollectionEvidence[], now: number) => SourceCoverage>>;
+type ValidatePolicy = Expect<Equal<typeof validateEvaluationPolicy, (input: unknown) => PolicyValidationResult>>;
+type OperatingState = Expect<Equal<typeof operatingState,
+  (key: string, at: number, schedule?: OperatingSchedule) => ResumptionBoundary>>;
+
+const policy: EvaluationPolicy = n03Policy;
+// @ts-expect-error The candidate cannot acquire an operational profile.
+const operational: EvaluationPolicy = { ...policy, profile: 'operational' };
+// @ts-expect-error Catalogue definitions are shared, immutable values.
+n03Inventory.catalogue[0]!.key = 'other';
+// @ts-expect-error A rule cannot be replaced during evaluation.
+policy.rules['pg-connectivity'] = { kind: 'indirect' };
+// @ts-expect-error The caller supplies the evaluation time explicitly.
+evaluateWindow({ key: 'pg-connectivity', samples: [], previous: null, policy });
+// @ts-expect-error Maintenance requires an end.
+operatingState('pg-connectivity', 0, { assignments: [{ key: 'pg-connectivity', state: 'MAINTENANCE', from: 0 }] });
+declare const provenance: EvidenceProvenance;
+// @ts-expect-error A cancelled operation cannot carry a response identifier.
+const cancelled: CollectionEvidence = { ...provenance, operationId: 'query', requestedAt: 1, kind: 'probe', outcome: 'CANCELLED', endedAt: 2, responseId: 'fake' };

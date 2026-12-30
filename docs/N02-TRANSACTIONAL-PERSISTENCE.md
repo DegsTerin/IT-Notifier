@@ -4,6 +4,8 @@
 
 **[CAUTION]** The supplied revision 3 requirements and the clarification on sequence reservation govern this work. Full original examples were unavailable. The byte vectors, exact rejection causes, intermediate routes to readiness, time units and limits, administrative bootstrap and approval artefact binding require comparison with the original before activation. Do not infer full compliance from local tests.
 
+**[CREATED]** [N03-A](N03-RELIABLE-INCIDENT-COLLECTION.md) describes operation evidence under a source request. These data contracts confer no authority. Neither the new catalogue nor a coverage decision can be submitted to the N02 writer. Its two inventory pins, canonical content, receipts and six event types remain unchanged.
+
 ## N02-C1 · Inventory, evidence and decisions
 
 The [monitoring contract](../backend/packages/contracts/src/monitoring.ts) defines four hosts, thirteen catalogue items and the three required sources `prometheus`, `prometheus-health` and `grafana-health`. All are `checks`, including before the first successful baseline. Three indirect checks remain inconclusive. No Grafana Alert feed participates.

@@ -1024,6 +1024,8 @@ The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring plat
 - [ ] API, authentication and WebSocket endpoints.
 - [ ] Integration and end-to-end tests.
 
+**[CREATED]** [N03-A](docs/N03-RELIABLE-INCIDENT-COLLECTION.md) defines pure evaluation contracts and synthetic checks in the application package. N01, N02 and the isolated resource preview already exist. The unchecked incident and delivery items above refer to operational acceptance. Keep N03-A disconnected from the Worker, persistence and public V2. Leave Hyper-V intentionally off. Each later increment requires independent review and explicit authorisation.
+
 ## 13.4. Cloudflare
 
 - [x] Use a remotely managed Cloudflare Tunnel and a private HTTP VPC Service.

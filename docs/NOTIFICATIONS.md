@@ -23,6 +23,10 @@ First observations, repeats, expired evidence and gaps of 45 seconds or more are
 
 **[CREATED]** The private configuration response reports whether the registry uses the resource scope. A test registration does not transfer to that scope. The indicator cannot establish dispatcher health or delivery.
 
+### N03-A evaluation boundary
+
+**[CREATED]** The [candidate rules](N03-RELIABLE-INCIDENT-COLLECTION.md) are pure functions tested with synthetic data. They distinguish source reachability, usable evidence and resource severity. They cannot create an incident, queue a notification or authorise delivery. The existing preview in section 8 retains its own thresholds and recovery behaviour. Public V2 still keeps history in page memory and requests generic Pulse notifications in the foreground.
+
 ## 1. Event types to preserve
 
 - New firing incident.

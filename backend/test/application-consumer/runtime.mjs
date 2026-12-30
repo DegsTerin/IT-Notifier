@@ -39,3 +39,29 @@ for (const at of [1, 2]) {
   assert.deepEqual(replay.events, []);
 }
 assert.equal(evaluateIncidents(restored, batch(feed), 3).events[0].type, 'source.recovered');
+
+const {
+  canonicalN03Inventory, n03Inventory, n03Policy, n03Check, n03Scope, n03InventoryVersion, evaluateWindow,
+  validateEvaluationPolicy, operatingState, transitionEligibility, evidenceEligibility, sourceCoverage,
+} = await import('@it-notifier/application');
+assert.equal(n03Inventory.catalogue.length, 23);
+assert.deepEqual(JSON.parse(canonicalN03Inventory), n03Inventory);
+assert.equal(n03Check('pg-connectivity').id, 'postgresql');
+const candidate = validateEvaluationPolicy(JSON.parse(JSON.stringify(n03Policy)));
+assert.equal(candidate.ok, true);
+assert.equal(candidate.canonical, JSON.stringify(n03Policy));
+assert.equal(transitionEligibility(operatingState('mysql-exporter', 1), true), 'SUSPENDED');
+const input = { key: 'pg-connectivity', samples: [], evaluatedAt: 1, previous: null, policy: candidate.policy };
+assert.deepEqual(evaluateWindow(input), { status: 'UNKNOWN', resumeAt: null, eligibility: 'INITIAL_BASELINE' });
+assert.deepEqual(evaluateWindow(JSON.parse(JSON.stringify(input))), evaluateWindow(input));
+const request = {
+  scopeId: n03Scope, inventoryVersion: n03InventoryVersion, policyVersion: candidate.policy.version,
+  requestId: 'request', sourceId: 'grafana-health', evaluationId: 'cycle', evaluationSequence: 1,
+  attemptId: 'attempt', ownerId: 'owner', authorizationGeneration: 1, leaseGeneration: 1, evaluatedAt: 1, deadlineAt: 5,
+};
+const operation = { ...request, key: 'grafana-health', kind: 'health', operationId: 'op',
+  requestedAt: 1, receivedAt: 2, outcome: 'NEGATIVE', responseId: 'response' };
+assert.equal(evidenceEligibility(request, operation), 'ELIGIBLE');
+const coverage = sourceCoverage(request, [operation], 2);
+assert.equal(coverage.availability, 'AVAILABLE');
+assert.equal(coverage.checks[0].evidence, 'HEALTH_FAILED');
