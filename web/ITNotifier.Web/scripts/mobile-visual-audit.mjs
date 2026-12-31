@@ -385,7 +385,11 @@ async function inspectPage(page) {
       } : null,
       footerInfo: {
         belowContent: document.querySelector('.application-footer')?.getBoundingClientRect().top >= main?.getBoundingClientRect().bottom - 1,
-        sourceCount: document.querySelectorAll('.footer-source').length,
+        sources: [...document.querySelectorAll('.footer-source')].map(row => ({
+          name: row.querySelector('span')?.textContent,
+          icon: row.querySelector('img')?.getAttribute('src'),
+          status: row.querySelector('.status-badge')?.textContent?.trim(),
+        })),
         storeText: document.querySelector('.footer-store')?.innerText ?? null,
         copyright: document.querySelector('.footer-copyright')?.innerText ?? null,
       },
@@ -465,7 +469,11 @@ function assertCase(profile, metrics) {
     'all wide layouts keep the navigation bar open');
   add(metrics.footerInfo.belowContent, 'the footer must follow the main content');
   add(metrics.fontSizes.footer?.height > 0, 'application footer must be present');
-  add(metrics.footerInfo?.sourceCount === 2, 'footer must show both monitoring API sources');
+  const expectedApis = [['Prometheus Server', 'prometheus'], ['Grafana Server', 'grafana'], ['Grafana Loki', 'loki']];
+  const apis = metrics.footerInfo.sources;
+  add(apis.length === expectedApis.length && expectedApis.every(([name, brand]) =>
+    apis.some(api => api.name === name && api.icon?.endsWith('/brands/' + brand + '.svg') && api.status)),
+    'footer must show Prometheus Server, Grafana Server and Grafana Loki with their icons and statuses');
   add(metrics.footerInfo?.storeText?.includes('Status history until this page reloads.') ||
     (new URL(targetUrl).origin === 'http://127.0.0.1:4175' && metrics.footerInfo?.storeText?.includes('Status history saved in the local preview.')),
     'the footer must explain the lifetime of status history');
