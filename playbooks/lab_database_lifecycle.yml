@@ -1,0 +1,138 @@
+---
+- name: Manage PostgreSQL 18 on WSL2
+  hosts: local
+  become: true
+  gather_facts: false
+
+  vars:
+    lab_database_action: "{{ database_action | default('validate') }}"
+
+  pre_tasks:
+    - name: Validate requested database action
+      ansible.builtin.assert:
+        that:
+          - lab_database_action in ['stop', 'start', 'validate']
+        fail_msg: "database_action must be stop, start or validate."
+
+  tasks:
+    - name: Stop PostgreSQL 18 cluster
+      ansible.builtin.service:
+        name: postgresql@18-main
+        state: stopped
+      when: lab_database_action == 'stop'
+
+    - name: Verify PostgreSQL stopped
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 5432
+        state: stopped
+        timeout: 60
+      when: lab_database_action == 'stop'
+
+    - name: Start PostgreSQL 18 cluster
+      ansible.builtin.service:
+        name: postgresql@18-main
+        state: started
+      when: lab_database_action == 'start'
+
+    - name: Verify PostgreSQL service state
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-active
+          - postgresql@18-main
+      register: postgresql_service_state
+      changed_when: false
+      when: lab_database_action == 'validate'
+
+    - name: Assert PostgreSQL service is active
+      ansible.builtin.assert:
+        that:
+          - postgresql_service_state.rc == 0
+          - postgresql_service_state.stdout == 'active'
+      when: lab_database_action == 'validate'
+
+    - name: Wait for PostgreSQL TCP listener
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 5432
+        state: started
+        timeout: 60
+      when: lab_database_action in ['start', 'validate']
+
+    - name: Verify PostgreSQL readiness
+      ansible.builtin.command:
+        argv:
+          - pg_isready
+          - -h
+          - 127.0.0.1
+          - -p
+          - "5432"
+      register: postgresql_readiness
+      changed_when: false
+      retries: 12
+      delay: 5
+      until: postgresql_readiness.rc == 0
+      when: lab_database_action in ['start', 'validate']
+
+
+- name: Manage MySQL 8.4 on Hyper-V
+  hosts: hyperv
+  become: true
+  gather_facts: false
+
+  vars:
+    lab_database_action: "{{ database_action | default('validate') }}"
+
+  pre_tasks:
+    - name: Validate requested database action
+      ansible.builtin.assert:
+        that:
+          - lab_database_action in ['stop', 'start', 'validate']
+        fail_msg: "database_action must be stop, start or validate."
+
+  tasks:
+    - name: Stop MySQL server
+      ansible.builtin.service:
+        name: mysql
+        state: stopped
+      when: lab_database_action == 'stop'
+
+    - name: Verify MySQL stopped
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 3306
+        state: stopped
+        timeout: 60
+      when: lab_database_action == 'stop'
+
+    - name: Start MySQL server
+      ansible.builtin.service:
+        name: mysql
+        state: started
+      when: lab_database_action == 'start'
+
+    - name: Verify MySQL service state
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-active
+          - mysql
+      register: mysql_service_state
+      changed_when: false
+      when: lab_database_action == 'validate'
+
+    - name: Assert MySQL service is active
+      ansible.builtin.assert:
+        that:
+          - mysql_service_state.rc == 0
+          - mysql_service_state.stdout == 'active'
+      when: lab_database_action == 'validate'
+
+    - name: Wait for MySQL TCP listener
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 3306
+        state: started
+        timeout: 90
+      when: lab_database_action in ['start', 'validate']

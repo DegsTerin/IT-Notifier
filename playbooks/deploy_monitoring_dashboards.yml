@@ -22,6 +22,12 @@
         provider: "{{ grafana_provisioning_root }}/services-availability.yml"
         source: services-availability.json
         destination: services-availability.json
+      - name: mongodb
+        folder: MongoDB
+        directory: "{{ grafana_dashboard_root }}/mongodb"
+        provider: "{{ grafana_provisioning_root }}/mongodb-monitoring.yml"
+        source: mongodb-8.json
+        destination: mongodb-8.json
 
   tasks:
     - name: Check Grafana is active without restarting it
