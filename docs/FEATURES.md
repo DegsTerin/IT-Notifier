@@ -70,7 +70,7 @@ Historical validation records are retained under `archive/wpf/docs/validation/`.
 | PWA manifest and service worker | [IMPLEMENTED] | Static shell support. |
 | Responsive desktop/mobile interface | [VALIDATED] | The [local dashboard](../web/ITNotifier.Web/README.md#dashboard) defaults to Modern. Preferences saves Modern, Classic or Focus per browser. Classic shares the top navigation and expands host details. Focus prioritises alerts, separates inconclusive checks and filters services by state. Dashboard lists show up to four rows before scrolling. Publication pending. |
 | Home Screen icon for iOS | [VALIDATED] | Current icon safe-area change merged and verified by the user. |
-| Existing environment and service catalogue | [IMPLEMENTED] | The catalogue shows 13 services across four environments. |
+| Existing environment and service catalogue | [IMPLEMENTED] | The catalogue shows 14 services across four environments, including the optional readiness check for Grafana Loki on WSL 2. |
 | Monitoring snapshot TypeScript contract | [IMPLEMENTED] | `docs/MONITORING_CONTRACT.md`. |
 | Live backend API client | [IMPLEMENTED] | The PWA polls liveness and the public V2 projection independently. |
 | Status history and collection log | [VALIDATED] | Up to 100 changes and 20 cycles in page memory. Experimental journal persistence is confined to the [local preview](../web/ITNotifier.Web/README.md#live-status-preview). Publication pending. |

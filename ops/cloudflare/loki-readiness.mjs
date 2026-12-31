@@ -1,4 +1,4 @@
-// Only the loopback preview calls Loki. Never relay its response body or headers.
+// Only the private bridge and loopback preview call Loki. Never relay its response body or headers.
 async function probe(request, budget) {
   const signal = AbortSignal.any([budget, AbortSignal.timeout(2500)]);
   try {

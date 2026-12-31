@@ -57,10 +57,10 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     platformIcon: 'wsl',
     system: 'Ubuntu 24.04.5',
     systemDetail: `${monitoringLabels.grafana} · ${monitoringLabels.prometheus} · ${nodeExporter}`,
-    logging: 'loki',
     tag: 'METRICS / ALERTING',
     tagTone: 'wsl-tag',
     services: [
+      lokiService,
       { id: 'grafana-api', name: monitoringLabels.grafana, description: 'Dashboards and visualisation', kind: 'api', brandIcon: 'grafana' },
       // Keep the WSL2 exporter visible even before the backend reports its live state.
       { id: 'node-exporter', name: monitoringLabels.nodeExporter, description: 'Ubuntu system metrics', kind: 'exporter', brandIcon: 'ubuntu' },

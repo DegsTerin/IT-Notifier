@@ -30,6 +30,7 @@
   const subjects = new Map([
     ['mysql',['mysql','MySQL Community Server']], ['postgresql',['postgresql','PostgreSQL']],
     ['sqlserver',['sqlserver','Microsoft SQL Server 2025']], ['mongodb',['mongodb','MongoDB Community Server']],
+    ['loki',['loki','Grafana Loki']],
     ['docker',['docker','Docker Engine Metrics']], ['grafana',['grafana','Grafana']], ['prometheus',['prometheus','Prometheus']],
     ['ubuntu',['ubuntu','Ubuntu']], ['windows',['windows','Windows']], ['wsl',['wsl','WSL 2']], ['hyperv',['hyperv','Hyper-V']],
     ['mysql-exporter',['mysql','MySQL Exporter']], ['postgresql-exporter',['postgresql','PostgreSQL Exporter']],

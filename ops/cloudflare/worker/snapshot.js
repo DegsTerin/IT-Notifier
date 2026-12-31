@@ -36,6 +36,20 @@ function exact(items, count, id) {
   return matches[0];
 }
 
+// The optional loopback observation follows the V2 poll. Discard invalid
+// evidence independently so a failed probe cannot hide the other services.
+export function projectLoki(row, checkedAt, generatedAt) {
+  if (!checkedAt || typeof row?.observedAt !== 'string' || row.checkedAt !== checkedAt ||
+      !['UP', 'DOWN', 'UNKNOWN'].includes(row.status)) return;
+  const cycle = Date.parse(checkedAt);
+  const observed = Date.parse(row.observedAt);
+  const now = Date.now();
+  if (!Number.isFinite(observed) || new Date(observed).toISOString() !== row.observedAt ||
+      observed < cycle || observed > now || now - cycle >= 45000 ||
+      Date.parse(generatedAt) - cycle >= 45000) return;
+  return { checkedAt, observedAt: row.observedAt, status: row.status };
+}
+
 export function projectSnapshot(body) {
   check(body.schemaVersion === 2);
   const generatedAt = date(body.generatedAt);
@@ -88,7 +102,9 @@ export function projectSnapshot(body) {
     check(env.targetCount === targetCount && env.directCount === directCount && env.healthyTargetCount === healthyTargetCount);
     return { id, monitorHost, status: 'UNKNOWN', targetCount, healthyTargetCount, directCount, services };
   });
-  return { schemaVersion: 2, generatedAt, checkedAt, sources, environments: projected };
+  const lokiReadiness = projectLoki(body.lokiReadiness, checkedAt, generatedAt);
+  return { schemaVersion: 2, generatedAt, checkedAt, sources, environments: projected,
+    ...(lokiReadiness && { lokiReadiness }) };
 }
 
 export async function readJson(result, limit) {

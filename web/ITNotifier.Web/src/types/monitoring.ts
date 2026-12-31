@@ -57,7 +57,6 @@ export interface MonitoredEnvironmentDefinition {
   platformIcon: 'hyperv' | 'wsl' | 'windows' | 'docker';
   system: string;
   systemDetail: string;
-  logging?: 'loki';
   tag: string;
   tagTone: string;
   services: readonly ConfiguredService[];

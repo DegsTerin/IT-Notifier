@@ -1,4 +1,4 @@
-import { MONITORED_ENVIRONMENTS, displayLabel, lokiService } from '../config/monitored-environments';
+import { MONITORED_ENVIRONMENTS, displayLabel } from '../config/monitored-environments';
 import type { Entry } from './use-incidents';
 
 export const notificationBrands = {
@@ -25,8 +25,7 @@ export function alertSubject(row: Entry): Subject | undefined {
   }
   const env = MONITORED_ENVIRONMENTS.find(e => row.key ? row.key.startsWith(e.id+'/') : e.monitorHost === row.host);
   if (!env) return;
-  const services = env.logging ? [...env.services,lokiService] : env.services;
-  const service = services.find(s => row.key ? row.key === env.id+'/'+s.id : s.name === displayLabel(row.name));
+  const service = env.services.find(s => row.key ? row.key === env.id+'/'+s.id : s.name === displayLabel(row.name));
   if (service?.brandIcon) return {brand:service.brandIcon,label:service.name};
   const metric = !row.key && resources.get(row.name);
   if (metric) return {brand:env.platformIcon,label:metric,resource:true};

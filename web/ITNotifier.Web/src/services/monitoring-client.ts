@@ -1,4 +1,4 @@
-import { projectSnapshot, readJson } from '../../../../ops/cloudflare/worker/snapshot.js';
+import { projectLoki, projectSnapshot, readJson } from '../../../../ops/cloudflare/worker/snapshot.js';
 import { lokiService } from '../config/monitored-environments';
 import type { MonitoringSnapshot } from '../types/monitoring';
 
@@ -28,26 +28,19 @@ function snapshotEndpoint(base: string) {
 export const snapshotPath = localReads() ? '/api/v1/monitoring/snapshot' : snapshotEndpoint(import.meta.env.VITE_API_BASE_URL?.trim() ?? '');
 
 // Extend the view only after validating the unchanged, closed V2 projection.
-function addLoki(snapshot: MonitoringSnapshot, evidence: unknown) {
+function addLoki(snapshot: MonitoringSnapshot, evidence: ReturnType<typeof projectLoki>) {
   const wsl = snapshot.environments.find(env => env.id === 'ubuntu-wsl2')!;
-  const row = evidence as Record<string, unknown> | null;
-  const at = Date.parse(snapshot.checkedAt ?? '');
-  const observed = typeof row?.observedAt === 'string' ? Date.parse(row.observedAt) : NaN;
-  const now = Date.now();
-  const current = row?.checkedAt === snapshot.checkedAt && observed >= at && observed <= now &&
-    row?.observedAt === new Date(observed).toISOString() &&
-    now - at < 45000 && Date.parse(snapshot.generatedAt) - at < 45000;
-  const status = current && (row?.status === 'UP' || row?.status === 'DOWN') ? row.status : 'UNKNOWN';
+  const status = evidence?.status ?? 'UNKNOWN';
   const known = status !== 'UNKNOWN';
   wsl.services.push({
     id: lokiService.id, name: lokiService.name, targetType: 'api', sourceId: 'loki-ready',
-    coverage: 'DIRECT', status, isAvailable: known, checkedAt: snapshot.checkedAt,
-    observedAt: known ? new Date(observed).toISOString() : null,
+    coverage: evidence ? 'DIRECT' : undefined, status, isAvailable: known, checkedAt: snapshot.checkedAt,
+    observedAt: known && evidence ? evidence.observedAt : null,
     lastKnownStatus: known ? status : null, freshness: known ? 'CURRENT' : 'MISSING',
     errorCode: status === 'UP' ? null : status === 'DOWN' ? 'HEALTH_FAILED' : 'SIGNAL_UNVERIFIED',
   });
   wsl.targetCount++;
-  wsl.directCount++;
+  if (evidence) wsl.directCount++;
   if (status === 'UP') wsl.healthyTargetCount++;
 }
 
@@ -64,8 +57,12 @@ export function monitoringClient(request: typeof fetch = fetch) {
       });
       if (response.status !== 200) return null;
       const body = await readJson(response, 16_384);
-      const snapshot = projectSnapshot(body);
-      if (isLokiPreview() && snapshotPath.startsWith('/')) addLoki(snapshot, (body as { loki?: unknown }).loki);
+      const { lokiReadiness, ...snapshot } = projectSnapshot(body);
+      const local = isLokiPreview() && snapshotPath.startsWith('/');
+      const trusted = [workerOrigin, customWorkerOrigin].some(origin => snapshotPath.startsWith(origin + '/'));
+      addLoki(snapshot, local
+        ? projectLoki((body as { loki?: unknown }).loki, snapshot.checkedAt, snapshot.generatedAt)
+        : trusted ? lokiReadiness : undefined);
       return snapshot;
     } catch {
       return null;

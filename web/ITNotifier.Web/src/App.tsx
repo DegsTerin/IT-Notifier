@@ -63,7 +63,7 @@ function Metric({ label, value, total, tone, icon, caption }: {
   </article>;
 }
 
-function SourceBrand({ source }: { source: 'prometheus' | 'grafana' }) {
+function SourceBrand({ source }: { source: 'prometheus' | 'grafana' | 'loki' }) {
   return <img className={`source-brand ${source}`} src={`${import.meta.env.BASE_URL}brands/${source}.svg`} alt="" />;
 }
 
@@ -124,12 +124,6 @@ function EnvironmentCard({ environment, rows, classic }: {
       <img src={`${import.meta.env.BASE_URL}brands/${systemIcon}.svg`} alt="" width="32" height="32" />
     </span>
     <span><strong>{environment.system}</strong><small>{environment.systemDetail}</small></span>
-    {environment.logging && <>
-      <span className="platform-symbol">
-        <img className="service-brand" src={`${import.meta.env.BASE_URL}brands/${environment.logging}.svg`} alt="" />
-      </span>
-      <small>{monitoringLabels[environment.logging]} (centralised logging)</small>
-    </>}
     <small className="environment-detail">{environment.tag} · Host health {environment.status.toLowerCase()}</small>
     <small className="environment-detail">{environment.statusDetail}</small>
   </div>;
@@ -374,8 +368,8 @@ export default function App() {
       <div className="footer-information">
         <section className="footer-section footer-apis" aria-label="Monitoring APIs">
           <div className="footer-api-list">
-            {(['prometheus','grafana'] as const).map(brand => {
-              const check = services.find(row => row.id === brand + '-api');
+            {(['prometheus','grafana','loki'] as const).map(brand => {
+              const check = services.find(row => row.id === (brand === 'loki' ? 'loki' : brand + '-api'));
               return <div className="footer-source" key={brand}>
                 <SourceBrand source={brand} />
                 <span>{monitoringLabels[brand]}</span><Status label={check?.status ?? 'Not connected'} tone={statusTone(check?.status ?? 'UNKNOWN')} />

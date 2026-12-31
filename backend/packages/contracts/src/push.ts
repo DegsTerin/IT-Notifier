@@ -20,7 +20,7 @@ export interface BrowserSubscription {
 }
 // A closed presentation code, never a URL, host, raw measurement or display string.
 export const pushIcons = [
-  'mysql', 'postgresql', 'sqlserver', 'mongodb', 'docker', 'grafana', 'prometheus', 'ubuntu', 'windows', 'wsl', 'hyperv',
+  'mysql', 'postgresql', 'sqlserver', 'mongodb', 'docker', 'grafana', 'loki', 'prometheus', 'ubuntu', 'windows', 'wsl', 'hyperv',
   'mysql-exporter','postgresql-exporter','mongodb-exporter','windows-exporter','node-exporter','grafana-api','prometheus-api',
   'windows-cpu','windows-memory','windows-disk','windows-traffic-in','windows-traffic-out',
   'wsl-cpu','wsl-memory','wsl-disk','wsl-traffic-in','wsl-traffic-out',

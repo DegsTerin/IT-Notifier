@@ -55,7 +55,9 @@ Only the fixed liveness and V2 reads are available through this preview. It uses
 
 ### Grafana Loki readiness
 
-**[VALIDATED]** After building, run `npm run preview:loki` on the lab host and open the [loopback dashboard](http://127.0.0.1:4176/IT-Notifier/). WSL 2 includes a sixth service, **Grafana Loki**, with its own icon and readiness result. The dashboard shows 14 services in this mode. The public dashboard and the preview on port 4175 retain the original 13 checks.
+Every layout shows **Grafana Loki** as the sixth WSL 2 service and includes it in the 14-service total. The public PWA reads an optional observation from the existing snapshot. Until the [bridge and edge](../../docs/CLOUDFLARE-TUNNEL.md#optional-loki-readiness) supply a valid observation, Loki shows UNKNOWN and adds no direct coverage.
+
+After building, run `npm run preview:loki` on the lab host and open the [loopback dashboard](http://127.0.0.1:4176/IT-Notifier/) for a local check. The preview on port 4175 does not probe Loki.
 
 While the page is visible, the local Node.js preview checks [Loki readiness](https://grafana.com/docs/loki/latest/reference/loki-http-api/#readiness-probe) once per fresh snapshot cycle. The browser never contacts Loki directly. The initial reading is silent. Confirmed changes appear in alerts and history and use the existing foreground notification and sound preferences for this origin. History lasts until reload. Close the preview with Ctrl+C.
 
@@ -93,7 +95,7 @@ Open [Preferences → Notifications](https://it-notifier.degsterin.com/#notifica
 
 This simulation runs on the device. It creates no incident, sends no remote Push and leaves automatic sound preferences unchanged. The public site has no device management endpoint. Web Push enrolment and remote tests require the separate private service. Offline support covers static assets only.
 
-The [monitoring contract](docs/MONITORING_CONTRACT.md) covers 13 rows in four environments. The test fixture is the [documented example](docs/monitoring-snapshot.example.json). Keep the repository structure intact because the client imports the shared validator from `ops/cloudflare/worker`. Run `npm test` for component and service tests. The development and production builds check the generated [Pulse icons](docs/IDENTITY.md). Run `npm run icons:generate` after editing the master SVG.
+The [monitoring contract](docs/MONITORING_CONTRACT.md) covers 13 persistent rows and a separate Loki observation in four environments. The test fixture is the [documented example](docs/monitoring-snapshot.example.json). Keep the repository structure intact because the client imports the shared validator from `ops/cloudflare/worker`. Run `npm test` for component and service tests. The development and production builds check the generated [Pulse icons](docs/IDENTITY.md). Run `npm run icons:generate` after editing the master SVG.
 
 ## Backend configuration
 

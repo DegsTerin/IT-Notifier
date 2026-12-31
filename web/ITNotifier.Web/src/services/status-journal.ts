@@ -25,15 +25,15 @@ export function readJournal(): Feed | null {
     if (!raw || raw.length > 200000) return null;
     const data: Feed = JSON.parse(raw);
     if (!stamp(data.at) || !data.generatedAt || !stamp(data.generatedAt) || data.generatedAt < data.at ||
-        !Array.isArray(data.checks) || data.checks.length > 16 ||
+        !Array.isArray(data.checks) || data.checks.length > 17 ||
         !data.checks.every(row => validRow(row) && !('at' in row)) ||
-        !Array.isArray(data.active) || data.active.length > 13 ||
+        !Array.isArray(data.active) || data.active.length > 14 ||
         !Array.isArray(data.history) || data.history.length > 100 ||
         ![...data.active,...data.history].every(row => validRow(row) && stamp(row.at) && row.at <= data.at) ||
         !Array.isArray(data.log) || data.log.length > 20 || !data.log.every(row =>
           stamp(row.at) && row.at <= data.at && row.sequence === row.at && short(row.summary) &&
           Number.isSafeInteger(row.unknown) && Array.isArray(row.records) &&
-          row.records.length <= 16 && row.records.every(short))) return null;
+          row.records.length <= 17 && row.records.every(short))) return null;
     return {at:data.at, generatedAt:data.generatedAt, checks:data.checks, active:data.active,
       history:data.history, log:data.log};
   } catch { return null; }
@@ -75,7 +75,7 @@ export function statusFeed(previous: Feed | null, snapshot: MonitoringSnapshot):
     for (const service of env.services) {
       const direct = service.coverage === 'DIRECT';
       const reason = service.errorCode?.replaceAll('_',' ').toLowerCase();
-      const detail = [direct ? 'Direct' : 'Indirect only', reason,
+      const detail = [direct ? 'Direct' : service.coverage === 'INDIRECT' ? 'Indirect only' : 'No current signal', reason,
         service.status === 'UNKNOWN' && service.lastKnownStatus ? 'Last known '+service.lastKnownStatus : '']
         .filter(Boolean).join(' · ');
       observe({key:env.id+'/'+service.id, name:service.name, host:env.monitorHost, status:service.status, detail},
