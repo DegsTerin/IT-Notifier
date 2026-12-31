@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { createLokiCheck } from './loki-readiness.mjs';
 
 // The Tunnel reaches only this loopback ingress. The Worker owns public CORS.
 const pages = 'https://degsterin.github.io';
@@ -13,7 +14,7 @@ const routes = new Map([
 let start = performance.now();
 let requests = 0;
 
-export async function relay(req, res) {
+export async function relay(req, res, checkLoki) {
   const end = status => res.writeHead(status, { 'Cache-Control': 'no-store' }).end();
   const path = req.url;
   if (!routes.has(path) || req.method !== routes.get(path)) return end(404);
@@ -30,8 +31,9 @@ export async function relay(req, res) {
     headers.Authorization = req.headers.authorization;
   }
   try {
+    const budget = AbortSignal.timeout(3900);
     const response = await fetch('http://127.0.0.1:41828' + path, {
-      method: req.method, headers, redirect: 'error', signal: AbortSignal.timeout(3900),
+      method: req.method, headers, redirect: 'error', signal: budget,
     });
     if (response.status === 204 && path.endsWith('/logout')) return end(204);
     const size = Number(response.headers.get('content-length'));
@@ -41,16 +43,26 @@ export async function relay(req, res) {
       await response.body?.cancel();
       return end(503);
     }
-    const bytes = Buffer.from(await response.arrayBuffer());
+    let bytes = Buffer.from(await response.arrayBuffer());
     if (bytes.length !== size) return end(503);
+    if (checkLoki && isPublicSnapshot && response.status === 200) {
+      const snapshot = JSON.parse(bytes);
+      const reading = await checkLoki(snapshot.checkedAt, budget);
+      if (reading) {
+        const extended = Buffer.from(JSON.stringify({ ...snapshot, lokiReadiness: reading }));
+        if (extended.length <= limit) bytes = extended;
+      }
+    }
     res.writeHead(response.status, {
-      'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Length': size,
+      'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Length': bytes.length,
     }).end(bytes);
   } catch { return end(503); }
 }
 
 if (import.meta.main) {
-  const server = createServer({ requestTimeout: 5000, headersTimeout: 5000 }, relay);
+  const checkLoki = process.argv.includes('--loki') ? createLokiCheck() : null;
+  const server = createServer({ requestTimeout: 5000, headersTimeout: 5000 },
+    (req, res) => relay(req, res, checkLoki));
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close());
   server.listen(41827, '127.0.0.1');
 }

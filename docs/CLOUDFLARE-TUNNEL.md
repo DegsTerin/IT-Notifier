@@ -103,7 +103,7 @@ if (!$s) {
 
 Use Ubuntu with systemd, a dedicated user and a verified [Cloudflare package](https://pkg.cloudflare.com/). The installed user unit expects the `cloudflared` executable under `~/.local/share/it-notifier/`. Install a verified binary there or adapt the local unit to the packaged executable. Keep the package patched. Automatic binary updates are disabled in the unit.
 
-For V2, install the verified system services first. Install the bridge under `/opt/it-notifier/bin/private-bridge.mjs`. The user override sets `WorkingDirectory=/opt/it-notifier/bin`, resets `ExecStart=` and sets `ExecStart=/opt/it-notifier/bin/node /opt/it-notifier/bin/private-bridge.mjs`. Verify before switching the user listener. The connector retains its own unit and protected token.
+For V2, install the verified system services first. Install the bridge under `/opt/it-notifier/bin/private-bridge.mjs` with its [readiness module](../ops/cloudflare/loki-readiness.mjs) alongside it. The user override sets `WorkingDirectory=/opt/it-notifier/bin`, resets `ExecStart=` and sets `ExecStart=/opt/it-notifier/bin/node /opt/it-notifier/bin/private-bridge.mjs`. Verify before switching the user listener. The connector retains its own unit and protected token.
 
 #### Historical liveness-only installation
 
@@ -180,3 +180,11 @@ The [Pages workflow](../.github/workflows/deploy-pwa.yml) embeds the value at bu
 For planned maintenance, `systemctl --user restart it-notifier-tunnel` briefly interrupts private access. Recheck the same HTTPS address. For containment, stop `it-notifier-tunnel` and `it-notifier-live` with `systemctl --user stop`. Disable the public Worker route if it must stop receiving requests. Rotate compromised tokens in Cloudflare, replace the protected file, restart the connector and remove any untrusted connectors.
 
 For a faulty release, restore the last reviewed Worker deployment and matching user units, run `systemctl --user daemon-reload`, restart both units and repeat the checks. Use a reviewed GitHub revert for client changes. If there is no safe endpoint, remove the Actions variable and rebuild Pages so that the indicator remains unconfigured. Never redirect the PWA to an abandoned hostname.
+
+## Optional Loki readiness
+
+The bridge requires both Node.js files even when the probe is disabled. The default command makes no Loki requests. With operational approval, deploy the compatible Worker projection using the existing cf procedure, install the two files together and append `--loki` to the bridge command in the user-unit override. Reload the user units and restart only `it-notifier-live.service`. This briefly interrupts API reads. No new tunnel route or public listener is required.
+
+Check that the fixed local endpoint `http://127.0.0.1:3100/ready` belongs to Loki before enabling the option. A refused connection counts as DOWN. Verify the public snapshot carries a sanitised `lokiReadiness` result for the current cycle, that its status matches the local response and that all 13 core checks remain available. The probe runs on snapshot requests. It does not create persistent incidents or deliver background notifications.
+
+For rollback, remove the argument and restart the bridge after reloading its user unit. Restore the previous bridge files and Worker version if needed. Older snapshots leave Loki UNKNOWN.

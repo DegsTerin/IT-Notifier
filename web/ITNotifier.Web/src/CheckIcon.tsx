@@ -1,4 +1,4 @@
-import { displayLabel, lokiService, MONITORED_ENVIRONMENTS } from './config/monitored-environments';
+import { displayLabel, MONITORED_ENVIRONMENTS } from './config/monitored-environments';
 import type { ConfiguredService } from './types/monitoring';
 import type { Check } from './services/use-incidents';
 import type { ReactNode } from 'react';
@@ -11,8 +11,7 @@ const icons = new Map<string, ConfiguredService['brandIcon']>([
 ]);
 const byName = new Map<string, ConfiguredService['brandIcon']>();
 for (const environment of MONITORED_ENVIRONMENTS) {
-  const services = environment.logging ? [...environment.services, lokiService] : environment.services;
-  for (const service of services) {
+  for (const service of environment.services) {
     icons.set(environment.id + '/' + service.id, service.brandIcon);
     byName.set(service.name, service.brandIcon);
   }

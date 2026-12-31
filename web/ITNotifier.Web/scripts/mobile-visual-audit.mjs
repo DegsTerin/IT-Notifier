@@ -477,7 +477,7 @@ function assertCase(profile, metrics) {
 
     const expectedServices = {
       'ubuntu-hyperv': ['node-exporter', 'mysql', 'mysql-exporter'],
-      'ubuntu-wsl2': ['grafana-api', 'postgresql', 'postgresql-exporter', 'node-exporter', 'prometheus-api'],
+      'ubuntu-wsl2': ['grafana-api', 'loki', 'postgresql', 'postgresql-exporter', 'node-exporter', 'prometheus-api'],
       'windows-notebook': ['mssql-server', 'windows-exporter'],
       'docker-desktop': ['docker-engine', 'mongodb-exporter', 'mongodb'],
     };

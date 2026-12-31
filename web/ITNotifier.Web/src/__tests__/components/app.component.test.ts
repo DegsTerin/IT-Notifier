@@ -258,14 +258,14 @@ describe('App component', () => {
     fireEvent.click(screen.getByRole('button',{name:'Down or degraded 2'}));
     expect(rows()).toHaveLength(2);
     expect(container.querySelectorAll('.environment-card')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button',{name:'Unknown 3'}));
-    expect(rows()).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button',{name:'Unknown 4'}));
+    expect(rows()).toHaveLength(4);
     expect(container.querySelectorAll('.service-status-row[data-coverage="INDIRECT"]')).toHaveLength(3);
-    fireEvent.click(screen.getByRole('button',{name:'All services 13'}));
-    expect(rows()).toHaveLength(13);
+    fireEvent.click(screen.getByRole('button',{name:'All services 14'}));
+    expect(rows()).toHaveLength(14);
     fireEvent.click(screen.getByRole('button',{name:'Unconfirmed'}));
     const unknown = screen.getByRole('list',{name:'Unconfirmed'});
-    expect(unknown.children).toHaveLength(3);
+    expect(unknown.children).toHaveLength(4);
     expect(unknown).toHaveTextContent('Microsoft SQL Server 2025');
     fireEvent.click(screen.getByRole('button',{name:'Alerts'}));
     mockFetch.mockImplementation(async () => monitoringResponse('UNAVAILABLE', new Date(now).toISOString()));
@@ -396,26 +396,26 @@ describe('App component', () => {
     }
   });
 
-  it('keeps all thirteen service badges unknown until the first response', async () => {
+  it('keeps all fourteen service badges unknown until the first response', async () => {
     let resolve!: (response: Response) => void;
     mockFetch.mockReturnValueOnce(new Promise<Response>(done => { resolve = done; }));
     const { container } = render(createElement(App));
     const badges = () => [...container.querySelectorAll('.service-status-row .status-badge')]
       .map(badge => badge.lastChild?.textContent?.trim());
-    expect(badges()).toEqual(Array(13).fill('UNKNOWN'));
+    expect(badges()).toEqual(Array(14).fill('UNKNOWN'));
     await act(async () => resolve(Response.json(example)));
     expect(badges().filter(status => status === 'UP')).toHaveLength(10);
-    expect(badges().filter(status => status === 'UNKNOWN')).toHaveLength(3);
+    expect(badges().filter(status => status === 'UNKNOWN')).toHaveLength(4);
   });
 
-  it('displays all thirteen services', async () => {
+  it('displays all fourteen services', async () => {
     const { container } = render(createElement(App));
     await act(async()=>{});
     const services = within(container.querySelector<HTMLElement>('.environment-grid')!);
     expect(services.getAllByText('Ubuntu · Prometheus Node Exporter')).toHaveLength(2);
     const serviceNames = [
       'MySQL Community Server', 'MySQL Exporter',
-      'Grafana Server', 'PostgreSQL', 'PostgreSQL Exporter', 'Prometheus Server',
+      'Grafana Loki', 'Grafana Server', 'PostgreSQL', 'PostgreSQL Exporter', 'Prometheus Server',
       'Microsoft SQL Server 2025', 'Windows Exporter',
       'Docker Engine Metrics', 'MongoDB Exporter', 'MongoDB Community Server',
     ];
@@ -614,9 +614,9 @@ describe('App component', () => {
     const { container } = render(createElement(App));
     await screen.findByText(/Prometheus Available/);
     const rows = container.querySelectorAll('.environment-card .service-status-row');
-    expect(rows).toHaveLength(13);
+    expect(rows).toHaveLength(14);
     const targets: Record<string, string> = {
-      'grafana-api': 'grafana', 'prometheus-api': 'prometheus', 'node-exporter': 'ubuntu',
+      loki: 'loki', 'grafana-api': 'grafana', 'prometheus-api': 'prometheus', 'node-exporter': 'ubuntu',
       'docker-engine': 'docker', 'windows-exporter': 'windows', 'mssql-server': 'sqlserver',
       mysql: 'mysql', 'mysql-exporter': 'mysql', mongodb: 'mongodb', 'mongodb-exporter': 'mongodb',
       postgresql: 'postgresql', 'postgresql-exporter': 'postgresql',
@@ -626,10 +626,11 @@ describe('App component', () => {
     expect(container.querySelectorAll('[data-service-id="node-exporter"]')).toHaveLength(2);
     expect(container.querySelector('[data-service-id="grafana-api"] .service-name')).toHaveTextContent(/^Grafana Server$/);
     expect(container.querySelector('[data-service-id="prometheus-api"] .service-name')).toHaveTextContent(/^Prometheus Server$/);
-    const wslDetails = container.querySelector('[data-environment-id="ubuntu-wsl2"] .platform-detail');
-    expect(wslDetails).toHaveTextContent('Grafana Loki (centralised logging)');
-    expect(wslDetails?.querySelector('img[src$="brands/loki.svg"]')).toHaveAttribute('alt', '');
-    expect(container.querySelectorAll('img[src$="brands/loki.svg"]')).toHaveLength(1);
+    const loki = container.querySelector('[data-environment-id="ubuntu-wsl2"] [data-service-id="loki"]');
+    expect(loki).toHaveTextContent('Grafana Loki');
+    expect(loki?.querySelector('.status-badge')).toHaveTextContent('UNKNOWN');
+    expect(loki?.querySelector('img[src$="brands/loki.svg"]')).toHaveAttribute('alt', '');
+    expect(container.querySelectorAll('.environment-grid img[src$="brands/loki.svg"]')).toHaveLength(1);
     for (const row of rows) {
       const target = targets[row.getAttribute('data-service-id')!];
       expect(row.querySelector('.service-brand')).toHaveAttribute('src', '/brands/' + target + '.svg');
@@ -647,6 +648,7 @@ describe('App component', () => {
     const footer = within(screen.getByRole('contentinfo'));
     expect(footer.getByText('Prometheus Server')).toBeInTheDocument();
     expect(footer.getByText('Grafana Server')).toBeInTheDocument();
+    expect(footer.getByText('Grafana Loki')).toBeInTheDocument();
   });
 
   it('calculates coverage and status rings against the same service total', async () => {
@@ -655,9 +657,9 @@ describe('App component', () => {
     await screen.findByText(/Prometheus Available/);
     const metrics = [...container.querySelectorAll('.metric-card')];
     expect(metrics.map(card => card.querySelector('.metric-value')?.textContent))
-      .toEqual(['10 / 13', '10 / 13', '0 / 13', '3 / 13']);
+      .toEqual(['10 / 14', '10 / 14', '0 / 14', '4 / 14']);
     expect(metrics.map(card => card.querySelector('.metric-ring')?.textContent))
-      .toEqual(['77%', '77%', '0%', '23%']);
+      .toEqual(['71%', '71%', '0%', '29%']);
   });
 
   it('does not report zero outages or an availability percentage without a snapshot', async () => {

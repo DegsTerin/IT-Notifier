@@ -277,3 +277,24 @@ test('custom API denies lookalikes, authentication, private device and incident 
   assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),customOrigin);
   assert.equal(calls,0);
 });
+
+test('projects only current Loki results and preserves the closed V2 inventory', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const example = new URL('../../../web/ITNotifier.Web/docs/monitoring-snapshot.example.json', import.meta.url);
+  const fixture = await readFile(example, 'utf8');
+  const checkedAt = new Date(Date.now() - 1000).toISOString();
+  const body = JSON.parse(fixture.replaceAll(JSON.parse(fixture).checkedAt, checkedAt));
+  const reading = { status: 'UP', checkedAt, observedAt: checkedAt };
+  for (const lokiReadiness of [
+    reading, null, { ...reading, status: 'ready' }, { ...reading, observedAt: 'bad' },
+    { ...reading, checkedAt: null }, { ...reading, observedAt: new Date(Date.now()+60000).toISOString() },
+  ]) {
+    const response = await edge.fetch(request(snap), local(async () =>
+      Response.json({ ...body, loki: reading, lokiReadiness: { ...lokiReadiness, detail: 'private' } })));
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.deepEqual(result.lokiReadiness, lokiReadiness === reading ? reading : undefined);
+    assert.equal(result.loki, undefined);
+    assert.equal(result.environments.flatMap(e => e.services).length, 13);
+  }
+});

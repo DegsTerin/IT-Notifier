@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
-import { createLokiCheck } from './loki-readiness.mjs';
+import { createLokiCheck } from '../../../ops/cloudflare/loki-readiness.mjs';
 
 const budget = new AbortController().signal;
 const stamp = (age = 0) => new Date(Date.now() - age).toISOString();

@@ -78,6 +78,33 @@ async function invoke(path, method = 'GET', extraHeaders = {}) {
   return res;
 }
 
+test('opt-in Loki probe runs once per fresh public cycle and never relays Loki text', async () => {
+  const { createLokiCheck } = await import('./loki-readiness.mjs');
+  let calls = 0;
+  const check = createLokiCheck(async () => {
+    calls++;
+    return new Response('private details', { status: 503 });
+  });
+  const checkedAt = new Date(Date.now() - 1000).toISOString();
+  upstreamResponseFactory = () => makeMockResponse({ checkedAt });
+  for (const path of [LIVE, SNAP, SNAP]) {
+    const res = makeRes();
+    await relay(makeReq(path), res, check);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers['content-length'], res.body.length);
+    const body = JSON.parse(res.body);
+    if (path === LIVE) {
+      assert.equal(calls, 0);
+      assert.deepEqual(body, { checkedAt });
+    } else {
+      const { observedAt } = body.lokiReadiness;
+      assert.ok(Date.parse(observedAt) >= Date.parse(checkedAt));
+      assert.deepEqual(body, { checkedAt, lokiReadiness: { checkedAt, observedAt, status: 'DOWN' } });
+    }
+  }
+  assert.equal(calls, 1);
+});
+
 // --- Snapshot público sem Bearer ---
 test('GET snapshot is public: no Bearer required or forwarded', async () => {
   upstreamResponseFactory = () => makeMockResponse({ schemaVersion: 2, environments: [] });

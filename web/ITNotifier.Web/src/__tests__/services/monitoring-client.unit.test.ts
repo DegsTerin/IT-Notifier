@@ -45,7 +45,7 @@ describe('monitoringClient', () => {
 
   it('projects the documented example and discards extra fields', async () => {
     const result = await monitoringClient(async () => Response.json({ ...example, debug: 'internal' })).load();
-    expect(result?.environments.flatMap(env => env.services)).toHaveLength(13);
+    expect(result?.environments.flatMap(env => env.services)).toHaveLength(14);
     expect(result).not.toHaveProperty('debug');
   });
 

@@ -1,7 +1,7 @@
 // Local preview of the public dashboard using the lab's existing Fastify API.
 // Only these two read models are available. No caller headers reach Fastify.
 import { preview } from 'vite';
-import { createLokiCheck } from './loki-readiness.mjs';
+import { createLokiCheck } from '../../../ops/cloudflare/loki-readiness.mjs';
 import { projectSnapshot, readJson } from '../../../ops/cloudflare/worker/snapshot.js';
 
 const host = '127.0.0.1';
