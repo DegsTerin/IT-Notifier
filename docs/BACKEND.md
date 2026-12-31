@@ -246,6 +246,14 @@ The public edge permits liveness, device start and poll, logout and the public r
 
 Use cursor or stable-key pagination for incident history. Apply authentication and authorisation before returning user data.
 
+### Private access review
+
+**[PROPOSED]** Before granting devices access to central incident history, compare server-side opaque sessions with signed JWTs using the [JOSE proposal](DECISIONS.md#adr-013-jose-for-web-push-and-future-private-access). Document how the API identifies the owner and device, checks each operation, expires access and revokes a lost device’s access. Retain opaque sessions unless a concrete need, such as independent verification by several services, justifies another model.
+
+If signed JWTs are selected, follow [RFC 8725](https://www.rfc-editor.org/rfc/rfc8725.html#section-3). Use a maintained library, an explicit token type and a fixed list of permitted algorithms. Verify the signature, trusted issuer, intended audience and validity period before authorising a request. Reject credentials issued for another purpose, including VAPID tokens. Define revocation and key rotation independently of the delivery system.
+
+Before adoption, demonstrate that an authorised device can read only its permitted records. Test expiry, logout, device revocation and denial of unauthorised operations. For signed tokens, also test incorrect issuer, audience, type or algorithm, invalid signatures and the transition from active to retired keys.
+
 ## 9. Real-time events
 
 The WebSocket channel may publish events such as:

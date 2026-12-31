@@ -26,21 +26,18 @@ export function notificationOrigin(env: Readonly<Record<string, string | undefin
   return preview ? previewOrigin : origin;
 }
 
-// Single-user development surface. Network isolation is essential because
-// non-browser clients can supply arbitrary Origin headers and device IDs.
-export function notificationRoutes(app: FastifyInstance, store: DeviceRegistry, origin: string) {
-  if (origin !== previewOrigin && !privateOrigin.test(origin)) throw new Error('Invalid push origin.');
-  const actions = {
+export function notificationActions(store: DeviceRegistry, owner: string) {
+  return {
     config: async (input: unknown) => {
       fields(input, []);
       return { publicKey: store.publicKey, resourceAlerts: store.resourceAlerts === true };
     },
     device: async (input: unknown) => ({
-      device: await store.device(localPushOwner, text(fields(input, ['id']).id)),
+      device: await store.device(owner, text(fields(input, ['id']).id)),
     }),
     'device-summary': async (input: unknown) => {
       const { id } = fields(input, ['id']);
-      const rows = await store.summary(localPushOwner, id === null ? null : text(id));
+      const rows = await store.summary(owner, id === null ? null : text(id));
       return { devices: rows.map(({ label, state, marker, current }) => ({ label, state, marker, current })) };
     },
     register: async (input: unknown) => {
@@ -49,7 +46,7 @@ export function notificationRoutes(app: FastifyInstance, store: DeviceRegistry, 
       const keys = fields(sub.keys, ['auth', 'p256dh']);
       if (!deviceLabels.includes(body.label as DeviceLabel)) throw new PushFailure(400);
       return {
-        id: await store.register(localPushOwner, text(body.id), body.label as DeviceLabel, {
+        id: await store.register(owner, text(body.id), body.label as DeviceLabel, {
           endpoint: text(sub.endpoint, /^https:\/\/[^\s]{1,2040}$/),
           keys: { auth: text(keys.auth, /^[\w-]{22}$/), p256dh: text(keys.p256dh, /^[\w-]{87}$/) },
         })
@@ -58,24 +55,31 @@ export function notificationRoutes(app: FastifyInstance, store: DeviceRegistry, 
     preferences: async (input: unknown) => {
       const { id, enabled } = fields(input, ['id', 'enabled']);
       if (typeof enabled !== 'boolean') throw new PushFailure(400);
-      if (!await store.change(localPushOwner, text(id), enabled ? 'active' : 'disabled')) throw new PushFailure(404);
+      if (!await store.change(owner, text(id), enabled ? 'active' : 'disabled')) throw new PushFailure(404);
       return { ok: true };
     },
     remove: async (input: unknown) => {
-      if (!await store.change(localPushOwner, text(fields(input, ['id']).id), 'removed')) throw new PushFailure(404);
+      if (!await store.change(owner, text(fields(input, ['id']).id), 'removed')) throw new PushFailure(404);
       return { ok: true };
     },
     test: async (input: unknown) => {
       const { id, testId } = fields(input, ['id', 'testId']);
-      return { id: await store.test(localPushOwner, text(id), text(testId)) };
+      return { id: await store.test(owner, text(id), text(testId)) };
     },
     details: async (input: unknown) => {
       const { deviceId, id } = fields(input, ['deviceId', 'id']);
-      const result = await store.detail(localPushOwner, text(deviceId), text(id));
+      const result = await store.detail(owner, text(deviceId), text(id));
       if (!result) throw new PushFailure(404);
       return result;
     },
   };
+}
+
+// Single-user development surface. Network isolation is essential because
+// non-browser clients can supply arbitrary Origin headers and device IDs.
+export function notificationRoutes(app: FastifyInstance, store: DeviceRegistry, origin: string) {
+  if (origin !== previewOrigin && !privateOrigin.test(origin)) throw new Error('Invalid push origin.');
+  const actions = notificationActions(store, localPushOwner);
   for (const [path, action] of Object.entries(actions)) {
     const url = prefix + path;
     app.register(async routes => {

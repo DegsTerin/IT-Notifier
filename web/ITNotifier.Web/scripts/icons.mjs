@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { crc32, inflateSync } from 'node:zlib';
 
 const asset = name => new URL('../public/' + name, import.meta.url);
@@ -11,6 +11,15 @@ const icons = new Map([
   ['pwa-512x512.png', 512],
   ['pwa-maskable-512x512.png', 512],
   ['it-notifier-1024.png', 1024],
+]);
+const brands = (await readdir(asset('brands'))).filter(name => name.endsWith('.svg'));
+const notificationIcon = (name, dark = false) =>
+  asset('notifications/' + (dark ? 'dark/' : '') + name.replace(/\.svg$/, '.png'));
+
+// Match the app surfaces. Lift low-contrast strokes without changing the source marks.
+const darkFills = new Map([
+  ['#4479A1', '#83C5F0'], ['#4169E1', '#8BABFF'], ['#0078D4', '#48ACF5'],
+  ['#a91d22', '#EE4D50'], ['#ee352c', '#FF6A60'],
 ]);
 const sizes = [16, 32, 48];
 
@@ -85,6 +94,20 @@ async function generate() {
       return png;
     }
 
+    if (process.argv.includes('--notifications')) {
+      await mkdir(asset('notifications/dark'), { recursive: true });
+      await page.addStyleTag({ content: 'body{padding:8vw}img{width:84vw;height:84vh}' });
+      for (const dark of [false, true]) {
+        await page.evaluate(bg => { document.body.style.background = bg; }, dark ? '#111C24' : '#FFFFFF');
+        for (const name of brands) {
+          const svg = await readFile(asset('brands/' + name), 'utf8');
+          const mark = dark ? svg.replace(/#[0-9a-f]{6}/gi, fill => darkFills.get(fill) ?? fill) : svg;
+          await writeFile(notificationIcon(name, dark), await render(mark, 192));
+        }
+      }
+      return;
+    }
+
     const files = new Map([['favicon.svg', favicon]]);
     for (const [name, size] of icons) {
       // Pulse already fits the safe circle. Retain a separate manifest resource.
@@ -99,7 +122,14 @@ async function generate() {
   }
 }
 
-if (process.argv.includes('--generate')) await generate();
+if (process.argv.includes('--generate') || process.argv.includes('--notifications')) await generate();
+for (const name of brands) {
+  const light = await readFile(notificationIcon(name));
+  const dark = await readFile(notificationIcon(name, true));
+  checkPng(light, 192);
+  checkPng(dark, 192);
+  assert(!light.equals(dark), 'Identical light and dark icons for ' + name);
+}
 assert.equal((await readFile(asset('favicon.svg'), 'utf8')).replaceAll('\r\n', '\n'), favicon,
   'The master has changed. Run npm run icons:generate.');
 for (const [name, size] of icons) {
@@ -117,4 +147,4 @@ const frames = sizes.map((size, i) => {
   return frame;
 });
 assert(ico.equals(Buffer.concat([icoDirectory(frames), ...frames])), 'Invalid ICO directory');
-console.log('Verified Pulse SVG pair, five opaque PNGs and three ICO frames.');
+console.log('Verified Pulse SVG pair, five opaque PNGs and three ICO frames. Verified ' + brands.length + ' pairs of notification icons.');

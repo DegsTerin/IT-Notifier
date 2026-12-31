@@ -1,5 +1,5 @@
 import { resourceInventory, resourceScope, localPushOwner, PushFailure, type DeviceRegistry, type DeliveryQueue } from '@it-notifier/application';
-import { deviceLabels, pushEvents, sources, type DeliveryDetail, type PushType } from '@it-notifier/contracts';
+import { deviceLabels, pushEvents, pushIcons, sources, type DeliveryDetail, type PushType } from '@it-notifier/contracts';
 import type { RuntimeEnvironment } from './runtime-config.js';
 import { connectionOptions, assertCleanEnvironment } from './connection-policy.js';
 import { guardedQueries } from './postgres.js';
@@ -143,10 +143,12 @@ export function deliveryQueue(call: Call, vault: Vault, scope: string, owner: st
       return claims;
     },
     async open({ id, token }) {
-      const data = await call('open', [id, token]) as { hash: string; sealed: string; type: PushType; ttl: number } | null;
+      const data = await call('open', [id, token]) as { hash: string; sealed: string; type: PushType; ttl: number; icon?: unknown } | null;
       if (!data) return null;
       if (!validType(data.type) || !Number.isInteger(data.ttl) || data.ttl < 1) throw new Error();
-      return { subscription: vault.open(scope, owner, data.hash, data.sealed), type: data.type, ttl: data.ttl };
+      const icon = pushIcons.find(name => name === data.icon);
+      return { subscription: vault.open(scope, owner, data.hash, data.sealed), type: data.type, ttl: data.ttl,
+        ...(icon && data.type !== 'test' ? {icon} : {}) };
     },
     async finish({ id, token }, { outcome, status, delay }) {
       return await call('finish', [id, token, outcome, status ?? null, delay ?? 0]) === true;

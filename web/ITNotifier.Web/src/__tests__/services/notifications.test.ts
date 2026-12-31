@@ -1,9 +1,13 @@
+import { alertSubject } from '../../services/notification-icons';
+import { MONITORED_ENVIRONMENTS } from '../../config/monitored-environments';
+import { foregroundBatch } from '../../ForegroundAlerts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { appRegistration, registerDevice, localIdKey, notifications, notificationTarget } from '../../services/notification-client';
 import { NotificationSettings } from '../../NotificationSettings';
 import { alertAudio } from '../../services/alert-audio';
+import { notificationCopy, type Category } from '../../services/notification-copy';
 import worker from '../../../public/push-events.js?raw';
 
 declare const jsdom: { window: Pick<Window, 'localStorage'> };
@@ -147,7 +151,7 @@ it('displays immediately, strips private fields and sounds only one foreground w
   expect(showNotification).toHaveBeenCalledOnce();
   await first;
   await fire('push', event);
-  expect(showNotification.mock.calls[0]).toEqual(['IT-Notifier', expect.objectContaining({ tag: 'it-notifier-' + id })]);
+  expect(showNotification.mock.calls[0]).toEqual(['IT-Notifier — Critical alert', expect.objectContaining({ tag: 'it-notifier-' + id })]);
   expect(JSON.stringify(showNotification.mock.calls)).not.toContain('secret');
   expect(client.postMessage).toHaveBeenCalledOnce();
   expect(other.postMessage).not.toHaveBeenCalled();
@@ -234,11 +238,12 @@ it('uses the local service worker without a backend, subscription or incident', 
   const local = screen.getByRole('button', { name: 'Test local notification' });
   await waitFor(() => expect(local).toBeEnabled());
   expect(permission.requestPermission).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Test service'),{target:{value:'grafana'}});
   fireEvent.click(local);
   await screen.findByText(/No push was sent/);
   expect(permission.requestPermission).toHaveBeenCalledOnce();
-  expect(registration.showNotification).toHaveBeenCalledWith('IT-Notifier · Local test',
-    expect.objectContaining({ icon: base + 'pwa-192x192.png', badge: base + 'pwa-192x192.png' }));
+  expect(registration.showNotification).toHaveBeenCalledWith('Grafana · Local test',
+    expect.objectContaining({ icon: base + 'notifications/grafana.png', badge: base + 'pwa-192x192.png' }));
   expect(fetch).not.toHaveBeenCalled();
   expect(manager.subscribe).not.toHaveBeenCalled();
   expect(screen.queryByText('Send test notification')).not.toBeInTheDocument();
@@ -268,8 +273,8 @@ it.each([
   await screen.findByText(/simulation requested/);
   expect(permission.requestPermission).toHaveBeenCalledOnce();
   expect(registration.showNotification).toHaveBeenCalledOnce();
-  expect(registration.showNotification).toHaveBeenCalledWith('IT-Notifier · Test · ' + label,
-    expect.objectContaining({ body: 'Local alert simulation on this device.', icon: origin+'/pwa-192x192.png' }));
+  expect(registration.showNotification).toHaveBeenCalledWith('PostgreSQL · Test · ' + label,
+    expect.objectContaining({ body: notificationCopy(pattern,{brand:'postgresql',label:'PostgreSQL'}).body, icon: origin+'/notifications/postgresql.png' }));
   expect(oscillators).toHaveLength(count);
   expect(fetch).not.toHaveBeenCalled();
   expect(manager.subscribe).not.toHaveBeenCalled();
@@ -296,10 +301,10 @@ it('rejects registrations outside the app scope or with an unexpected script', a
   expect(await appRegistration()).toBeUndefined();
 });
 
-it('keeps sound controls independent of notification support', () => {
+it('keeps sound controls independent of notification support', async () => {
   vi.stubGlobal('Notification', undefined);
   vi.stubGlobal('AudioContext', class {});
-  render(createElement(NotificationSettings, { visible: true, open: vi.fn() }));
+  await act(async () => { render(createElement(NotificationSettings, { visible: true, open: vi.fn() })); });
   expect(screen.getByText('Test local notification')).toBeDisabled();
   expect(screen.getByText('Enable Web Push')).toBeDisabled();
   expect(screen.getByText('Test sound')).toBeEnabled();
@@ -603,8 +608,9 @@ it.each([
 ])('shows only the generic message and scoped Pulse icon for %s', async (type, severity) => {
   const { fire, showNotification } = serviceWorker(false);
   await fire('push', { data: { json: () => ({ id, version: 1, type, severity }) } });
-  expect(showNotification.mock.calls[0]).toEqual([type === 'test' ? 'IT-Notifier test notification' : 'IT-Notifier', {
-    ...(type !== 'test' && {body:'A monitoring update is available. Open IT-Notifier for details.'}),
+  const copy = type === 'test' ? null : notificationCopy(type as Category);
+  expect(showNotification.mock.calls[0]).toEqual([copy?.title ?? 'IT-Notifier test notification', {
+    ...(copy && {body:copy.body}),
     badge: 'https://example.invalid/IT-Notifier/pwa-192x192.png',
     icon: 'https://example.invalid/IT-Notifier/pwa-192x192.png', tag: 'it-notifier-' + id, data: { id },
   }]);
@@ -641,7 +647,7 @@ it('batches public changes into a single generic notification and opens history'
   expect(registration.showNotification).not.toHaveBeenCalled();
   update(at);
   await waitFor(() => expect(registration.showNotification).toHaveBeenCalledOnce());
-  expect(registration.showNotification).toHaveBeenCalledWith('IT-Notifier',
+  expect(registration.showNotification).toHaveBeenCalledWith('IT-Notifier — Critical alert',
     expect.objectContaining({tag:'it-status-'+at, data:{statusChange:true}}));
   expect(JSON.stringify(registration.showNotification.mock.calls)).not.toContain('private');
   update(at);
@@ -676,7 +682,7 @@ it('honours another tab disabling notices even when Preferences is closed',async
   expect(registration.showNotification).not.toHaveBeenCalled();
 });
 
-it.each(['mysql','../mysql','https://example.invalid/private','constructor', ['mysql'], null])(
+it.each(['unknown','../mysql','https://example.invalid/private','constructor', ['mysql'], null])(
   'rejects a branded push payload with icon %j', async icon => {
     const {fire, showNotification, client} = serviceWorker();
     await fire('push', {data:{json:()=>({id, version:2, type:'incident.warning', severity:'WARNING', icon})}});
@@ -686,27 +692,27 @@ it.each(['mysql','../mysql','https://example.invalid/private','constructor', ['m
     expect(client.postMessage).not.toHaveBeenCalled();
   });
 
-it('batches simultaneous products without identifying any in an OS notification', async () => {
+it('identifies the most urgent service without exposing private host or row text', async () => {
   const origin = 'https://it-notifier.degsterin.com';
   vi.stubGlobal('location',{origin,hash:''});
   sw.getRegistration.mockResolvedValue({...registration,scope:origin+'/',active:{scriptURL:origin+'/sw.js'}});
   permission.permission = 'granted';
   localStorage.setItem('it-status-notices','on');
   const at = Date.now();
-  const changes = ['ubuntu-hyperv/mysql-exporter','ubuntu-wsl2/postgresql','ubuntu-wsl2/postgresql-exporter']
+  const changes = ['windows-notebook/windows-exporter','ubuntu-wsl2/postgresql','ubuntu-wsl2/postgresql-exporter']
     .map((key,i)=>({key,at,host:'private',name:'private',status:i?'UP':'DOWN',detail:'private'}));
   const onNotified = vi.fn();
   render(createElement(NotificationSettings,{visible:false,open:vi.fn(),changes,onNotified}));
   await waitFor(()=>expect(onNotified).toHaveBeenCalledOnce());
   expect(onNotified).toHaveBeenCalledWith(changes[0]);
-  expect(registration.showNotification.mock.calls).toEqual([['IT-Notifier',{
-    body:'A monitoring update is available. Open IT-Notifier for details.',
-    tag:'it-status-'+at,icon:origin+'/pwa-192x192.png',badge:origin+'/pwa-192x192.png',data:{statusChange:true},
+  expect(registration.showNotification.mock.calls).toEqual([['Windows Exporter — Critical',{
+    body:'Service is unavailable.',
+    tag:'it-status-'+at,icon:origin+'/notifications/windows.png',badge:origin+'/pwa-192x192.png',data:{statusChange:true},
   }]]);
   expect(JSON.stringify(registration.showNotification.mock.calls)).not.toContain('private');
 });
 
-it('protects private incident and source details with one Pulse notification', async () => {
+it('shows the priority source and keeps private details out of the banner', async () => {
   permission.permission = 'granted';
   // The feed origin is selected at module load, after the private location is set.
   vi.resetModules();
@@ -722,13 +728,13 @@ it('protects private incident and source details with one Pulse notification', a
     {...common,ordinal:2,name:'grafana-health',host:'Monitoring source',event:'source.unavailable'},
   ]}}));
   await waitFor(()=>expect(registration.showNotification).toHaveBeenCalledOnce());
-  expect(registration.showNotification.mock.calls).toEqual([['IT-Notifier',{
-    body:'A monitoring update is available. Open IT-Notifier for details.',
-    icon:scope+'pwa-192x192.png',badge:scope+'pwa-192x192.png',tag:'it-resource-'+at,data:{resource:true},
+  expect(registration.showNotification.mock.calls).toEqual([['Grafana — Warning',{
+    body:'Monitoring source is unavailable.',
+    icon:scope+'notifications/grafana.png',badge:scope+'pwa-192x192.png',tag:'it-resource-'+at,data:{resource:true},
   }]]);
 });
 
-it('never consults the appearance cache for an operational push',async()=>{
+it('skips the appearance cache for legacy messages without an icon',async()=>{
   const match=vi.fn();
   const {fire}=serviceWorker(false,{match});
   await fire('push',{data:{json:()=>({id,version:1,type:'incident.critical',severity:'CRITICAL'})}});
@@ -864,4 +870,191 @@ it('keeps alerts off after a refusal and gives recovery guidance', async () => {
   expect(await screen.findByText(/Notifications are blocked/)).toBeVisible();
   expect(localStorage.getItem('it-status-notices')).toBe('off');
   expect(permission.requestPermission).toHaveBeenCalledOnce();
+});
+
+it('suppresses the intentionally offline VM, a baseline and a partial recovery',async()=>{
+  permission.permission = 'granted';
+  localStorage.setItem('it-status-notices','on');
+  const row = {at:Date.now(),status:'DOWN',host:'Host',name:'Service',detail:''};
+  render(createElement(NotificationSettings,{visible:false,open:vi.fn(),changes:[
+    {...row,key:'ubuntu-hyperv/mysql-exporter'}, {...row,baseline:true},
+    {...row,status:'DEGRADED',previousStatus:'DOWN'},
+  ]}));
+  await act(async()=>{});
+  expect(registration.showNotification).not.toHaveBeenCalled();
+});
+
+it('loads the matching private incident, saves categories and clears private state after logout',async()=>{
+  const origin='https://fixture.home.arpa';
+  vi.stubGlobal('location',{origin,hash:'#notification/'+id,pathname:'/',search:''});
+  vi.stubEnv('VITE_PRIVATE_NOTIFICATIONS_ORIGIN',origin);
+  vi.resetModules();
+  try {
+    const {NotificationSettings: PrivateSettings} = await import('../../NotificationSettings');
+    const privateId = '09999999-aaaa-4444-8888-eeeebbbbbbbb';
+    const requests: string[] = [];
+    const post = vi.fn(async (url:string, options:RequestInit)=>{
+      expect(options.credentials).toBe('same-origin');
+      expect(options.cache).toBe('no-store');
+      expect(url.startsWith(origin+'/api/v1/private/notifications/')).toBe(true);
+      const action=url.split('/').pop()!;
+      requests.push(action);
+      const body=JSON.parse(String(options.body));
+      if(action==='config') return Response.json({publicKey:key,deviceId:privateId,events:['incident.warning'],resourceAlerts:true});
+      if(action==='device') return Response.json({device:null});
+      if(action==='details') {
+        expect(body).toEqual({id,deviceId:privateId});
+        return Response.json({type:'incident.warning',description:'Warning',state:'accepted',
+          incident:{name:'Private reading',host:'Internal host',at:1000,detail:'92%',status:'OPENED'}});
+      }
+      if(action==='categories') expect(body.events).toEqual([]);
+      return Response.json({ok:true});
+    });
+    vi.stubGlobal('fetch',post);
+    render(createElement(PrivateSettings,{visible:true,open:vi.fn()}));
+    expect(await screen.findByText('Private reading')).toBeInTheDocument();
+    expect(screen.getByText('92%')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox',{name:'Warning'}));
+    await screen.findByText('Notification categories saved.');
+    fireEvent.click(screen.getByText('Sign out and stop deliveries'));
+    await waitFor(()=>expect(screen.queryByText('Private reading')).not.toBeInTheDocument());
+    expect(requests).toContain('logout');
+    expect(localStorage.getItem(localIdKey)).toBeNull();
+  } finally { vi.unstubAllEnvs(); vi.resetModules(); }
+});
+
+it('routes a local private notice using only its opaque reference and the installed scope',async()=>{
+  const {fire,openWindow,matchAll}=serviceWorker(false);
+  matchAll.mockResolvedValue([]);
+  await fire('notificationclick',{notification:{close:vi.fn(),data:{noticeId:id,url:'https://foreign.invalid/'}}});
+  expect(openWindow).toHaveBeenCalledWith('https://example.invalid/IT-Notifier/#incident/'+id);
+});
+
+it('uses the same service name, alert and Pulse badge for local and remote notifications across the entire catalogue',async()=>{
+  const {fire,showNotification} = serviceWorker(false,{match:vi.fn(async()=>new Response('dark'))});
+  const base = 'https://example.invalid/IT-Notifier/';
+  for (const env of MONITORED_ENVIRONMENTS) for (const service of env.services) {
+    const subject = alertSubject({key:env.id+'/'+service.id,at:1,name:'private',host:'private',status:'DOWN',detail:'private'})!;
+    expect(subject.label).toBe(service.name);
+    const icon = service.id==='mssql-server' ? 'sqlserver' : service.id==='docker-engine' ? 'docker' : service.id;
+    for (const [type,severity] of [['incident.critical','CRITICAL'],['incident.warning','WARNING'],
+      ['incident.resolved',null],['incident.escalated','CRITICAL']] as const) {
+      await fire('push',{data:{json:()=>({id,version:2,icon,type,severity})}});
+      const {title,body} = notificationCopy(type,subject);
+      expect(showNotification.mock.calls.at(-1)).toEqual([title,expect.objectContaining({
+        body,icon:base+'notifications/dark/'+subject.brand+'.png',badge:base+'pwa-192x192.png',data:{id},
+      })]);
+    }
+  }
+});
+
+it('keeps the catalogue label and service icon on a private resource recovery',async()=>{
+  const subject=alertSubject({at:1,name:'Memory usage',host:'Windows 11 - Notebook',status:'RESOLVED',detail:'private'})!;
+  expect(subject).toEqual({brand:'windows',label:'Memory usage',resource:true});
+  const {fire,showNotification}=serviceWorker(false);
+  await fire('push',{data:{json:()=>({id,version:2,icon:'windows-memory',type:'incident.resolved',severity:null})}});
+  expect(showNotification.mock.calls[0]).toEqual(['Memory usage — Recovery',expect.objectContaining({
+    body:'Usage is back within limits.',icon:expect.stringMatching(/notifications\/windows.png$/),badge:expect.stringMatching(/pwa-192x192.png$/),
+  })]);
+});
+
+it('keeps a partial recovery quiet and ignores intentional suspension',()=>{
+  const row={at:1,name:'private',host:'private',detail:'private',status:'DEGRADED',previousStatus:'DOWN'};
+  expect(foregroundBatch([row])?.tone).toBeNull();
+  expect(foregroundBatch([{...row,key:'ubuntu-hyperv/mysql',status:'DOWN'}])).toBeUndefined();
+  expect(foregroundBatch([{...row,previousStatus:'DEGRADED',status:'DOWN'}])?.tone).toBe('incident.escalated');
+});
+
+function foreground() {
+  const origin = 'https://it-notifier.degsterin.com';
+  vi.stubGlobal('location', {origin, hash:''});
+  permission.permission = 'granted';
+  localStorage.setItem('it-status-notices','on');
+  const worker = {...registration, scope:origin+'/', active:{scriptURL:origin+'/sw.js'}};
+  sw.getRegistration.mockResolvedValue(worker);
+  const props = {visible:false, open:vi.fn(), navigate:vi.fn(), onNotified:vi.fn(), connected:true};
+  const view = render(createElement(NotificationSettings,props));
+  const change = (status:string, previousStatus:string, at = Date.now()) =>
+    view.rerender(createElement(NotificationSettings,{...props,
+      changes:[{status, previousStatus, at, host:'hidden host', name:'hidden service', detail:''}]}));
+  return {change, worker, ...props, view};
+}
+
+it.each([
+  ['UP','DOWN','Service unavailable',[880,880,880]],
+  ['UP','DEGRADED','Service degraded',[660,660]],
+  ['DEGRADED','DOWN','Service unavailable',[523,659,880]],
+  ['DOWN','UP','Service recovered',[659,523]],
+  ['DEGRADED','UP','Service recovered',[659,523]],
+  ['DOWN','DEGRADED','Service partially recovered',[]],
+] as const)('presents %s to %s with the appropriate foreground channels',async (from,to,title,tones)=>{
+  const {oscillators} = audioFixture();
+  const {view,change,navigate,onNotified} = foreground();
+  await act(async()=>view.rerender(createElement(NotificationSettings,{visible:true,open:vi.fn()})));
+  await act(async()=>fireEvent.click(screen.getByRole('checkbox',{name:'Enable sound'})));
+  await act(async()=>change(to,from));
+  expect(screen.getByText(title)).toBeVisible();
+  expect(screen.queryByText(/hidden host|hidden service/)).not.toBeInTheDocument();
+  expect(oscillators.map(o=>o.frequency.value)).toEqual(tones);
+  expect(registration.showNotification).toHaveBeenCalledTimes(tones.length ? 1 : 0);
+  expect(onNotified).toHaveBeenCalledTimes(tones.length ? 1 : 0);
+  fireEvent.click(screen.getByText(to==='UP'?'View history':'View alerts'));
+  expect(navigate).toHaveBeenCalledWith(to==='UP'?'history':'alerts');
+  expect(screen.queryByText(title)).not.toBeInTheDocument();
+});
+
+it('keeps the ten-second visual cue and resumes sound even when notifications are denied',async()=>{
+  vi.useFakeTimers();
+  try {
+    const {resume} = audioFixture('suspended');
+    localStorage.setItem('it-notifier-sound','on');
+    const {change} = foreground();
+    permission.permission = 'denied';
+    await act(async()=>change('DOWN','UP'));
+    await act(async()=>fireEvent.click(screen.getByText('Resume sound')));
+    expect(resume).toHaveBeenCalledOnce();
+    expect(registration.showNotification).not.toHaveBeenCalled();
+    expect(permission.requestPermission).not.toHaveBeenCalled();
+    act(()=>vi.advanceTimersByTime(9999));
+    expect(screen.getByText('Service unavailable')).toBeVisible();
+    act(()=>vi.advanceTimersByTime(1));
+    expect(screen.queryByText('Service unavailable')).not.toBeInTheDocument();
+  } finally { vi.useRealTimers(); }
+});
+
+it.each(['ready','missing','hidden','disabled','revoked','expired'] as const)(
+  'rechecks the worker once subject to visibility, preference, freshness and permission (%s)',async mode=>{
+    vi.useFakeTimers();
+    try {
+      const {change,worker,onNotified} = foreground();
+      sw.getRegistration.mockResolvedValue(undefined as never);
+      await act(async()=>change('UP','DOWN',Date.now()-(mode==='expired'?44000:0)));
+      expect(onNotified).not.toHaveBeenCalled();
+      if (mode !== 'missing') sw.getRegistration.mockResolvedValue(worker);
+      if (mode === 'hidden') {
+        vi.spyOn(document,'hidden','get').mockReturnValue(true);
+        fireEvent(document,new Event('visibilitychange'));
+      }
+      if (mode === 'disabled') {
+        localStorage.setItem('it-status-notices','off');
+        act(()=>window.dispatchEvent(new StorageEvent('storage',{key:'it-status-notices'})));
+      }
+      if (mode === 'revoked') permission.permission = 'denied';
+      await act(async()=>vi.advanceTimersByTimeAsync(3000));
+      expect(registration.showNotification).toHaveBeenCalledTimes(mode==='ready'?1:0);
+      expect(onNotified).toHaveBeenCalledTimes(mode==='ready'?1:0);
+      if (mode==='missing') expect(screen.getByText(/System notification unavailable/)).toBeVisible();
+    } finally { vi.useRealTimers(); }
+  });
+
+it('shows a failed request without retrying permission errors or recording acceptance',async()=>{
+  const {change,onNotified} = foreground();
+  registration.showNotification.mockRejectedValueOnce(new DOMException('Blocked','NotAllowedError'));
+  await act(async()=>change('DOWN','UP'));
+  expect(screen.getByText('Service unavailable')).toBeVisible();
+  expect(screen.getByText(/System notification unavailable/)).toBeVisible();
+  expect(onNotified).not.toHaveBeenCalled();
+  expect(registration.showNotification).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByLabelText('Dismiss monitoring update'));
+  expect(screen.queryByLabelText('Monitoring update')).not.toBeInTheDocument();
 });

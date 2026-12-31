@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../../App';
 import { displayLabel } from '../../config/monitored-environments';
 import example from '../../../docs/monitoring-snapshot.example.json';
@@ -123,7 +123,7 @@ describe('App component', () => {
     const rows = (list: 'Alerts' | 'Incidents') =>
       Array.from(screen.getByRole('list', {name:list}).children);
     const exporter = (host: string) => rows('Alerts').find(item =>
-      item.textContent?.includes(host) && item.textContent.includes('Linux Exporter'))!;
+      item.textContent?.includes(host) && item.textContent.includes('Prometheus Node Exporter'))!;
     const statuses = (list: 'Alerts' | 'Incidents') =>
       rows(list).map(item => item.querySelector('.status-badge')!.textContent);
 
@@ -167,13 +167,15 @@ describe('App component', () => {
       return stamp;
     }
 
-    it.each(['UNKNOWN','STALE'] as const)('isolates %s evidence from the other Linux Exporter in a fresh snapshot', async loss => {
+    it.each(['UNKNOWN','STALE'] as const)('isolates %s evidence from the other Node Exporter in a fresh snapshot', async loss => {
       await poll('UP');
       const opened = await poll('DOWN',true);
       expect(statuses('Alerts')).toEqual(['DOWN','DOWN']);
       await poll(loss,true);
       expect(screen.queryByText(/Updates unavailable/)).toBeNull();
       const affected = exporter(hyperv);
+      expect(affected.querySelector('img.service-brand')).toHaveAttribute('src', '/brands/ubuntu.svg');
+      expect(rows('Incidents')[0].querySelector('img.service-brand')).toHaveAttribute('src', '/brands/ubuntu.svg');
       expect(affected.querySelector('.status-badge')).toHaveTextContent(/^Last DOWN$/);
       expect(affected.querySelector('.status-badge')).toHaveClass('unknown');
       expect(affected.querySelector('time')).toHaveAttribute('datetime',opened);
@@ -220,6 +222,7 @@ describe('App component', () => {
       expect(statuses('Alerts').sort()).toEqual(['Last DOWN','Last UNAVAILABLE']);
       expect(statuses('Incidents')).toEqual(['UNAVAILABLE','DOWN']);
       const source = rows('Alerts').find(item => item.textContent?.includes('Prometheus inventory'))!;
+      expect(source.querySelector('img.service-brand')).toHaveAttribute('src', '/brands/prometheus.svg');
       expect(source.querySelector('time')).toHaveAttribute('datetime',outage);
       fireEvent.click(screen.getByRole('button',{name:/View alerts/}));
       expect(screen.getByText('Last UNAVAILABLE')).toHaveClass('unknown');
@@ -244,7 +247,7 @@ describe('App component', () => {
     expect(summaries).toHaveLength(2);
     expect(summaries[0]).toHaveTextContent('MySQL Exporter');
     expect(summaries[0]).toHaveTextContent('First seen');
-    expect(summaries[1]).toHaveTextContent('Linux Exporter');
+    expect(summaries[1]).toHaveTextContent('Prometheus Node Exporter');
     fireEvent.click(summaries[0]);
     const details = list.querySelector('details[open]')!;
     expect(details).toHaveTextContent('scrape failed');
@@ -335,8 +338,8 @@ describe('App component', () => {
     await screen.findByText('Copyright (c) 2026 DegsTerin. All rights reserved.');
   });
 
-  it('shows read-only monitoring and the scope of public status history in the footer', () => {
-    render(createElement(App));
+  it('shows read-only monitoring and the scope of public status history in the footer', async () => {
+    await act(async () => { render(createElement(App)); });
     const footer = screen.getByRole('contentinfo');
     expect(footer).toHaveTextContent('READ-ONLY MONITORING');
     expect(footer).toHaveTextContent('Status history until this page reloads.');
@@ -406,18 +409,36 @@ describe('App component', () => {
   });
 
   it('displays all thirteen services', async () => {
-    render(createElement(App));
-    // 'Linux Exporter' appears in two environments
-    expect(screen.getAllByText('Linux Exporter')).toHaveLength(2);
+    const { container } = render(createElement(App));
+    await act(async()=>{});
+    const services = within(container.querySelector<HTMLElement>('.environment-grid')!);
+    expect(services.getAllByText('Ubuntu · Prometheus Node Exporter')).toHaveLength(2);
     const serviceNames = [
       'MySQL Community Server', 'MySQL Exporter',
-      'Grafana API', 'PostgreSQL', 'PostgreSQL Exporter', 'Prometheus API',
+      'Grafana Server', 'PostgreSQL', 'PostgreSQL Exporter', 'Prometheus Server',
       'Microsoft SQL Server 2025', 'Windows Exporter',
       'Docker Engine Metrics', 'MongoDB Exporter', 'MongoDB Community Server',
     ];
     for (const name of serviceNames) {
-      expect(screen.getByText(name)).toBeInTheDocument();
+      expect(services.getByText(name)).toBeInTheDocument();
     }
+  });
+
+  it('uses product names in previous history and logs without changing the V2 labels', () => {
+    const record = 'WSL 2 · Linux Exporter · Grafana API · Prometheus API';
+    const formatted = 'WSL 2 · Ubuntu · Prometheus Node Exporter · Grafana Server · Prometheus Server';
+    expect(displayLabel(record)).toBe(formatted);
+    expect(displayLabel(formatted)).toBe(formatted);
+    expect(displayLabel('Grafana health check · Prometheus inventory')).toBe('Grafana health check · Prometheus inventory');
+  });
+
+  it('distinguishes Prometheus inventory and health checks from Grafana health', async () => {
+    const { container } = render(createElement(App));
+    await screen.findByText(/Prometheus Available/);
+    fireEvent.click(screen.getByRole('button', { name:'Monitoring APIs' }));
+    const panels = Array.from(container.querySelectorAll('.source-title'));
+    expect(panels.map(panel => panel.querySelector('h2')?.textContent)).toEqual(['Prometheus Server','Prometheus Server','Grafana Server']);
+    expect(panels.map(panel => panel.querySelector('p')?.textContent)).toEqual(['Target inventory','Health check response','Health check response']);
   });
 
   it.each([
@@ -449,6 +470,7 @@ describe('App component', () => {
     await screen.findByText('Microsoft SQL Server 2025');
     fireEvent.change(screen.getByRole('searchbox'),{target:{value:'Server 2025'}});
     expect(screen.getByText('Windows Exporter')).toBeInTheDocument();
+    expect(screen.getByText('Windows Exporter').querySelector('img')).toHaveAttribute('src', '/brands/windows.svg');
     expect(screen.getByText('Microsoft SQL Server 2025')).toBeInTheDocument();
     expect(screen.queryByText('Windows 11 - Notebook')).not.toBeInTheDocument();
     expect(screen.queryByText('Microsoft SQL Server 2025 2025')).not.toBeInTheDocument();
@@ -593,7 +615,24 @@ describe('App component', () => {
     await screen.findByText(/Prometheus Available/);
     const rows = container.querySelectorAll('.environment-card .service-status-row');
     expect(rows).toHaveLength(13);
+    const targets: Record<string, string> = {
+      'grafana-api': 'grafana', 'prometheus-api': 'prometheus', 'node-exporter': 'ubuntu',
+      'docker-engine': 'docker', 'windows-exporter': 'windows', 'mssql-server': 'sqlserver',
+      mysql: 'mysql', 'mysql-exporter': 'mysql', mongodb: 'mongodb', 'mongodb-exporter': 'mongodb',
+      postgresql: 'postgresql', 'postgresql-exporter': 'postgresql',
+    };
+    expect(container.querySelector('[data-environment-id="docker-desktop"] .platform-symbol img'))
+      .toHaveAttribute('src', '/brands/docker.svg');
+    expect(container.querySelectorAll('[data-service-id="node-exporter"]')).toHaveLength(2);
+    expect(container.querySelector('[data-service-id="grafana-api"] .service-name')).toHaveTextContent(/^Grafana Server$/);
+    expect(container.querySelector('[data-service-id="prometheus-api"] .service-name')).toHaveTextContent(/^Prometheus Server$/);
+    const wslDetails = container.querySelector('[data-environment-id="ubuntu-wsl2"] .platform-detail');
+    expect(wslDetails).toHaveTextContent('Grafana Loki (centralised logging)');
+    expect(wslDetails?.querySelector('img[src$="brands/loki.svg"]')).toHaveAttribute('alt', '');
+    expect(container.querySelectorAll('img[src$="brands/loki.svg"]')).toHaveLength(1);
     for (const row of rows) {
+      const target = targets[row.getAttribute('data-service-id')!];
+      expect(row.querySelector('.service-brand')).toHaveAttribute('src', '/brands/' + target + '.svg');
       expect(row.children).toHaveLength(2);
       expect(row.firstElementChild).toHaveClass('service-name');
       expect(row.lastElementChild).toHaveClass('status-badge');
@@ -605,8 +644,9 @@ describe('App component', () => {
     render(createElement(App));
     await screen.findByRole('heading', { level: 1, name: 'Infrastructure overview' });
     await waitFor(() => expect(mockFetch).toHaveBeenCalled());
-    expect(screen.getByText('Prometheus')).toBeInTheDocument();
-    expect(screen.getByText('Grafana')).toBeInTheDocument();
+    const footer = within(screen.getByRole('contentinfo'));
+    expect(footer.getByText('Prometheus Server')).toBeInTheDocument();
+    expect(footer.getByText('Grafana Server')).toBeInTheDocument();
   });
 
   it('calculates coverage and status rings against the same service total', async () => {

@@ -1,5 +1,6 @@
 import { displayLabel } from './config/monitored-environments';
 import { Icon } from './Icon';
+import { CheckIcon } from './CheckIcon';
 import type { Check, Entry, Feed } from './services/use-incidents';
 
 const priority: Record<string, number> = {
@@ -47,7 +48,7 @@ export function TriageRow({ row, feed, stale, active, tone }: {
       <summary>
         <Icon name="chevron" size={16} />
         <span className="triage-target">
-          <strong>{displayLabel(row.name)}</strong>
+          <strong className="check-name"><CheckIcon row={row} />{displayLabel(row.name)}</strong>
           <span>{displayLabel(row.host)}</span>
         </span>
         <span className={'status-badge ' + (lastKnown ? 'unknown' : tone)}>

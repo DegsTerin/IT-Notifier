@@ -285,7 +285,9 @@ time,.metric-value,.service-summary { font-variant-numeric: tabular-nums }
   border-bottom: 1px solid var(--border);
 }
 .service-name { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere }
-.service-brand { width: 20px; height: 20px; object-fit: contain }
+.check-name { display: flex; align-items: center; gap: 7px }
+.service-brand { width: 20px; height: 20px; flex: none; object-fit: contain }
+.prometheus-availability .source-brand,.check-name .service-brand { width: 17px; height: 17px }
 .service-status-row .status-badge { font-size: 10px; padding: 5px 8px; letter-spacing: 0 }
 
 /* Current and recent events */
@@ -382,9 +384,6 @@ time,.metric-value,.service-summary { font-variant-numeric: tabular-nums }
 }
 
 .incident-panel h3{margin:0;padding:14px 16px;background:var(--surface-subtle);font-size:14px;border-block:1px solid var(--border)}
-.status-change{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding:12px 15px;border-radius:8px;background:var(--selection);color:var(--selection-text);font-size:13px}
-.status-change span{display:block;margin-top:4px;font-size:12px}
-.status-change button{flex-shrink:0}
 .incident-note,.incident-empty{margin:0;padding:11px 15px;color:var(--secondary);font-size:12px}
 .incident-note.outdated{color:var(--warning);background:var(--warning-bg)}
 .incident-empty{padding-block:30px;text-align:center}
@@ -481,7 +480,6 @@ time,.metric-value,.service-summary { font-variant-numeric: tabular-nums }
   .activity-row time svg { display: none }
   .activity-row .status-badge { justify-self: end; font-size: 10px }
   .activity-row div,.event-symbol { grid-row: span 2 }
-  .status-change { flex-wrap: wrap }
   .incident-search { font-size: 16px }
   .footer-source { gap: 5px; font-size: 12px }
   .footer-source+.footer-source { padding-left: 10px; margin: 0 }
@@ -566,3 +564,48 @@ time,.metric-value,.service-summary { font-variant-numeric: tabular-nums }
   .startup-prompt .startup-help,.startup-actions { grid-column: 1/-1 }
   .startup-actions button { flex: 1 1 auto; padding-inline: 9px }
 }
+
+/* Public foreground updates share the dashboard palette in all layouts. */
+.foreground-alert {
+  --signal: var(--critical);
+  position: fixed;
+  z-index: 20;
+  inset-block-start: calc(78px + env(safe-area-inset-top));
+  inset-inline-end: 12px;
+  width: min(384px, calc(100vw - 24px));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 16px 12px 8px 16px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--signal);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgb(0 20 36 / 22%);
+}
+.foreground-alert[data-tone="healthy"] { --signal: var(--healthy) }
+.foreground-alert[data-tone="warning"] { --signal: var(--warning) }
+.foreground-alert img { border-radius: 9px }
+.foreground-alert strong { font-size: 15px; color: var(--signal) }
+.foreground-alert p { margin: 4px 0; color: var(--secondary); font-size: 13px }
+.foreground-alert button {
+  min-height: 38px; padding: 0; margin-inline-end: 14px;
+  border: 0; background: transparent; color: var(--accent);
+  font-size: 13px; font-weight: 650; cursor: pointer;
+}
+.foreground-alert button:hover { text-decoration: underline }
+.foreground-alert > button { margin: -8px -6px 0 0; width: 38px; color: var(--secondary) }
+.foreground-audio {
+  display: flex; gap: 8px; align-items: center; justify-content: flex-end;
+  margin-block-end: 12px; font-size: 13px; color: var(--secondary);
+}
+.foreground-audio button { min-height: 36px; color: var(--accent) }
+@media (max-width: 600px) {
+  .foreground-alert { inset-block-start: calc(64px + env(safe-area-inset-top)) }
+}
+
+.test-icon { display:flex; align-items:center; gap:8px; min-width:0 }
+.test-icon img { border-radius:6px }
+.test-icon select { min-width:0; max-width:100%; padding:7px; border-radius:6px; color:var(--text); background:var(--surface); border:1px solid var(--border) }

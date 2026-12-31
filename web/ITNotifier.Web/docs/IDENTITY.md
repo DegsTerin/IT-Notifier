@@ -14,7 +14,7 @@ Edit [it-notifier-mark.svg](../public/it-notifier-mark.svg) in its 128-unit squa
 | `favicon.svg` | Rounded browser icon |
 | `favicon.ico` | Rounded 16, 32 and 48 px PNG frames |
 | `apple-touch-icon.png` | Opaque 180 px RGB image for the Home Screen |
-| `pwa-192x192.png` | Installation, notification icon and badge for foreground and push events |
+| `pwa-192x192.png` | Installation, small badge and fallback notification icon |
 | `pwa-512x512.png` | General installation icon |
 | `pwa-maskable-512x512.png` | Dedicated Android maskable entry |
 | `it-notifier-1024.png` | Presentation artwork, excluded from precaching |
@@ -22,6 +22,12 @@ Edit [it-notifier-mark.svg](../public/it-notifier-mark.svg) in its 128-unit squa
 The two 512 px files use the same composition. The foreground fits the [W3C safe circle](https://www.w3.org/TR/appmanifest/#icon-masks) without extra padding. The [manifest](https://web.dev/learn/pwa/web-app-manifest) declares the two purposes separately so future revisions can adjust them independently.
 
 The [Apple touch icon](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) takes precedence on iOS and iPadOS. Its versioned URL uses Vite’s deployment base. When changing the artwork, update the `icon-version` value in the HTML and visual audit together. Workbox ignores that parameter for offline lookup and revisions assets by content.
+
+## Dashboard product icons
+
+Service rows, active alerts and incident history use the icon of the monitored target. Database exporters share the database icon and retain **Exporter** in their names. Windows Exporter uses the Windows icon, and Prometheus Node Exporter uses the Ubuntu icon on the two Ubuntu hosts. Docker Engine Metrics uses the Docker icon. The status badge describes the individual check. Exporter availability alone cannot establish database or host health.
+
+The WSL 2 details use the [Grafana Loki icon](https://grafana.com/static/img/logos/logo-loki.svg) from Grafana Labs, stored unchanged in [brands/loki.svg](../public/brands/loki.svg). It identifies the logging component only. Pulse remains the application icon and small notification badge. The foreground and background paths use [the service catalogue](../../../docs/NOTIFICATIONS.md#notification-icons) for the large icon. Run `node scripts/icons.mjs --notifications` to rebuild the light and dark PNGs. See the [Grafana Labs trademark policy](https://grafana.com/trademark-policy/).
 
 ## Rebuild and check
 

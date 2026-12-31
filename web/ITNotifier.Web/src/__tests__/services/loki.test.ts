@@ -1,0 +1,78 @@
+import { projectSnapshot } from '../../../../../ops/cloudflare/worker/snapshot.js';
+import { afterEach, expect, it, vi } from 'vitest';
+import example from '../../../docs/monitoring-snapshot.example.json';
+import { foregroundBatch } from '../../ForegroundAlerts';
+import { recordSnapshot } from '../../services/status-journal';
+import type { Feed } from '../../services/use-incidents';
+
+const origin = 'http://127.0.0.1:4176';
+const start = Date.parse(example.checkedAt);
+const stamp = (offset: number) => new Date(start + offset).toISOString();
+
+async function preview(url = origin) {
+  vi.stubGlobal('location', {origin: url});
+  vi.resetModules();
+  const { monitoringClient, snapshotPath } = await import('../../services/monitoring-client');
+  if (url === origin) expect(snapshotPath).toBe('/api/v1/monitoring/snapshot');
+  return async (offset: number, status: string, observedAt = stamp(offset), checkedAt = stamp(offset)) => {
+    const body = JSON.parse(JSON.stringify(example).replaceAll(example.checkedAt, stamp(offset)));
+    body.loki = {status, observedAt, checkedAt, detail: 'private text'};
+    return (await monitoringClient(async () => Response.json(body)).load())!;
+  };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.resetModules();
+});
+
+it.each(['https://it-notifier.degsterin.com', 'http://127.0.0.1:4175', 'http://localhost:4176'])(
+  'ignores local Loki data outside the exact preview on %s', async url => {
+    const read = await preview(url);
+    expect(await read(0, 'DOWN')).toEqual(projectSnapshot(example));
+  },
+);
+
+it('tracks a separate WSL 2 check and raises one foreground alert and recovery across missing evidence', async () => {
+  const now = vi.spyOn(Date, 'now');
+  const read = await preview();
+  let feed: Feed | null = null;
+  let offset = 0;
+  const poll = async (status: string) => {
+    now.mockReturnValue(start + offset);
+    const snapshot = await read(offset, status);
+    const wsl = snapshot.environments.find(env => env.id === 'ubuntu-wsl2')!;
+    expect(wsl.targetCount).toBe(6);
+    expect(wsl.directCount).toBe(6);
+    expect(wsl.healthyTargetCount).toBe(status === 'UP' ? 6 : 5);
+    expect(wsl.services.find(service => service.id === 'grafana-api')?.status).toBe('UP');
+    expect(JSON.stringify(snapshot)).not.toContain('private text');
+    const next = recordSnapshot(feed, snapshot, !feed);
+    expect(next.stored).toBe(false);
+    feed = next.feed;
+    offset += 15000;
+    return foregroundBatch(next.changes);
+  };
+  expect(await poll('UP')).toBeUndefined();
+  expect(await poll('DOWN')).toMatchObject({count: 1, tone: 'incident.critical',
+    lead: {key: 'ubuntu-wsl2/loki', name: 'Grafana Loki', status: 'DOWN'}});
+  expect(await poll('DOWN')).toBeUndefined();
+  expect(await poll('UNKNOWN')).toBeUndefined();
+  expect(await poll('UP')).toMatchObject({count: 1, tone: 'incident.resolved',
+    lead: {key: 'ubuntu-wsl2/loki', status: 'UP'}});
+});
+
+it('rejects expired, future, mismatched and invalid Loki evidence without losing other checks', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(start + 45000);
+  const read = await preview();
+  for (const snapshot of [
+    await read(0, 'UP'), await read(45000, 'DOWN', stamp(45001)),
+    await read(45000, 'UP', stamp(45000), stamp(0)), await read(45000, 'UP', 'invalid'),
+    await read(45000, 'DOWN', stamp(44999)), await read(45000, 'HEALTHY'),
+  ]) {
+    const rows = snapshot.environments.flatMap(env => env.services);
+    expect(rows).toHaveLength(14);
+    expect(rows.find(row => row.id === 'loki')).toMatchObject({status: 'UNKNOWN', isAvailable: false, observedAt: null});
+  }
+});

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Pulse</title>
+  <defs>
+    <linearGradient id="navy" x2=".45" y2="1">
+      <stop stop-color="#10283B"/>
+      <stop offset="1" stop-color="#0A1929"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#navy)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#F8FAFC" stroke-width="9"
+          d="M64 22v4 M27 79c8-8 9-13 9-24a28 28 0 0 1 56 0c0 11 1 16 9 24"/>
+    <path stroke="#22D3EE" stroke-width="8"
+          d="M25 80h21l11-25 12 34 9-19 6 10h19"/>
+  </g>
+  <path fill="#F8FAFC" d="M52 98h24a12 12 0 0 1-24 0"/>
+</svg>

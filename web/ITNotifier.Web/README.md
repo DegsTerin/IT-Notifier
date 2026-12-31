@@ -53,6 +53,14 @@ The GitHub Pages workflow currently uses Node.js 22. The backend pins its own ve
 
 Only the fixed liveness and V2 reads are available through this preview. It uses the same public projection as the edge. Keep this development server local. No public origin, firewall or tunnel change is needed.
 
+### Grafana Loki readiness
+
+**[VALIDATED]** After building, run `npm run preview:loki` on the lab host and open the [loopback dashboard](http://127.0.0.1:4176/IT-Notifier/). WSL 2 includes a sixth service, **Grafana Loki**, with its own icon and readiness result. The dashboard shows 14 services in this mode. The public dashboard and the preview on port 4175 retain the original 13 checks.
+
+While the page is visible, the local Node.js preview checks [Loki readiness](https://grafana.com/docs/loki/latest/reference/loki-http-api/#readiness-probe) once per fresh snapshot cycle. The browser never contacts Loki directly. The initial reading is silent. Confirmed changes appear in alerts and history and use the existing foreground notification and sound preferences for this origin. History lasts until reload. Close the preview with Ctrl+C.
+
+**[CAUTION]** This check depends on fresh V2 cycles and the visible page. It does not run in the persistent Worker. A successful readiness check does not verify log ingestion or retention. The lab returned live readiness results. Outage and recovery notifications were tested with synthetic responses only.
+
 ## Local development
 
 From the repository root:
@@ -81,7 +89,7 @@ The workflow validates pull requests and deploys after changes reach `main`. **[
 
 ## Local MVP-02
 
-Open [Preferences → Notifications](https://it-notifier.degsterin.com/#notifications) in a normal browser window. On iPhone, add the PWA to the Home Screen from Safari and open it from its icon. Operational notifications use Pulse and generic wording. Under **Sound alerts**, select a pattern and press **Simulate alert**. Allow notifications and keep the window visible. The browser requests a system notification labelled as a test and plays the selected tones at the chosen volume. **Test sound** and **Test local notification** check each part separately.
+Open [Preferences → Notifications](https://it-notifier.degsterin.com/#notifications) in a normal browser window. On iPhone, add the PWA to the Home Screen from Safari and open it from its icon. In the consolidated build, select **Test service** to check a service icon alongside the small Pulse badge. A real alert uses the affected service and state. The name may appear on the lock screen. Under **Sound alerts**, select a pattern and press **Simulate alert**. Allow notifications and keep the window visible. The browser requests a system notification labelled as a test and plays the selected tones at the chosen volume. **Test sound** and **Test local notification** check each part separately.
 
 This simulation runs on the device. It creates no incident, sends no remote Push and leaves automatic sound preferences unchanged. The public site has no device management endpoint. Web Push enrolment and remote tests require the separate private service. Offline support covers static assets only.
 
@@ -111,5 +119,7 @@ See:
 - [Monitoring snapshot contract](docs/MONITORING_CONTRACT.md)
 
 ### Private resource alerts
+
+**[CREATED]** The [private build](../../docs/NOTIFICATION-ACCEPTANCE.md) selects the protected API only when `VITE_PRIVATE_NOTIFICATIONS_ORIGIN` matches the exact HTTPS origin on a single host under `home.arpa`. This public build setting confers no access. The private server authority remains pending. Keep it unset for Pages and the separate development preview. Private incident links require authorisation on each read. The local browser tests used simulated replies.
 
 On the Windows host, the [isolated preview](http://127.0.0.1:4173/IT-Notifier/#alerts) reads committed incident state, measurements and history from the private loopback API. Use **View history** and expand a collection cycle for its recorded readings. See [the notification runbook](../../docs/NOTIFICATIONS.md#8-resource-incidents-in-the-isolated-preview). GitHub Pages has no access to this API.

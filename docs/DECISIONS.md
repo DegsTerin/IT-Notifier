@@ -124,6 +124,36 @@ This log records the approved product and architecture decisions. A planned comp
   - Existing Prometheus, Grafana, Loki and exporter infrastructure remains the initial collection platform.
   - Status-change history and notifications may refer to any registered target category.
 
+## N03-A implementation note for ADR-012
+
+**[CREATED]** The [N03-A evaluation contract](N03-RELIABLE-INCIDENT-COLLECTION.md) separates observed evidence from the expectation that a target should be running. It derives 23 checks from the existing catalogues. Hyper-V starts intentionally off. After a suspension, both the calculation and confirmation windows require new evidence. The collector, incident engine, SQL and delivery paths retain their previous behaviour.
+
+**[PROPOSED]** The recovery thresholds and timings are isolated candidates. Operational activation, the migration number and critical resource limits remain separate decisions. GPU and dedicated GPU memory retain their own N07 review.
+
+## ADR-013. JOSE for Web Push and future private access
+
+**[PROPOSED]** 30 December 2026. This proposal records the criteria for a future access decision. It grants no authority to deploy or change authentication.
+
+### Context
+
+The isolated [Web Push transport](NOTIFICATIONS.md#vapid-and-message-encryption) already uses the JSON Object Signing and Encryption (JOSE) family of standards. The dashboard reads the public V2 projection anonymously. The separate GitHub device flow uses [opaque handles](MVP-01-SECURITY.md#github-identity-and-browser-session).
+
+### Proposed decision
+
+Keep these responsibilities separate. Retain opaque sessions as the baseline for the private API review. Consider signed tokens only when a documented requirement outweighs the costs of revocation, key rotation and additional validation.
+
+| Standard | Role in IT-Notifier |
+| --- | --- |
+| [JSON Web Token (JWT), RFC 7519](https://www.rfc-editor.org/rfc/rfc7519.html) | Carries application server claims for VAPID. Private access tokens remain undecided. |
+| [JSON Web Signature (JWS), RFC 7515](https://www.rfc-editor.org/rfc/rfc7515.html) | Protects the integrity and authenticity of the VAPID token. Its claims remain readable. |
+| [JSON Web Algorithms (JWA), RFC 7518](https://www.rfc-editor.org/rfc/rfc7518.html) | Defines the ES256 algorithm identifier used by VAPID. |
+| [JSON Web Key (JWK), RFC 7517](https://www.rfc-editor.org/rfc/rfc7517.html) | Consider a JWK Set if multiple trusted verifiers need to obtain and rotate public verification keys. |
+| [JSON Web Encryption (JWE), RFC 7516](https://www.rfc-editor.org/rfc/rfc7516.html) | Defer until a specific message must remain confidential beyond transport encryption and the intended recipients are defined. |
+
+### Consequences
+
+The [private access review](BACKEND.md#private-access-review) must precede any new token format or key distribution mechanism. This proposal leaves the public contract, existing sessions, Web Push payload, dependencies and operational settings unchanged.
+
 ## Superseded proposals
 
 The following earlier proposals are no longer the approved target:

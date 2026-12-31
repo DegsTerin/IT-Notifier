@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Sentinel</title>
+  <defs>
+    <linearGradient id="navy" x2=".45" y2="1">
+      <stop stop-color="#10283B"/>
+      <stop offset="1" stop-color="#0A1929"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#navy)"/>
+  <g fill="#F8FAFC">
+    <path d="M35 47 Q38 28 57 24a7 7 0 0 1 14 0 Q90 28 93 47Z"/>
+    <path fill-rule="evenodd" d="M35 53h58v16H35Z M42 61a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0
+         M74 58h12v6H74Z"/>
+    <path d="M52 98h24a12 12 0 0 1-24 0"/>
+  </g>
+  <path fill="#22D3EE" fill-rule="evenodd"
+        d="M35 75h58l8 11q4 6-3 6H30q-7 0-3-6Z
+           M42 83a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0 M74 80h12v6H74Z"/>
+</svg>

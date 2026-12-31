@@ -68,3 +68,12 @@ inventory/group_vars/local.yml
 
 # Local browser audit reports
 artifacts/pwa-mobile-audit/
+
+# Private lab state and generated plans across Terraform projects
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+**/.cloudflare/

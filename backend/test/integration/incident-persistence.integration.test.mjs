@@ -213,9 +213,9 @@ test('N02 isolated acceptance', { skip:!optIn,timeout:180000 },async t => {
   await privileges(owner,pools);
   if (withPush) await pushPrivileges(owner,pools);
 
-  async function fixture(script=[]) {
-    const scopeId = 'test-'+randomUUID();
-    const ctx = isolatedIncidentContext('isolated-test',limits,script);
+  async function fixture(script=[], resources) {
+    const scopeId = resources?.scopeId ?? 'test-'+randomUUID();
+    const ctx = resources?.context ?? isolatedIncidentContext('isolated-test',limits,script);
     const approvals = Object.fromEntries(Object.entries(caps).map(([kind,capability]) => [kind,{
       namespace,scopeId,capability,actor:configs[kind].user,generation:1,revision:'c'.repeat(40),
       validFrom:Date.now()-1000,validUntil:Date.now()+300000,approvalId:randomUUID(),manifestSha256:'d'.repeat(64),
@@ -266,6 +266,12 @@ test('N02 isolated acceptance', { skip:!optIn,timeout:180000 },async t => {
       await store.record(r);
     }
     return (await store.prepare(a)).contentFingerprint;
+  }
+
+  if (withPush && env.RUN_RESOURCE_PUSH_INTEGRATION === 'yes') {
+    const { verifyResourceDelivery } = await import('./resource-delivery.mjs');
+    await t.test('012 isolated resource cycle through PostgreSQL, dispatcher and Service Worker', async t =>
+      verifyResourceDelivery({t,limits,fixture,pushFixture,pools}));
   }
 
   if (withPush) await t.test('010 enrolment, test idempotency, retry, expiry and removal',async t => {

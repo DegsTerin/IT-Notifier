@@ -67,6 +67,6 @@ export default defineConfig(({ command, isPreview }) => ({
     environment: 'jsdom',
     setupFiles: './src/vitest.setup.ts',
     globals: true,
-    include: ['src/__tests__/**/*.test.ts'],
+    include: ['src/__tests__/**/*.test.ts', 'scripts/**/*.test.mjs'],
   },
 }));

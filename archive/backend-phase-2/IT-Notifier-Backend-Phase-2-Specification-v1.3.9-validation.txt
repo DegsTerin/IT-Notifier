@@ -1,0 +1,53 @@
+IT-NOTIFIER BACKEND PHASE 2 SPECIFICATION
+RECONSTRUCTED DRAFT VALIDATION REPORT
+
+Artifact:
+IT-Notifier-Backend-Phase-2-Specification-v1.3.9-reconstructed-draft.md
+
+Purpose:
+Record the structural checks performed on the separately generated reconstruction draft.
+This report does not certify maintainer approval or implementation readiness.
+
+STRUCTURAL RESULTS
+- H1 headings: 1 (expected: 1)
+- H2 headings: 16 (expected: 16)
+- H2 wording and order: exact match to the agreed 16-heading structure
+- Duplicate H2 headings: none
+- Numbered H2 prefixes: none
+- Final Report H2: absent
+- Obvious serialization fragments (EOF\" or \",): none
+- H3 subsections: 7
+- File lines: 350
+- File size: 27,628 bytes
+- SHA-256: 0bcec0458aeed453251a484b5cfc1dec16efeb5be0e56fc1d45e29325609ce8c
+
+CONTENT PRESENCE CHECKS
+- Version 1.3.9 and reference date 12 December 2026: present
+- British English (en-GB): present
+- Reconstructed-draft and renewed-approval status: present
+- Six-project TypeScript workspace: present
+- Node.js 26 Active LTS target and runtime verification caveat: present
+- Fastify API and health endpoints: present
+- Persistent Worker lifecycle and SIGTERM shutdown: present
+- Required DATABASE_URL for API and Worker: present
+- TEST_DATABASE_URL restricted to direct integration tests: present
+- Separate API and Worker PostgreSQL pools: present
+- Protected it_notifier database restriction: present
+- Three-table logical persistence model: present
+- Six deferred tables: present
+- Physical schema approval before V1 migration: present
+- Migration framework marked pending: present
+- CI PostgreSQL readiness and explicit failure requirements: present
+- Phase 2 exclusions and network boundaries: present
+
+LIMITATIONS
+- The original Markdown file was not recovered.
+- This reconstruction uses preserved historical captures, audit/correction material, recorded maintainer constraints, and project context. It is not byte-for-byte recovery.
+- Structural checks were automated. Content checks confirm that identified requirements are represented; they are not a substitute for maintainer review against the current authoritative repository documents.
+- The current repository file was not modified by this process.
+- No code, database, migration, CI, runtime, or service operations were performed.
+
+STATUS
+STRUCTURALLY VALIDATED RECONSTRUCTED DRAFT.
+NOT YET MAINTAINER-APPROVED.
+NOT AUTHORISED AS THE NORMATIVE IMPLEMENTATION SPECIFICATION.

@@ -145,3 +145,24 @@ it.each(['DOWN','DEGRADED'] as const)('preserves a first %s across expiry, recon
   expect(clear.changes).toMatchObject([{status:'UP',at:4000,baseline:false}]);
   expect(clear.feed!.history).toEqual([clear.changes[0],original]);
 });
+
+it('keeps the last confirmed severity across unknown samples for escalations and partial recoveries', () => {
+  const initial = recordSnapshot(null, snapshot(1000,'UP'), true);
+  const warning = recordSnapshot(initial.feed,snapshot(2000,'DEGRADED'),false);
+  const unknown = recordSnapshot(warning.feed,snapshot(3000,'UNKNOWN'),false);
+  const critical = recordSnapshot(unknown.feed,snapshot(4000,'DOWN'),false);
+  const lower = recordSnapshot(critical.feed,snapshot(5000,'DEGRADED'),false);
+  const clear = recordSnapshot(lower.feed,snapshot(6000,'UP'),false);
+  expect(unknown.changes).toEqual([]);
+  expect(critical.changes).toMatchObject([{previousStatus:'DEGRADED',status:'DOWN'}]);
+  expect(lower.changes).toMatchObject([{previousStatus:'DOWN',status:'DEGRADED'}]);
+  expect(clear.changes).toMatchObject([{previousStatus:'DEGRADED',status:'UP'}]);
+  expect(clear.feed?.active).toEqual([]);
+  expect(clear.feed?.history).toHaveLength(4);
+});
+
+it('suppresses a change when the server reports an expired cycle', () => {
+  const first = recordSnapshot(null,snapshot(1000,'UP'),true);
+  const expired = {...snapshot(2000,'DOWN'), generatedAt:new Date(47000).toISOString()};
+  expect(recordSnapshot(first.feed,expired,false).changes).toEqual([]);
+});
