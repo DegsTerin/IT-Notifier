@@ -1,3 +1,5 @@
+import { pushIcons, catalogue, sources } from '@it-notifier/contracts';
+import { presentationCode } from '@it-notifier/application';
 import { expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { ECDH } from 'node:crypto';
@@ -205,4 +207,39 @@ it('only identifies registrations in the resource inventory scope as covering re
   expect(deviceRegistry(call,vault,'test-n02-devices','local',point).resourceAlerts).toBe(false);
   expect(deviceRegistry(call,vault,'resource-alerts-v1','local',point).resourceAlerts).toBe(true);
   expect(call).not.toHaveBeenCalled();
+});
+
+it.each(['v1','v2'])('permits Mozilla Autopush %s delivery on its exact HTTPS origin', version => {
+  const endpoint = 'https://updates.push.services.mozilla.com/wpush/'+version+'/opaque-_9=';
+  expect(checkSubscription({...subscription,endpoint}).href).toBe(endpoint);
+});
+it.each([
+  'updates.push.services.mozilla.com.evil.invalid/wpush/v2/id',
+  'updates.push.services.mozilla.com/v1/fcm/registration',
+  'updates.push.services.mozilla.com/wpush/v2/id?x=y',
+  'updates.push.services.mozilla.com/wpush/v2/id#',
+  'updates.push.services.mozilla.com/wpush/v2/a%2Fb',
+  'push.services.mozilla.com/wpush/v2/id',
+])('rejects unsupported Mozilla target %s', path => {
+  expect(()=>checkSubscription({...subscription,endpoint:'https://'+path})).toThrow();
+});
+
+it('maps all service and source identities to fixed presentation codes',()=>{
+  for (const target of [...catalogue.map(s=>s.id),...sources]) expect(pushIcons).toContain(presentationCode(target));
+  expect(presentationCode('resource-memory','windows-notebook')).toBe('windows-memory');
+  expect(presentationCode('resource-disk','private')).toBeUndefined();
+  expect(presentationCode('../mysql')).toBeUndefined();
+});
+
+it('includes only a catalogue icon in a version two event and preserves anonymous tests', () => {
+  const id = 'a0608d64-d5bb-4aea-868a-2beddf49a273';
+  for (const icon of pushIcons) {
+    expect(JSON.parse(wirePayload('incident.resolved', id, icon))).toEqual({
+      id, type:'incident.resolved', version:2, severity:null, icon,
+    });
+  }
+  for (const icon of ['../mysql', 'https://example.invalid/private', ['mysql'], '__proto__']) {
+    expect(wirePayload('incident.critical', id, icon as never)).toBe(wirePayload('incident.critical', id));
+  }
+  expect(wirePayload('test', id, 'mysql')).toBe(wirePayload('test', id));
 });

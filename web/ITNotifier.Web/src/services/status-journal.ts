@@ -68,7 +68,7 @@ export function statusFeed(previous: Feed | null, snapshot: MonitoringSnapshot):
     if (index >= 0) active.splice(index,1);
     const problem = status !== 'UP' && status !== 'AVAILABLE';
     if (problem) active.push({...row, at});
-    if (problem || index >= 0) history.unshift({...row, at, baseline: !before});
+    if (problem || index >= 0) history.unshift({...row, at, baseline: !before, previousStatus: before});
   }
 
   for (const env of snapshot.environments) {
@@ -112,7 +112,8 @@ export function recordSnapshot(current: Feed | null, snapshot: MonitoringSnapsho
         stored = true;
       } catch { stored = false; }
     }
-    if (!first && previous && feed.at > previous.at && feed.at - previous.at < 45000) {
+    if (!first && previous && feed.at > previous.at && feed.at - previous.at < 45000 &&
+        Date.parse(snapshot.generatedAt) - feed.at < 45000) {
       changes = feed.history.filter(row => !row.baseline && row.at === feed.at);
     }
   }

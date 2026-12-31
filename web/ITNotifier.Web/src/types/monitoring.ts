@@ -45,7 +45,8 @@ export interface ConfiguredService {
   id: string;
   name: string;
   kind: MonitoringServiceKind;
-  brandIcon?: 'docker' | 'grafana' | 'mongodb' | 'mysql' | 'postgresql' | 'prometheus' | 'sqlserver' | 'ubuntu' | 'windows';
+  description?: string;
+  brandIcon?: 'docker' | 'grafana' | 'loki' | 'mongodb' | 'mysql' | 'postgresql' | 'prometheus' | 'sqlserver' | 'ubuntu' | 'windows';
 }
 
 export interface MonitoredEnvironmentDefinition {
@@ -56,12 +57,13 @@ export interface MonitoredEnvironmentDefinition {
   platformIcon: 'hyperv' | 'wsl' | 'windows' | 'docker';
   system: string;
   systemDetail: string;
+  logging?: 'loki';
   tag: string;
   tagTone: string;
   services: readonly ConfiguredService[];
 }
 
-export type EnvironmentCardService = MonitoringServiceState & { brandIcon?: 'docker' | 'grafana' | 'mongodb' | 'mysql' | 'postgresql' | 'prometheus' | 'sqlserver' | 'ubuntu' | 'windows' };
+export type EnvironmentCardService = MonitoringServiceState & Pick<ConfiguredService, 'brandIcon' | 'description'>;
 
 export interface EnvironmentCardModel extends Omit<MonitoredEnvironmentDefinition, 'services'> {
   status: MonitoringStatus;

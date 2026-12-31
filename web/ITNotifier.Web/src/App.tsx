@@ -1,4 +1,4 @@
-import { databaseLabels, displayLabel } from './config/monitored-environments';
+import { databaseLabels, monitoringLabels } from './config/monitored-environments';
 import { LayoutPreference, useLayout } from './LayoutPreference';
 import { Icon } from './Icon';
 import { IncidentPanel } from './IncidentPanel';
@@ -110,7 +110,8 @@ function Environments({ cards, classic, focus }: {
 function EnvironmentCard({ environment, rows, classic }: {
   environment: EnvironmentCardModel; rows: EnvironmentCardModel['services']; classic: boolean;
 }) {
-  const systemIcon = environment.platformIcon === 'windows' ? 'windows' : 'ubuntu';
+  const systemIcon = environment.platformIcon === 'windows' || environment.platformIcon === 'docker'
+    ? environment.platformIcon : 'ubuntu';
   const up = environment.services.filter(service => service.status === 'UP').length;
   const hasData = environment.services.some(service => service.coverage);
 
@@ -123,6 +124,12 @@ function EnvironmentCard({ environment, rows, classic }: {
       <img src={`${import.meta.env.BASE_URL}brands/${systemIcon}.svg`} alt="" width="32" height="32" />
     </span>
     <span><strong>{environment.system}</strong><small>{environment.systemDetail}</small></span>
+    {environment.logging && <>
+      <span className="platform-symbol">
+        <img className="service-brand" src={`${import.meta.env.BASE_URL}brands/${environment.logging}.svg`} alt="" />
+      </span>
+      <small>{monitoringLabels[environment.logging]} (centralised logging)</small>
+    </>}
     <small className="environment-detail">{environment.tag} · Host health {environment.status.toLowerCase()}</small>
     <small className="environment-detail">{environment.statusDetail}</small>
   </div>;
@@ -140,7 +147,7 @@ function EnvironmentCard({ environment, rows, classic }: {
         {rows.map(service => (
           <div className="service-status-row" key={service.id} data-service-id={service.id}
             data-coverage={service.coverage} data-freshness={service.freshness}>
-            <span className="service-name" title={service.detail ?? undefined}>
+            <span className="service-name" title={service.detail ?? service.description}>
               {service.brandIcon && <img className="service-brand" src={`${import.meta.env.BASE_URL}brands/${service.brandIcon}.svg`} alt="" aria-hidden="true" />}
               <span>{service.name}</span>
             </span>
@@ -214,7 +221,6 @@ export default function App() {
 
   const live = privateFeed && !incidents.stale ? incidents.feed : null;
   const alertCount = incidents.stale ? undefined : incidents.feed?.active.length;
-  const change = incidents.changes[0];
   const degraded = count('DEGRADED');
   const total = source ? services.length : 0;
   const localStatus = incidents.failed ? 'Unavailable' : incidents.stale ? 'Stale' : live ? 'Online' : 'Checking';
@@ -286,7 +292,8 @@ export default function App() {
         {page === 'overview' && (
           <div className="prometheus-status" role="status" aria-label="Prometheus monitoring" aria-live="polite">
             {monitoringSnapshot ? (
-              <span className="prometheus-availability">
+              <span className="prometheus-availability" title="Prometheus target inventory">
+                <SourceBrand source="prometheus" />
                 <span className={`source-indicator ${availability === 'AVAILABLE' ? 'healthy' : availability === 'UNAVAILABLE' ? 'critical' : 'unknown'}`} aria-hidden="true" />
                 Prometheus {availability.charAt(0) + availability.slice(1).toLowerCase()}
               </span>
@@ -302,7 +309,10 @@ export default function App() {
 
       <section className={page === 'settings' ? 'settings-page' : undefined}>
         {page === 'settings' && <LayoutPreference {...layoutPreference} />}
-        <NotificationSettings startup onNotified={incidents.recordNotice} changes={incidents.changes} feed={privateFeed ? incidents.feed : null} visible={page==='settings'} open={openNotifications}/>
+        <NotificationSettings startup theme={theme} onNotified={incidents.recordNotice} changes={incidents.changes}
+          connected={!!monitoring.snapshot && !!incidents.feed && !incidents.stale}
+          navigate={navigateToPage} feed={privateFeed ? incidents.feed : null}
+          visible={page==='settings'} open={openNotifications}/>
         {page==='settings' && <>
         <article className="detail-panel settings-panel">
           <h2>Appearance</h2>
@@ -318,12 +328,6 @@ export default function App() {
         </>}
       </section>
 
-      {page !== 'history' && change && !incidents.stale && <aside className="status-change" role="status">
-        <div><strong>{displayLabel(change.name)} · {change.status}</strong>
-          <span>{displayLabel(change.host)}{incidents.changes.length > 1 && ' · '+(incidents.changes.length-1)+' more changes'}</span>
-        </div>
-        <button className="secondary-button" onClick={() => navigateToPage('history')}>Open history</button>
-      </aside>}
       {page === 'overview' && <div className="overview-page">
         <section className="metrics-grid" aria-label="Infrastructure metrics">
           <Metric label="Direct coverage" value={direct} total={total} tone="primary" icon="server" caption={classic ? 'Across four environments' : undefined} />
@@ -350,7 +354,7 @@ export default function App() {
           return <article className="detail-panel source-panel" key={id}>
             <header><div className="source-title">
               <span className={`source-logo ${brand}-logo`}><SourceBrand source={brand} /></span>
-              <span><h2>{grafana ? 'Grafana API' : id === 'prometheus' ? 'Prometheus' : 'Prometheus API'}</h2>
+              <span><h2>{monitoringLabels[brand]}</h2>
                 <p>{id === 'prometheus' ? 'Target inventory' : 'Health check response'}</p></span>
             </div><Status label={state} tone={state === 'AVAILABLE' ? 'healthy' : state === 'UNAVAILABLE' ? 'critical' : 'unknown'} /></header>
             <div className="source-description-row"><p>{item?.lastSuccessAt
@@ -374,7 +378,7 @@ export default function App() {
               const check = services.find(row => row.id === brand + '-api');
               return <div className="footer-source" key={brand}>
                 <SourceBrand source={brand} />
-                <span>{brand === 'prometheus' ? 'Prometheus' : 'Grafana'}</span><Status label={check?.status ?? 'Not connected'} tone={statusTone(check?.status ?? 'UNKNOWN')} />
+                <span>{monitoringLabels[brand]}</span><Status label={check?.status ?? 'Not connected'} tone={statusTone(check?.status ?? 'UNKNOWN')} />
               </div>;
             })}
           </div>

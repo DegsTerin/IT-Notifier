@@ -100,3 +100,11 @@ Run `npm run validate` from `backend` with the pinned Node.js and npm versions. 
 Migrations 001–012 and their manifest remain unchanged. Keep the experimental push icon migration excluded. Review 014 as a possible next number before N03-D, including the current contiguous numbering test. No migration number is allocated here.
 
 To withdraw the candidate, omit its exports, modules, synthetic tests and consumer additions together through a reviewed change. There is no database, service or client rollback for N03-A.
+
+## N03-B trusted transport
+
+**[CREATED]** The [HTTP adapter](../backend/packages/infrastructure/src/evidence-transport.ts) selects a fixed loopback operation from an N03-A request. It restricts source, method, selector, time range, deadline and response size. Each request has an operation ID. A completed response has a separate ID. Failures and cancellation cannot supply readings. The adapter returns observations to its caller and has no scheduler or database access.
+
+**[VALIDATED]** Local synthetic [transport tests](../backend/packages/infrastructure/test/evidence-transport.test.ts) and offline PromQL checks are recorded in [notification acceptance](NOTIFICATION-ACCEPTANCE.md). Existing preview queries use their original defaults. No live source was queried. Withdraw the adapter, its tests and the optional matching-scrape query changes together to roll back this increment.
+
+**[PENDING]** Independent N03-B review and explicit N03-C authorisation precede collector integration. Preserve the N03-A digest. The separate traffic inventory and threshold previews have no effect on this transport.

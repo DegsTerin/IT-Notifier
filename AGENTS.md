@@ -34,6 +34,10 @@
 14. Prefer clear, sequential instructions, with one command or change per step when operator interaction is required.
 15. Keep human-readable project content in British English. Preserve exact third-party identifiers, Ansible module names, command names, configuration keys, protocols and API fields where changing them would break compatibility.
 
+### Single working directory
+
+Use the existing `~/Projects/IT-Notifier` checkout for all development. Use Git branches in that directory and inspect `git status --short --branch` before switching. Keep unfinished work in a reviewed commit or a named local stash. Preserve the index when restoring staged work. Do not create sibling clones, worktrees or source copies unless the owner specifically requests one. Keep private inventories, subscription material, database files, Terraform state and generated output out of commits. A push to a feature branch does not authorise a merge or a deployment.
+
 ## 1.2. Status conventions
 
 Use these markers in documentation and task descriptions:
@@ -74,7 +78,7 @@ The PWA must preserve the existing user workflows where supported by web platfor
 
 Do not claim native Windows tray, hide-to-tray or arbitrary background audio parity. These were WPF capabilities and are not requirements for the PWA-only product.
 
-**[VALIDATED]** The PWA requests the Pulse icon and badge for [system notifications](docs/NOTIFICATIONS.md#notification-icons). Keep operational messages generic. Reserve product-specific notification icons for authorised views or explicitly initiated tests, subject to asset review.
+**[VALIDATED]** The PWA requests Pulse as the small badge and a catalogue icon for the affected service as the large [notification icon](docs/NOTIFICATIONS.md#notification-icons). Include the catalogue name, severity and event-specific wording. Exclude hosts, IP addresses, readings and diagnostics. Preserve the Pulse fallback for unknown subjects.
 
 **[VALIDATED]** The local [device setup reminder](docs/NOTIFICATIONS.md#device-setup-on-opening) checks installation, browser permission and the foreground alert preference on each opening. Keep installation and permission prompts user-initiated. Private Web Push registration remains a separate action.
 
@@ -1023,6 +1027,8 @@ The Ansible, Prometheus, Grafana and Loki lab remains the active monitoring plat
 - [ ] Transactional Outbox and notification dispatcher.
 - [ ] API, authentication and WebSocket endpoints.
 - [ ] Integration and end-to-end tests.
+
+**[CREATED]** [N03-B and notification acceptance](docs/NOTIFICATION-ACCEPTANCE.md) cover a disconnected transport, private contract and isolated tests. Require independent review and explicit approval before N03-C. Keep the private routes unmounted and operational dispatch disabled pending approved device authorisation.
 
 **[CREATED]** [N03-A](docs/N03-RELIABLE-INCIDENT-COLLECTION.md) defines pure evaluation contracts and synthetic checks in the application package. N01, N02 and the isolated resource preview already exist. The unchecked incident and delivery items above refer to operational acceptance. Keep N03-A disconnected from the Worker, persistence and public V2. Leave Hyper-V intentionally off. Each later increment requires independent review and explicit authorisation.
 

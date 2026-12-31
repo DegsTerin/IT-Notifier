@@ -4,7 +4,7 @@ import { request } from 'node:https';
 import { BlockList } from 'node:net';
 import { generateRequestDetails } from 'web-push';
 import { pushMessage, PushFailure, type PushSender } from '@it-notifier/application';
-import type { BrowserSubscription } from '@it-notifier/contracts';
+import type { BrowserSubscription, PushIcon, PushType } from '@it-notifier/contracts';
 
 export function decodeKey(value: string, size: number) {
   const bytes = Buffer.from(value, 'base64url');
@@ -23,9 +23,13 @@ export function checkSubscription(s: BrowserSubscription) {
   let url: URL;
   try { url = new URL(s.endpoint); } catch { throw new PushFailure(400); }
   const host = url.hostname;
-  const allowed = host === 'fcm.googleapis.com' || host === 'web.push.apple.com' ||
+  // Mozilla Autopush publishes /wpush/ endpoints. Keep its registration
+  // and management routes outside the sender's allow-list.
+  const autopush = host === 'updates.push.services.mozilla.com' &&
+    /^\/wpush\/v[12]\/[A-Za-z0-9_-]+={0,2}$/.test(url.pathname) && !url.href.includes('?');
+  const allowed = autopush || host === 'fcm.googleapis.com' || host === 'web.push.apple.com' ||
     /^[a-z0-9-]+\.notify\.windows\.com$/.test(host);
-  if (!allowed || url.protocol !== 'https:' || url.username || url.password || url.port || url.hash ||
+  if (!allowed || url.protocol !== 'https:' || url.username || url.password || url.port || url.href.includes('#') ||
     url.href !== s.endpoint || url.pathname === '/' || s.endpoint.length > 2048) throw new PushFailure(400);
   publicPoint(s.keys.p256dh);
   decodeKey(s.keys.auth, 16);
@@ -90,9 +94,9 @@ export function retrySeconds(value: string | undefined, now = Date.now()) {
 
 // Project again at the network boundary. Structural typing cannot prevent
 // callers from passing an object containing extra private properties.
-export function wirePayload(type: Parameters<typeof pushMessage>[1], id: string) {
+export function wirePayload(type: PushType, id: string, icon?: PushIcon) {
   if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)) throw new PushFailure(400);
-  return JSON.stringify(pushMessage(id, type));
+  return JSON.stringify(pushMessage(id, type, icon));
 }
 
 // RFC 8292 section 2.1 allows an HTTPS contact instead of a personal email.
@@ -111,7 +115,7 @@ export function webPushSender(publicKey: string, privateKey: string, subject: st
   }
   return async ({ subscription, ttl, type }, message) => {
     const target = checkSubscription(subscription);
-    const details = generateRequestDetails(subscription, wirePayload(type, message.id), {
+    const details = generateRequestDetails(subscription, wirePayload(type, message.id, message.version === 2 ? message.icon : undefined), {
       TTL: Math.min(900, ttl), contentEncoding: 'aes128gcm', urgency: 'high', topic: message.id.replaceAll('-', ''),
       vapidDetails: { publicKey, privateKey, subject },
     });

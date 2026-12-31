@@ -1,3 +1,7 @@
+import { useNotificationTheme } from './services/use-notification-theme';
+import { alertSubject, notificationBrands, notificationIcons, notificationImage, type NotificationBrand } from './services/notification-icons';
+import { foregroundBatch, ForegroundAlerts, type ForegroundBatch } from './ForegroundAlerts';
+import { categories, notificationCopy, priority, type Category } from './services/notification-copy';
 import { StartupPrompt } from './StartupPrompt';
 import { displayLabel } from './config/monitored-environments';
 import { readPreference, savePreference } from './services/preferences';
@@ -5,18 +9,10 @@ import { privateFeed, newEvents, type Entry, type Feed } from './services/use-in
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { alertAudio, patterns } from './services/alert-audio';
 import {
-  pulseIcons, localIdKey, registrationPendingKey, needsInstallation, notifications, notificationTarget, registerDevice, RequestFailed, supported, uuid,
+  authorisedInstallation, accessLost, requestStatusNotice, localIdKey, registrationPendingKey, needsInstallation, notifications, notificationTarget, registerDevice, RequestFailed, supported, uuid,
   appRegistration, applicationKey, hasExpired, localSupported, matchesKey, showLocalTest,
   type Detail, type Device, type DeviceSummary,
 } from './services/notification-client';
-
-const statusNotices = [
-  ['DOWN','incident.critical'],
-  ['UNAVAILABLE','source.unavailable'],
-  ['DEGRADED','incident.warning'],
-  ['UP','incident.resolved'],
-  ['AVAILABLE','source.recovered'],
-] as const;
 
 function installationId() {
   const id = readPreference(localIdKey);
@@ -46,13 +42,23 @@ function failure(error: unknown) {
   return 'Could not complete the request. Check your connection and notification settings, then try again.';
 }
 
-export function NotificationSettings({ visible, open, feed, changes, startup = false, onNotified }: {
+export function NotificationSettings({ visible, open, feed, changes, startup = false, onNotified, navigate, theme = 'system', connected }: {
+  connected?: boolean;
+  theme?: 'system'|'light'|'dark'; navigate?: (page:'history'|'alerts') => void;
   startup?: boolean; onNotified?: (entry: Entry) => void;
   changes?: Entry[]; visible: boolean; open: () => void; feed?: Feed|null }) {
   const [soundNote, setSoundNote] = useState('');
+  const iconTheme = useNotificationTheme(theme);
+  const [testBrand,setTestBrand] = useState<NotificationBrand>('postgresql');
+  const [batch,setBatch] = useState<ForegroundBatch>();
+  const [audioRunning,setAudioRunning] = useState(false);
+  const [lastRequest,setLastRequest] = useState<{at:number;result:'Pending'|'Failed'|'Accepted'|'Cancelled'}>();
+  const dismiss = useCallback(()=>setBatch(undefined),[]);
+  const [pendingStatus,setPendingStatus] = useState<ForegroundBatch>();
   const [pattern, setPattern] = useState<keyof typeof patterns>('incident.warning');
   const audioSupported = typeof AudioContext === 'function';
   const [audio] = useState(() => alertAudio(running => {
+    setAudioRunning(running);
     if (!running) setSoundNote('Audio paused. Select Test sound to resume.');
   }));
   const playback = useRef(0);
@@ -61,11 +67,14 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
   const [retry, setRetry] = useState(0);
   const [unavailable, setUnavailable] = useState(false);
   const [publicKey, setKey] = useState('');
+  const [lastDelivery,setLastDelivery] = useState<Pick<Detail,'state'|'type'> | null>(null);
+  const incidentPanel = useRef<HTMLElement>(null);
+  const [events,setEvents] = useState<Category[]>(authorisedInstallation ? [] : categories);
   const [resourceAlerts, setResourceAlerts] = useState(false);
   const [devices, setDevices] = useState<DeviceSummary[]>();
   const [showDevices, setShowDevices] = useState(false);
   const [mine, setMine] = useState<Device | null>(null);
-  const [deviceId, setDeviceId] = useState(installationId);
+  const [deviceId, setDeviceId] = useState(() => authorisedInstallation ? null : installationId());
   const [unconfirmed, setUnconfirmed] = useState(registrationPending);
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
   const manager = registration?.pushManager;
@@ -76,6 +85,7 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
   const [permissionNote, setPermissionNote] = useState('');
   const [requesting, setRequesting] = useState(false);
   const checkDevice = visible || startup;
+  const [localDetail,setLocalDetail] = useState(false);
   const [detailId, setDetailId] = useState('');
   const [detail, setDetail] = useState<Detail>();
   const [receivedTest, setReceivedTest] = useState<{ id: string; at: number }>();
@@ -90,6 +100,10 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
   const browserRead = useRef(0);
   const pending = useRef(false);
 
+  const enabled = mine?.state === 'active';
+  const active = enabled && !unconfirmed && subscription && permission === 'granted' && publicKey &&
+    matchesKey(subscription, applicationKey(publicKey)) && !hasExpired(subscription);
+  const remoteIncidents = !!active && resourceAlerts;
   const lastCycle = useRef(0);
   const preference = privateFeed ? 'it-resource-notices' : 'it-status-notices';
   const [localAlerts,setLocalAlerts] = useState(() => readPreference(preference) === 'on');
@@ -108,49 +122,72 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
     lastStatus.current = at;
     const age = Date.now() - at;
     if (age < 0 || age >= 45000 || document.visibilityState !== 'visible') return;
-    // Play one tone per cycle, even when several products change.
-    const kind = statusNotices.find(([status]) => changes.some(row => row.status === status));
-    if (!kind) return;
-    const [,tone] = kind;
-    if (sound) {
-      try { audio.play(tone,volume); }
-      catch { setSoundNote('Audio is blocked. Select Test sound to unlock it.'); }
+    const next = foregroundBatch(changes);
+    if (!next) return;
+    setBatch(next);
+    if (next.tone && sound && volume) {
+      try { audio.play(next.tone,volume); }
+      catch { setSoundNote('Audio is blocked. Select Resume sound to continue.'); }
     }
-    if (!localAlerts || !localSupported() || Notification.permission !== 'granted') return;
-    void appRegistration().then(async reg => {
-      if (document.hidden) return;
-      if (!reg) throw new Error();
-      await reg.showNotification('IT-Notifier', {
-        body: 'A monitoring update is available. Open IT-Notifier for details.',
-        tag: 'it-status-'+at, ...pulseIcons(reg.scope), data: {statusChange:true},
-      });
-      onNotified?.(changes.find(row => row.status === kind[0])!);
-    }).catch(() => setNotice('Could not display a status notification. Check this browser’s settings.'));
-  },[changes,sound,audio,volume,localAlerts,onNotified]);
+    if (next.tone && localAlerts && localSupported() && Notification.permission === 'granted') setPendingStatus(next);
+  },[changes,sound,audio,volume,localAlerts]);
+
+  useEffect(() => {
+    if (!pendingStatus?.tone) return;
+    if (!localAlerts) { setPendingStatus(undefined); return; }
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    const hide = () => { if (document.hidden) cancel(); };
+    document.addEventListener('visibilitychange',hide);
+    window.addEventListener('pagehide',cancel);
+    const {lead,tone} = pendingStatus;
+    setLastRequest({at:lead.at,result:'Pending'});
+    void requestStatusNotice(lead.at,controller.signal,tone,alertSubject(lead),iconTheme).then(result => {
+      if (controller.signal.aborted) return;
+      setLastRequest({at:lead.at,result});
+      if (result === 'Accepted') onNotified?.(lead);
+      if (result === 'Failed') {
+
+        setNotice('Could not display a status notification. Check this browser’s settings.');
+      }
+      setPendingStatus(current => current === pendingStatus ? undefined : current);
+    });
+    return () => {
+      cancel();
+      document.removeEventListener('visibilitychange',hide);
+      window.removeEventListener('pagehide',cancel);
+    };
+  },[pendingStatus,localAlerts,onNotified,iconTheme]);
   useEffect(() => {
     if (!feed || feed.at <= lastCycle.current) return;
     const changes = newEvents(lastCycle.current,feed,Date.now());
     lastCycle.current = feed.at;
-    if (document.visibilityState !== 'visible' || !changes.length) return;
+    if (remoteIncidents || document.visibilityState !== 'visible' || !changes.length) return;
+    const type = priority.find(event => events.includes(event) && changes.some(row => row.event === event));
+    if (!type) return;
+    const lead = changes.find(row => row.event === type)!;
+    const reference = lead.noticeId;
+    const subject = alertSubject(lead);
     if (sound) {
-      try { audio.play(changes[0].event!, volume); }
+      try { audio.play(type, volume); }
       catch { setSoundNote('Audio is blocked. Select Test sound to unlock it.'); }
     }
     if (!localAlerts || !localSupported() || Notification.permission !== 'granted') return;
     void appRegistration().then(async reg => {
       if (!reg || document.hidden) return;
-      await reg.showNotification('IT-Notifier', {
-        body: 'A monitoring update is available. Open IT-Notifier for details.',
-        tag: 'it-resource-'+feed.at, ...pulseIcons(reg.scope), data: {resource:true},
+      const {title,body} = notificationCopy(type,subject);
+      await reg.showNotification(title, {
+        body, tag: 'it-resource-'+feed.at, ...notificationIcons(reg.scope,subject?.brand,iconTheme),
+        data: authorisedInstallation && reference ? {noticeId:reference} : {resource:true},
       });
     }).catch(() => setNotice('Could not display a local incident notification.'));
-  },[feed,sound,audio,volume,localAlerts]);
+  },[feed,sound,audio,volume,localAlerts,remoteIncidents,events,iconTheme]);
 
   const refreshLocal = useCallback(async () => {
     if (!canNotify) return;
     const read = ++browserRead.current;
     setPermission(Notification.permission);
-    setDeviceId(installationId());
+    if (!authorisedInstallation) setDeviceId(installationId());
     setUnconfirmed(registrationPending());
     const current = await appRegistration().catch(() => undefined);
     if (read !== browserRead.current) return;
@@ -215,15 +252,17 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
   useEffect(() => {
     const navigate = () => {
       const hash = location.hash;
-      const id = hash.slice('#notification/'.length);
-      if (hash !== '#notifications' && !(hash.startsWith('#notification/') && uuid.test(id))) return;
+      const local = authorisedInstallation && hash.startsWith('#incident/');
+      const id = hash.slice(local ? '#incident/'.length : '#notification/'.length);
+      if (hash !== '#notifications' && !((local || hash.startsWith('#notification/')) && uuid.test(id))) return;
+      setLocalDetail(local);
       setDetail(undefined); setDetailId(uuid.test(id) ? id : ''); open();
       history.replaceState(null, '', location.pathname + location.search);
     };
     function message(e: MessageEvent) {
       if (!e.source || (e.source !== navigator.serviceWorker.controller && e.source !== registration?.active)) return;
       if (e.data?.kind === 'it-notifier-open' && typeof e.data.fragment === 'string' &&
-        /^#notification(?:s|\/[0-9a-f-]{36})$/.test(e.data.fragment)) {
+        /^#(?:notifications|(?:notification|incident)\/[0-9a-f-]{36})$/.test(e.data.fragment)) {
         location.hash = e.data.fragment;
         navigate();
       }
@@ -257,14 +296,49 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
   }, [open, sound, volume, audio, registration]);
 
   useEffect(() => {
+    if (visible && detail?.incident) incidentPanel.current?.focus();
+  }, [visible,detailId,!!detail?.incident]);
+
+  const accessRevision = useRef(0);
+  useEffect(() => {
+    if (!authorisedInstallation) return;
+    const clear = () => {
+      accessRevision.current++;
+      setMine(null); setDeviceId(null); setDevices(undefined); setShowDevices(false);
+      setLastDelivery(null); setDetail(undefined); setKey(''); setEvents([]); setUnavailable(true);
+      lastCycle.current = 0;
+    };
+    window.addEventListener(accessLost,clear);
+    window.addEventListener('pagehide',clear);
+    return () => {
+      window.removeEventListener(accessLost,clear);
+      window.removeEventListener('pagehide',clear);
+    };
+  },[]);
+  const localDevice = authorisedInstallation ? null : deviceId;
+  useEffect(() => {
     if (!checkDevice || !target || install) return;
+    const started = accessRevision.current;
     let cancelled = false;
     setUnavailable(false);
     setKey('');
     setMine(null);
-    Promise.all([notifications.config(), deviceId && uuid.test(deviceId) ? notifications.device(deviceId) : null])
-      .then(([config, result]) => {
-        if (cancelled) return;
+    async function configuration() {
+      const config = await notifications.config();
+      const bound = authorisedInstallation ? config.deviceId : localDevice;
+      if (authorisedInstallation && (!bound || !uuid.test(bound) || !Array.isArray(config.events) ||
+          config.events.some(event => !categories.includes(event)))) throw Error('Invalid authorisation.');
+      const result = bound && uuid.test(bound) ? await notifications.device(bound) : null;
+      if (result?.device && result.device.id !== bound) throw Error('Device mismatch.');
+      return {config,result};
+    }
+    configuration().then(({config, result}) => {
+        if (cancelled || started !== accessRevision.current) return;
+        if (authorisedInstallation) {
+          setLastDelivery(config.last ?? null);
+          setDeviceId(config.deviceId!);
+          setEvents(config.events!);
+        }
         applicationKey(config.publicKey);
         setResourceAlerts(config.resourceAlerts === true);
         setKey(config.publicKey);
@@ -273,7 +347,7 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
         if (!cancelled) setUnavailable(true);
       });
     return () => { cancelled = true; };
-  }, [checkDevice, install, target, deviceId, retry]);
+  }, [checkDevice, install, target, localDevice, retry]);
 
   useEffect(() => {
     if (!visible || !target || !showDevices || !publicKey || busy) return;
@@ -292,10 +366,12 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
 
   useEffect(() => {
     if (!visible || !detailId || !deviceId || !target || install) return;
+    if (authorisedInstallation) setDetail(undefined);
     let cancelled = false;
     let timer: number;
-    const load = () => notifications.details(deviceId, detailId).then(data => {
-      if (cancelled) return;
+    const started = accessRevision.current;
+    const load = () => (localDetail ? notifications.incident(detailId) : notifications.details(deviceId, detailId)).then(data => {
+      if (cancelled || started !== accessRevision.current) return;
       setDetail(data);
       if (data.state === 'queued' || data.state === 'sending') timer = window.setTimeout(load, 5000);
     }).catch(error => {
@@ -303,7 +379,7 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
     });
     void load();
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [detailId, visible, deviceId, target, retry, install]);
+  }, [detailId, visible, deviceId, target, retry, install, localDetail]);
 
   // A background notification can arrive while this window is hidden or being
   // reloaded. Only a matching local notification can corroborate that delivery.
@@ -344,9 +420,9 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
   function enable(renew = false) {
     if (!manager || !publicKey) return;
     void run(async () => {
-      const id = await registerDevice(publicKey, manager, subscription, renew || (!unconfirmed && mine?.state === 'expired'));
+      const id = await registerDevice(publicKey, manager, subscription, renew || (!unconfirmed && mine?.state === 'expired'), deviceId);
       setDeviceId(id);
-      if (id === deviceId) setRetry(value => value + 1);
+      if (authorisedInstallation || id === deviceId) setRetry(value => value + 1);
       if (renew) {
         setDetailId(''); setDetail(undefined);
         return 'Subscription renewed on this device.';
@@ -354,9 +430,10 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
       return 'Notifications enabled on this device.';
     });
   }
-  function remove(id: string) {
+  function remove(id: string, logout = false) {
     void run(async () => {
-      await notifications.remove(id);
+      if (logout) await notifications.logout();
+      else await notifications.remove(id);
       pendingTest.current = null;
       localStorage.removeItem(localIdKey);
       localStorage.removeItem(registrationPendingKey);
@@ -365,13 +442,14 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
       if (subscription && !await subscription.unsubscribe().catch(() => false)) {
         return 'Removed from the server. Check browser permissions.';
       }
-      return 'Device removed.';
+      return logout ? 'Signed out. Future deliveries to this device have stopped.' : 'Device removed.';
     });
   }
   async function unlock(test: boolean, waitForNotification?: Promise<void>) {
     const attempt = ++playback.current;
     try {
       await audio.unlock();
+      setAudioRunning(audio.ready());
       if (waitForNotification) {
         try { await waitForNotification; }
         catch { return; } // The notification action reports permission and display errors.
@@ -407,10 +485,6 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
     }
   }
 
-  const enabled = mine?.state === 'active';
-  const active = enabled && !unconfirmed && subscription && permission === 'granted' && publicKey &&
-    matchesKey(subscription, applicationKey(publicKey)) &&
-    !hasExpired(subscription);
   const canEnable = canPush && manager && publicKey && permission !== 'denied';
   const canTestLocal = canNotify && typeof registration?.showNotification === 'function' && permission !== 'denied';
   const prompt = startup && <StartupPrompt
@@ -418,8 +492,16 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
     error={visible ? '' : permissionNote} onEnable={() => void updateLocalAlerts(true)}
     onPushSetup={!visible && target && canPush && !active ? open : undefined}
   />;
-  if (!visible) return prompt;
-  return <>{prompt}<div className="notification-settings">
+  const resume = sound && volume > 0 && audioSupported && !audioRunning ? () => void unlock(false) : undefined;
+  const foreground = batch && <ForegroundAlerts batch={batch} theme={iconTheme} dismiss={dismiss} navigate={navigate ?? open}
+    resume={visible ? undefined : resume} failed={lastRequest?.at === batch.lead.at && lastRequest.result === 'Failed'}/>;
+  if (!visible) return <>{prompt}{foreground}
+    {!privateFeed && !batch && resume && <div className="foreground-audio">
+      Alert sound paused
+      <button className="secondary-button" onClick={resume}>Resume sound</button>
+    </div>}
+  </>;
+  return <>{prompt}{foreground}<div className="notification-settings">
   <article className="detail-panel settings-panel push-panel">
     <h2>Notifications</h2>
     <p>{privateFeed ? 'Enable incident notifications for this open window. Web Push uses a separate device registration.' :
@@ -434,7 +516,35 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
       <input type="checkbox" checked={localAlerts && permission === 'granted'} disabled={!canNotify || requesting || permission==='denied'}
         onChange={e => void updateLocalAlerts(e.target.checked)}/></label>
     {permissionNote && <p role="status">{permissionNote}</p>}
+    {!privateFeed && <>
+      <div className="preference-row"><span>Monitoring</span><strong>{connected ? 'Connected' : 'Unavailable'}</strong></div>
+      <div className="preference-row"><span>Last monitoring change</span>
+        <strong>{lastStatus.current ? clockTime(lastStatus.current) : 'None'}</strong></div>
+      <div className="preference-row"><span>Last notification request</span>
+        <strong>{lastRequest ? lastRequest.result + ' · ' + clockTime(lastRequest.at) : 'None'}</strong></div>
+      {lastRequest?.result === 'Failed' && <p role="status">Check site permissions and the service worker before the next change.</p>}
+      <p>Accepted means the browser accepted the request. Your system controls whether a banner appears.</p>
+    </>}
     {target && <>
+    {authorisedInstallation && publicKey && deviceId && <>
+      <div className="preference-row"><span>Last delivery</span><strong>
+        {lastDelivery?.state === 'accepted' ? 'Accepted by provider' : lastDelivery?.state ?? 'No attempts'}
+      </strong></div>
+      <h3>Notification categories</h3>
+      <p>Choose which changes should notify this device. Incident history keeps all confirmed changes.</p>
+      {categories.map(event => <label key={event} className="preference-row">
+        <span>{patterns[event].label}</span>
+        <input type="checkbox" disabled={busy} checked={events.includes(event)} onChange={e => {
+          const next = e.target.checked ? [...events,event] : events.filter(item=>item!==event);
+          void run(async () => {
+            await notifications.categories(next);
+            setEvents(next);
+            return 'Notification categories saved.';
+          });
+        }}/>
+      </label>)}
+      <button className="secondary-button" disabled={busy} onClick={()=>remove(deviceId,true)}>Sign out and stop deliveries</button>
+    </>}
     {publicKey && <p className="push-note">{resourceAlerts
       ? 'Web Push registration covers resource incidents and source changes. Delivery requires a running dispatcher.'
       : 'This registration does not cover resource incidents. A successful test only checks the device delivery path.'}</p>}
@@ -453,6 +563,15 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
       <p>The notification service is unavailable. You can still test sound.</p>
       <button className="secondary-button" onClick={() => setRetry(value => value + 1)}>Retry connection</button>
     </div>}
+    <p>System notifications may show the service name, icon and alert on your lock screen.</p>
+    <label className="preference-row"><span>Test service</span>
+      <span className="test-icon">
+        <img src={import.meta.env.BASE_URL + notificationImage(testBrand,iconTheme)} width="32" height="32" alt="" />
+        <select disabled={busy} value={testBrand} onChange={e => setTestBrand(e.target.value as NotificationBrand)}>
+          {Object.entries(notificationBrands).map(([id,name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </span>
+    </label>
     <div className="push-actions">
       {target && <button className="secondary-button primary-push" disabled={busy || requesting || (!enabled && !canEnable)}
         onClick={() => enabled ? void run(async () => {
@@ -463,7 +582,7 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
       {enabled && canEnable && <button className="secondary-button" disabled={busy}
         onClick={() => enable(!unconfirmed)}>{unconfirmed ? 'Retry registration' : 'Renew subscription'}</button>}
       <button className="secondary-button" disabled={busy || !canTestLocal} onClick={() => void run(async () => {
-        await showLocalTest(registration!);
+        await showLocalTest(registration!, testBrand, iconTheme);
         return 'Local test requested. Check this device’s notifications. No push was sent.';
       })}>Test local notification</button>
       {target && <button className="secondary-button" disabled={busy || !active} onClick={() => void run(async () => {
@@ -472,6 +591,7 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
         const request = pendingTest.current ??= { id: crypto.randomUUID(), at: Date.now() };
         const result = await notifications.test(mine!.id, request.id);
         if (!uuid.test(result.id)) throw new Error('Invalid delivery receipt.');
+        setLocalDetail(false);
         setSubmittedTest({ id: result.id, at: request.at });
         pendingTest.current = null; setDetail(undefined); setDetailId(result.id);
         return '';
@@ -483,9 +603,16 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
     {detailId && !detail && deviceId && target && !unavailable && !notice && <p role="status">Checking delivery…</p>}
     {detail && <div className="push-note" role="status">
       <strong>{displayLabel(detail.description)}</strong>
-      <p>{detail.type} · {displayFailure === detailId ? 'Push received, but the browser could not display the notification.' :
+      {authorisedInstallation && detail.incident && <section ref={incidentPanel} tabIndex={-1} aria-label="Incident details">
+        <h3>{displayLabel(detail.incident.name)}</h3>
+        <p>{displayLabel(detail.incident.host)} · {detail.incident.status}</p>
+        <p>{detail.incident.detail}</p>
+        <time dateTime={new Date(detail.incident.at).toISOString()}>{new Date(detail.incident.at).toLocaleString('en-GB')}</time>
+      </section>}
+      <p>{Object.hasOwn(patterns,detail.type) ? patterns[detail.type as Category].label : 'Test'} · {displayFailure === detailId ? 'Push received, but the browser could not display the notification.' :
         receivedTest?.id === detailId && detail.type === 'test' ? 'Test received in this window.' :
         browserReceipt === detailId ? 'Test notification found on this device.' :
+        detail.state === 'local' ? 'Foreground notification' :
         detail.state === 'accepted' ? 'Accepted by push provider. Device receipt unconfirmed.' : detail.state}</p>
       {detail.type === 'test' && submittedTest?.id === detailId &&
         <p>Requested at {clockTime(submittedTest.at)}{receivedTest?.id === detailId &&
@@ -503,6 +630,12 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
         devices.map((device, index) => <div className="preference-row" key={index}>
           <span>{device.label} · {device.marker}{device.current ? ' (this device)' : ''}</span>
           <strong>{device.state}</strong>
+          {authorisedInstallation && !device.current && device.handle && <button type="button"
+            className="secondary-button" disabled={busy} onClick={()=>void run(async()=>{
+              await notifications.revoke(device.handle!);
+              setRetry(n=>n+1);
+              return 'Device revoked. Future deliveries have stopped.';
+            })}>Revoke device</button>}
         </div>)}
     </section>}
     {mine && <div className="preference-row">
@@ -527,14 +660,14 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
       savePreference('it-notifier-volume', e.target.value);
     }} /></label>
     <h3>Simulate an alert</h3>
-    <p>Choose a pattern. Simulate alert plays it at the selected volume and uses the Pulse icon. Manual tests leave your preferences and monitoring unchanged.</p>
+    <p>Choose a pattern. Simulate alert plays it at the selected volume and shows the selected test service. Manual tests leave your preferences and monitoring unchanged.</p>
     <div className="push-actions">
       <select aria-label="Sound pattern" disabled={busy} value={pattern} onChange={e => setPattern(e.target.value as keyof typeof patterns)}>
         {Object.entries(patterns).map(([type, entry]) => <option key={type} value={type}>{entry.label}</option>)}
       </select>
       <button className="secondary-button primary-push" disabled={busy || !canTestLocal || !audioSupported}
         onClick={() => void run(async () => {
-          const display = showLocalTest(registration!, pattern);
+          const display = showLocalTest(registration!, testBrand, iconTheme, pattern);
           // Start both permission-sensitive operations within the click.
           await Promise.all([display, unlock(true, display)]);
           return patterns[pattern].label + ' simulation requested. No push was sent.';

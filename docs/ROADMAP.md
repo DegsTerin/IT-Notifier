@@ -5,14 +5,14 @@
 
 ## Notification increments
 
-[N03-A](N03-RELIABLE-INCIDENT-COLLECTION.md) covers evaluation contracts only. Require independent review and explicit authorisation at every boundary from N03-A to N03-G. The following work remains pending.
+[N03-A](N03-RELIABLE-INCIDENT-COLLECTION.md) covers evaluation contracts only. Require independent review and explicit authorisation at every boundary from N03-A to N03-G. The [local acceptance record](NOTIFICATION-ACCEPTANCE.md) covers N03-B and isolated parts of N04–N09. Review N03-B before authorising collector integration. The following acceptance boundaries remain pending.
 
 | Increment | Acceptance boundary |
 | --- | --- |
 | N03 | Trusted collection and durable incident processing with the PWA closed |
 | N04 | Private incident reads, isolated authorisation contract tests and separation of the aggregate public projection from operational detail |
 | N05 | Authorised devices, access restoration for previously authorised installations only, explicit logout, revocation and Web Push integration |
-| N06 | Authorised delivery of service, CPU, memory and disk events with generic Pulse content on the lock screen |
+| N06 | Authorised delivery of service, CPU, memory and disk events with a Pulse badge, service icon and catalogue wording on the lock screen |
 | N07 | GPU and VRAM by validated adapter, with separate dedicated and shared memory semantics |
 | N08 | Physical Windows, Linux, Android and iOS acceptance, including background delivery where supported |
 | N09 | Individual preferences, configurable thresholds and recovery policies |
@@ -123,7 +123,8 @@ The following phases describe wider product work. Local implementation does not 
 **Status: [PLANNED]**
 
 - [ ] Define and version the REST API contract.
-- [ ] Require authentication and per-operation authorisation before exposing any application data or actions.
+- [ ] Require authentication and per-operation authorisation for private application data and actions. Preserve the existing public V2 contract during the transition.
+- [ ] At the [private access review](BACKEND.md#private-access-review), assess independent verification, device revocation and key rotation. Compare opaque sessions with signed tokens under [ADR-013](DECISIONS.md#adr-013-jose-for-web-push-and-future-private-access). Foreground alerts can proceed independently.
 - [x] Restrict liveness CORS to the GitHub Pages origin.
 - [ ] Implement snapshot, active alerts and paginated incident history endpoints.
 - [ ] Implement user/device preferences.

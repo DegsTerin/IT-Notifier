@@ -17,15 +17,19 @@ The local checks exercised Chromium, Firefox and WebKit, with simulated permissi
 
 ### Foreground status changes
 
-**[VALIDATED]** While the page is visible, an opted-in browser can request one generic Pulse notification per collection cycle. A click opens history. Custom audio plays at most once per cycle. Changes while closed can be missed. The public history lasts until the page reloads or closes. Private incident processing and the Outbox are separate.
+**[VALIDATED]** While the page is visible, an opted-in browser can request one service notification with the Pulse badge per collection cycle. A click opens history. Custom audio plays at most once per cycle. Changes while closed can be missed. The public history lasts until the page reloads or closes. Private incident processing and the Outbox are separate.
 
 First observations, repeats, expired evidence and gaps of 45 seconds or more are silent. Public tabs keep independent histories. Notifications for changes in the same cycle share a tag. Only the dedicated loopback preview can coordinate its journal via Web Locks and shared storage. Automated checks simulate permission and display. Physical display and sound need device confirmation.
 
 **[CREATED]** The private configuration response reports whether the registry uses the resource scope. A test registration does not transfer to that scope. The indicator cannot establish dispatcher health or delivery.
 
+### Private authorisation and acceptance
+
+**[CREATED]** The [private contract and acceptance record](NOTIFICATION-ACCEPTANCE.md) cover the separate, unmounted API, delivery checks and a disposable database fixture. A registered development device cannot authorise a private deployment. The private build requires the exact same HTTPS origin and a server authority. Do not mount this API or enable sending before approval.
+
 ### N03-A evaluation boundary
 
-**[CREATED]** The [candidate rules](N03-RELIABLE-INCIDENT-COLLECTION.md) are pure functions tested with synthetic data. They distinguish source reachability, usable evidence and resource severity. They cannot create an incident, queue a notification or authorise delivery. The existing preview in section 8 retains its own thresholds and recovery behaviour. Public V2 still keeps history in page memory and requests generic Pulse notifications in the foreground.
+**[CREATED]** The [candidate rules](N03-RELIABLE-INCIDENT-COLLECTION.md) are pure functions tested with synthetic data. They distinguish source reachability, usable evidence and resource severity. They cannot create an incident, queue a notification or authorise delivery. The existing preview in section 8 retains its own thresholds and recovery behaviour. Public V2 still keeps history in page memory and requests service-specific notifications in the foreground.
 
 ## 1. Event types to preserve
 
@@ -40,9 +44,11 @@ A source outage must not be reported as a resource outage. Keep operational deta
 
 ### Notification icons
 
-**[VALIDATED]** The foreground client and service worker request Pulse as both the icon and badge. Operating systems control their appearance. Automated tests verify a uniform operational title and message without service names, hosts, severity or event details. The worker uses the existing opaque delivery ID for routing and only signals a visible client after validating the payload.
+**[VALIDATED]** The local foreground client and Service Worker request Pulse as the small badge and a catalogue PNG as the large icon. The banner identifies the service, exporter, monitoring source or resource, with fixed wording for degradation, outage, escalation and recovery. For example, **Windows Exporter — Critical** shows **Service is unavailable.** Database exporters retain their own names. The browser and operating system determine display and placement. Service identity may be visible on the lock screen. Hosts, network addresses, measurements and diagnostics stay out of the banner.
 
-Local tests and simulations require a user action and use Pulse. Product-specific notification icons remain reserved for authorised views or explicit tests after a separate asset review. No product identifier is added to the push contract.
+Choose **Test service** in Preferences before **Test local notification** or **Simulate alert**. The choice affects only explicit tests. Real changes select the icon from the affected check. The highest-priority eligible change supplies one sound and banner per foreground cycle. Partial recovery is visual only. The in-app alert lasts ten seconds and opens alerts or history. Private clicks use the authorised lookup.
+
+The worker uses the most recently resolved theme and falls back to light assets if cache access fails. A validated version 2 message carries an allow-listed presentation code in `icon`. Unknown codes and invalid fields cannot select an arbitrary URL. Legacy version 1 and unidentified events use Pulse. The isolated private dispatcher can obtain the code from the authorised claim lookup without applying experimental migration 013. The installed operational authority and real device acceptance remain **[PENDING]**.
 
 ## 2. Notification architecture
 
@@ -158,7 +164,19 @@ Each browser profile or Home Screen installation manages its own registration. T
 | `PUSH_DISPATCH_ENABLED` | Set to `true` only for the authorised isolated delivery process. The existing `yes` value remains supported. |
 | Runtime budgets | Both entry points require `DB_POOL_MAX`, `DB_CONNECT_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `DB_QUERY_TIMEOUT_MS`, `DB_IDLE_TIMEOUT_MS` and `SHUTDOWN_TIMEOUT_MS`. Allow over 10 seconds for dispatch shutdown. The separate push pool uses four slots, 2 s acquisition, 3 s statement and 4 s query limits. |
 
-The delivery transport uses `web-push` for standards-based payload encryption and VAPID signing. The package was absent from the backend and avoids implementing these protocols manually. Its TypeScript declarations are a development dependency. Only HTTPS provider endpoints on the approved FCM, Apple Web Push and Windows notification hosts are accepted. DNS results are filtered and the selected public address is pinned to the TLS connection. Redirects are never followed. Verify provider host compatibility on the target devices before broadening the allow-list.
+### VAPID and message encryption
+
+**[CREATED]** The [isolated delivery transport](../backend/packages/infrastructure/src/push-transport.ts) delegates signing and encryption to `web-push`. The [backend lockfile](../backend/package-lock.json) resolves `web-push` 4.0.0, which uses `jws` 4.0.1 and, through it, `jwa` 2.0.2.
+
+[VAPID (RFC 8292)](https://www.rfc-editor.org/rfc/rfc8292.html#section-2) identifies the application server to the push service. The library signs a JWT using JWS with ES256. The audience (`aud`) is the push service origin. The expiry (`exp`) must fall within 24 hours of the request, independently of the message delivery TTL. The configured contact (`sub`) identifies how to reach the sender. Keep incident details out of these readable claims.
+
+[Web Push encryption (RFC 8291)](https://www.rfc-editor.org/rfc/rfc8291.html#section-4) uses `aes128gcm` for the message body. The transport uses a separate AES-256-GCM key to protect stored subscriptions. Neither mechanism requires a JWE envelope.
+
+For **foreground alerts**, the visible PWA compares V2 snapshots and requests local notifications with browser permission. This path requires no VAPID token, push subscription or user login. The application badge retains the Pulse identity.
+
+The [offline transport test](../backend/packages/infrastructure/test/push.test.ts) exercises payload encryption without VAPID credentials. Signing with operational keys, provider acceptance and display on a physical device require separate evidence.
+
+The delivery transport uses `web-push` for standards-based payload encryption and VAPID signing. The package was absent from the backend and avoids implementing these protocols manually. Its TypeScript declarations are a development dependency. The local transport accepts HTTPS on approved FCM, Apple Web Push and Windows notification hosts. It also accepts only version 1 or 2 token paths under `/wpush/` on `updates.push.services.mozilla.com` for [Mozilla Autopush](https://mozilla-services.github.io/autopush-rs/http.html). DNS results are filtered and the selected public address is pinned to the TLS connection. Redirects are never followed. Verify provider host compatibility on the target devices before broadening the allow-list.
 
 ### Entry points after authorisation
 
@@ -191,7 +209,7 @@ Use the build and preview commands above. The Fastify API, dispatcher, PostgreSQ
 1. Open `http://127.0.0.1:4173/IT-Notifier/` in a normal Edge or Chrome window on the Windows host. If the page fails to load, run `curl.exe --noproxy "*" -I http://127.0.0.1:4173/IT-Notifier/` in Windows PowerShell. Check the preview process and WSL loopback forwarding before investigating audio. Keep port 4173 on loopback. A phone cannot access the PC through its own loopback address.
 2. Open **Preferences → Sound alerts**. The initial volume is 70%. With **Enable sound** off, select each pattern and press **Test sound**. This exercises the same Web Audio patterns as foreground delivery. It does not send a notification, write a preference, create an incident or require notification permission.
 3. Check the six patterns below. Move the volume to zero and confirm silence. Restore the volume and turn on **Enable sound** to unlock future foreground alerts. Reload and confirm the preferences persist without automatic playback. A suspended or newly opened window may require another press of **Test sound**.
-4. Under **Notifications**, check for **Service worker · Ready**. Press **Test local notification** and allow notifications. Check the Pulse icon and badge where supported. Check the system banner or notification centre for **IT-Notifier · Local test**. Click it to open the settings. The service worker registration creates this notification on the device without subscribing or sending a Web Push.
+4. Under **Notifications**, check for **Service worker · Ready**. Press **Test local notification** and allow notifications. Check the selected service icon and small Pulse badge where supported. Check the system banner or notification centre for **IT-Notifier · Local test**. Click it to open the settings. The service worker registration creates this notification on the device without subscribing or sending a Web Push.
 5. If blocked, check the site's permission in [Edge](https://support.microsoft.com/en-gb/edge/manage-website-notifications-in-microsoft-edge) or [Chrome](https://support.google.com/chrome/answer/3220216?hl=en-uk). In [Windows notification settings](https://support.microsoft.com/en-gb/windows/experience/notifications-and-do-not-disturb-in-windows), check **Settings → System → Notifications**, the sender's banner and sound settings, and **Do not disturb**. Check the browser tab mute state and Windows volume mixer separately for foreground audio.
 
 | Sound | Pattern in Hz | Duration per tone | Relative gain |

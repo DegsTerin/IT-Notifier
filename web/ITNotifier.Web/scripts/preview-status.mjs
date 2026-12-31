@@ -1,10 +1,12 @@
 // Local preview of the public dashboard using the lab's existing Fastify API.
 // Only these two read models are available. No caller headers reach Fastify.
 import { preview } from 'vite';
+import { createLokiCheck } from './loki-readiness.mjs';
 import { projectSnapshot, readJson } from '../../../ops/cloudflare/worker/snapshot.js';
 
 const host = '127.0.0.1';
-const port = 4175;
+const checkLoki = process.argv.includes('--loki') ? createLokiCheck() : null;
+const port = checkLoki ? 4176 : 4175;
 const live = '/health/live';
 const snapshot = '/api/v1/monitoring/snapshot';
 
@@ -27,13 +29,16 @@ const server = await preview({
         res.setHeader('Cache-Control','no-store');
         res.setHeader('Content-Type','application/json');
         try {
+          const budget = AbortSignal.timeout(4000);
           const result = await fetch('http://127.0.0.1:41828'+req.url,{
-            redirect:'error', credentials:'omit', signal:AbortSignal.timeout(4000),
+            redirect:'error', credentials:'omit', signal:budget,
           });
           if (result.status !== 200) throw new Error();
           const data = await readJson(result,16384);
           if (req.url === live && data.status !== 'live') throw new Error();
-          res.end(JSON.stringify(req.url === live ? {status:'live'} : projectSnapshot(data)));
+          const body = req.url === live ? {status:'live'} : projectSnapshot(data);
+          if (checkLoki && req.url === snapshot) body.loki = await checkLoki(body.checkedAt, budget);
+          res.end(JSON.stringify(body));
         } catch {
           res.writeHead(503).end('{}');
         }

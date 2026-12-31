@@ -229,7 +229,18 @@ The initial backend uses TypeScript and Node.js. The proposed HTTP framework is 
 
 ### Public surface
 
-Allow only the five [REST routes](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md). The snapshot is public. Keep readiness and internal systems private. Device polling and logout require distinct bearer handles.
+The [REST contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md) limits the custom domain to liveness and the public, read-only V2 snapshot. The original host also supports the legacy GitHub device flow and logout with their existing origin restrictions. Keep readiness and internal systems private.
+
+### Identity and notification boundaries
+
+| Path | Trust boundary |
+| --- | --- |
+| Public dashboard and foreground alerts | The browser reads V2 without a session. It keeps operational history in page memory, retains non-sensitive preferences separately and uses browser permission for local Pulse notifications. |
+| GitHub device flow | Fastify checks [separate opaque handles](MVP-01-SECURITY.md#github-identity-and-browser-session) for polling and logout. |
+| Isolated Web Push | The dispatcher identifies the application server to the push provider using [VAPID](NOTIFICATIONS.md#vapid-and-message-encryption). Device management remains private. |
+| Future private API | Authorised devices will access operational history held in PostgreSQL through the API. [ADR-013](DECISIONS.md#adr-013-jose-for-web-push-and-future-private-access) proposes criteria for choosing credentials. |
+
+The long-term public view is aggregate-only. Retain the existing V2 projection during the transition without adding public operational data.
 
 Do not publish:
 - PostgreSQL port 5432.
@@ -241,7 +252,7 @@ Do not publish:
 
 ### API
 
-The tunnel provides connectivity. Require authentication and per-operation authorisation before exposing any application data or actions.
+The tunnel provides connectivity. Require authentication and per-operation authorisation for private application data and actions.
 
 Required controls:
 - HTTPS from the browser to the public hostname.

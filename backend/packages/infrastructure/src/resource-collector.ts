@@ -10,11 +10,12 @@ const labelSet = (labels: Labels) => Object.entries(labels).map(([k,v]) => k+'='
 
 // A distinct sample at the right edge matters. An instant-vector timestamp
 // alone does not prove that the exporter is still being scraped.
-export function expression(labels: Labels, kind: string) {
+export function expression(labels: Labels, kind: string, sameScrape = false) {
   const windows = labels.job === 'windows';
   const sel = labelSet(labels);
   const up = 'up{'+sel+'}';
-  const fresh = (s: string) => '(time() - timestamp('+s+') < 45)';
+  const fresh = (s: string) => '(time() - timestamp('+s+') < 45)'+
+    (sameScrape && s !== up ? ' and (timestamp('+s+') == on ('+group+') group_left timestamp('+up+'))' : '');
   if (kind === 'up') return up+' and '+fresh(up);
   if (kind === 'pg_up') {
     // The exporter can answer while PostgreSQL is unreachable. Require a

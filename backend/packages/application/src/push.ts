@@ -1,5 +1,5 @@
 import {
-  pushEvents, type BrowserSubscription, type DeviceLabel, type DeliveryDetail,
+  pushEvents, pushIcons, type PushIcon, type BrowserSubscription, type DeviceLabel, type DeliveryDetail,
   type DeviceSummary, type PushDevice, type PushMessage, type PushType
 } from '@it-notifier/contracts';
 
@@ -26,6 +26,7 @@ export interface Delivery {
   subscription: BrowserSubscription;
   type: PushType;
   ttl: number;
+  icon?: PushIcon;
 }
 export interface DeliveryResult {
   outcome: 'accepted' | 'failed' | 'expired' | 'retry' | 'uncertain' | 'configuration' | 'cancelled';
@@ -40,10 +41,12 @@ export interface DeliveryQueue {
 export type PushSender = (delivery: Delivery, message: PushMessage) =>
   Promise<{ status: number; retryAfter: number }>;
 
-export function pushMessage(id: string, type: PushType): PushMessage {
+export function pushMessage(id: string, type: PushType, icon?: PushIcon): PushMessage {
   if (type !== 'test' && !pushEvents.includes(type)) throw new PushFailure(400);
+  const branded = icon && pushIcons.includes(icon) && type !== 'test';
   return {
-    version: 1, id, type, severity: type === 'incident.warning' ? 'WARNING' :
+    ...(branded ? {version: 2 as const, icon} : {version: 1 as const}),
+    id, type, severity: type === 'incident.warning' ? 'WARNING' :
       type === 'incident.critical' || type === 'incident.escalated' ? 'CRITICAL' : null
   };
 }
@@ -81,7 +84,7 @@ export function pushDispatcher(queue: DeliveryQueue, send: PushSender, report: (
           if (delivery?.type === 'test' && claim.attempt > 1) {
             result = { outcome: 'uncertain' };
           } else if (delivery) {
-            const message = pushMessage(claim.id, delivery.type);
+            const message = pushMessage(claim.id, delivery.type, delivery.icon);
             try {
               const { status, retryAfter } = await send(delivery, message);
               result = classifyDelivery(claim.attempt, status, retryAfter);

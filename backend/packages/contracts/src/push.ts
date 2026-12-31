@@ -18,12 +18,20 @@ export interface BrowserSubscription {
   endpoint: string;
   keys: { auth: string; p256dh: string };
 }
-export interface PushMessage {
-  version: 1;
+// A closed presentation code, never a URL, host, raw measurement or display string.
+export const pushIcons = [
+  'mysql', 'postgresql', 'sqlserver', 'mongodb', 'docker', 'grafana', 'prometheus', 'ubuntu', 'windows', 'wsl', 'hyperv',
+  'mysql-exporter','postgresql-exporter','mongodb-exporter','windows-exporter','node-exporter','grafana-api','prometheus-api',
+  'windows-cpu','windows-memory','windows-disk','windows-traffic-in','windows-traffic-out',
+  'wsl-cpu','wsl-memory','wsl-disk','wsl-traffic-in','wsl-traffic-out',
+  'hyperv-cpu','hyperv-memory','hyperv-disk','hyperv-disk-data','hyperv-traffic-in','hyperv-traffic-out',
+] as const;
+export type PushIcon = typeof pushIcons[number];
+export type PushMessage = ({ version: 1 } | { version: 2; icon: PushIcon }) & {
   id: string;
   type: PushType;
   severity: 'WARNING' | 'CRITICAL' | null;
-}
+};
 export interface DeliveryDetail {
   type: PushType;
   state: 'queued' | 'sending' | 'accepted' | 'cancelled' | 'failed';

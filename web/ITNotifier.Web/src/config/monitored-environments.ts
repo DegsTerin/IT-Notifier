@@ -2,6 +2,16 @@ import type { MonitoredEnvironmentDefinition } from '../types/monitoring';
 
 // Display aliases only. Keep the source inventory and Prometheus selectors unchanged.
 const windowsPlatform = 'Windows Server 2025';
+const nodeExporter = 'Prometheus Node Exporter';
+export const monitoringLabels = {
+  grafana: 'Grafana Server',
+  prometheus: 'Prometheus Server',
+  loki: 'Grafana Loki',
+  nodeExporter: `Ubuntu · ${nodeExporter}`,
+};
+export const lokiService = {
+  id: 'loki', name: monitoringLabels.loki, kind: 'api', brandIcon: 'loki', description: 'Centralised logging · Readiness',
+} as const;
 export const databaseLabels = {
   mysql: 'MySQL Community Server',
   postgresql: 'PostgreSQL',
@@ -12,6 +22,9 @@ export const databaseLabels = {
 // Older journals and the private feed also contain the original labels.
 export function displayLabel(value: string) {
   return value.replaceAll('Windows 11 - Notebook', windowsPlatform)
+    .replace(/\bLinux Exporter\b/g, monitoringLabels.nodeExporter)
+    .replace(/\bGrafana API\b/g, monitoringLabels.grafana)
+    .replace(/\bPrometheus API\b/g, monitoringLabels.prometheus)
     .replace(/\bMicrosoft SQL Server\b(?: 2025 Standard Developer Edition \(\d+(?:\.\d+){3}\)|(?! (?:\d|Standard|Exporter)))/g, databaseLabels['mssql-server'])
     .replace(/\bMySQL\b(?! (?:\d|Community|Exporter))/g, databaseLabels.mysql)
     .replace(/\bPostgreSQL\b(?! (?:\d|Exporter))/g, databaseLabels.postgresql)
@@ -27,13 +40,13 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     role: 'On-demand virtual machine',
     platformIcon: 'hyperv',
     system: 'Ubuntu Server 24.04.5',
-    systemDetail: 'Linux node · Linux Exporter',
+    systemDetail: `${nodeExporter} · Linux system metrics`,
     tag: 'HYPER-V / LINUX VM',
     tagTone: 'hyperv-tag',
     services: [
-      { id: 'node-exporter', name: 'Linux Exporter', kind: 'exporter', brandIcon: 'prometheus' },
+      { id: 'node-exporter', name: monitoringLabels.nodeExporter, description: 'Ubuntu system metrics', kind: 'exporter', brandIcon: 'ubuntu' },
       { id: 'mysql', name: databaseLabels.mysql, kind: 'database', brandIcon: 'mysql' },
-      { id: 'mysql-exporter', name: 'MySQL Exporter', kind: 'exporter', brandIcon: 'prometheus' },
+      { id: 'mysql-exporter', name: 'MySQL Exporter', kind: 'exporter', brandIcon: 'mysql' },
     ],
   },
   {
@@ -43,16 +56,17 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     role: 'Monitoring control plane',
     platformIcon: 'wsl',
     system: 'Ubuntu 24.04.5',
-    systemDetail: 'Prometheus · Grafana · Loki · Linux Exporter',
+    systemDetail: `${monitoringLabels.grafana} · ${monitoringLabels.prometheus} · ${nodeExporter}`,
+    logging: 'loki',
     tag: 'METRICS / ALERTING',
     tagTone: 'wsl-tag',
     services: [
-      { id: 'grafana-api', name: 'Grafana API', kind: 'api', brandIcon: 'grafana' },
+      { id: 'grafana-api', name: monitoringLabels.grafana, description: 'Dashboards and visualisation', kind: 'api', brandIcon: 'grafana' },
       // Keep the WSL2 exporter visible even before the backend reports its live state.
-      { id: 'node-exporter', name: 'Linux Exporter', kind: 'exporter', brandIcon: 'prometheus' },
+      { id: 'node-exporter', name: monitoringLabels.nodeExporter, description: 'Ubuntu system metrics', kind: 'exporter', brandIcon: 'ubuntu' },
       { id: 'postgresql', name: databaseLabels.postgresql, kind: 'database', brandIcon: 'postgresql' },
-      { id: 'postgresql-exporter', name: 'PostgreSQL Exporter', kind: 'exporter', brandIcon: 'prometheus' },
-      { id: 'prometheus-api', name: 'Prometheus API', kind: 'api', brandIcon: 'prometheus' },
+      { id: 'postgresql-exporter', name: 'PostgreSQL Exporter', kind: 'exporter', brandIcon: 'postgresql' },
+      { id: 'prometheus-api', name: monitoringLabels.prometheus, description: 'Metrics and monitoring', kind: 'api', brandIcon: 'prometheus' },
     ],
   },
   {
@@ -67,7 +81,7 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     tagTone: 'windows-tag',
     services: [
       { id: 'mssql-server', name: databaseLabels['mssql-server'], kind: 'database', brandIcon: 'sqlserver' },
-      { id: 'windows-exporter', name: 'Windows Exporter', kind: 'exporter', brandIcon: 'prometheus' },
+      { id: 'windows-exporter', name: 'Windows Exporter', kind: 'exporter', brandIcon: 'windows' },
     ],
   },
   {
@@ -81,8 +95,8 @@ export const MONITORED_ENVIRONMENTS: readonly MonitoredEnvironmentDefinition[] =
     tag: 'DOCKER ENGINE',
     tagTone: 'docker-tag',
     services: [
-      { id: 'docker-engine', name: 'Docker Engine Metrics', kind: 'exporter', brandIcon: 'prometheus' },
-      { id: 'mongodb-exporter', name: 'MongoDB Exporter', kind: 'exporter', brandIcon: 'prometheus' },
+      { id: 'docker-engine', name: 'Docker Engine Metrics', kind: 'exporter', brandIcon: 'docker' },
+      { id: 'mongodb-exporter', name: 'MongoDB Exporter', kind: 'exporter', brandIcon: 'mongodb' },
       { id: 'mongodb', name: databaseLabels.mongodb, kind: 'database', brandIcon: 'mongodb' },
     ],
   },

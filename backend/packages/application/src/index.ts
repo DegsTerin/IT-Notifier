@@ -12,3 +12,5 @@ export * from './expected-operating-state.js';
 export * from './collection-evidence.js';
 export * from './source-coverage.js';
 export * from './evaluation-window.js';
+export * from './private-notifications.js';
+export * from './alert-coverage.js';

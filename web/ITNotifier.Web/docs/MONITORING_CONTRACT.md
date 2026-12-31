@@ -63,6 +63,10 @@ The public PWA keeps up to 100 changes and 20 collection cycles in memory for th
 
 The [local preview](../README.md#live-status-preview) at the exact origin `http://127.0.0.1:4175` may persist this bounded journal and up to 100 notice references. Its two same-origin GETs return public data only. This development exception never applies to private incident or device records.
 
+The separate [Loki preview](../README.md#grafana-loki-readiness) at `http://127.0.0.1:4176` keeps history in memory. Its server validates V2 before appending a local `loki` observation alongside the projection. The browser validates V2 independently and only this exact origin can use the extra observation. The public catalogue, service counts, edge routes and persistent inventory remain unchanged.
+
+The probe uses a fixed loopback GET to port 3100 at `/ready`. It shares one result per cycle and accepts a plain-text `ready` response with HTTP 200 as UP. HTTP 503 or a refused connection to the local listener means DOWN. Timeouts, other failures, unexpected payloads and mismatched or expired evidence yield UNKNOWN. A 45-second freshness limit applies. Unknown evidence cannot open or resolve a service incident. The preview returns only the cycle time, observation time and status for Loki.
+
 Public pages never read, write or synchronise an operational journal through browser storage. Only non-sensitive preferences persist. The service worker caches static assets. Monitoring requests use `no-store`. There is no public history or log endpoint.
 
 **[PENDING]** Retain the existing V2 projection during the transition to an aggregate-only public view. Keep snapshot interpretation separate from storage. Future persistent operational history will come from PostgreSQL through the private API for authorised devices.

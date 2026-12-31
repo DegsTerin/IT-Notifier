@@ -39,4 +39,8 @@ Fastify checks the authenticated user ID and discards the provider token. If `GI
 
 The current dashboard reads a public projection without login. Treat the four environment labels, service names, states and timestamps as public information. Do not include private addresses or diagnostics. The separate device flow issues an opaque bearer session. It expires absolutely after 30 minutes. Logout invalidates it at the API. If logout cannot reach the API, the server session remains valid until expiry or process restart. All sessions and outstanding device transactions are in process memory. Use one API instance. No cookies, browser persistence, URL tokens or authenticated response caching are used.
 
+The [device flow](../backend/apps/api/src/device-flow.ts) generates independent random handles for polling and logout. `Bearer` describes how the client presents a handle. Fastify looks it up in the corresponding in-memory collection. These handles carry no JWT claims.
+
+Keep [VAPID](NOTIFICATIONS.md#vapid-and-message-encryption) credentials confined to their delivery role. A push subscription, permission to display notifications or a VAPID signature confers no right to read private history or manage a device. Any future API signing keys must be independent of the VAPID key pair and subscription storage keys.
+
 Cloudflare is the only public CORS writer. The Pages origin is shared with other projects on that host. CORS does not establish identity. Restrict scripts and protect the origin from untrusted content. Do not log request headers, authentication bodies, device codes, private responses or credentials. See [the edge policy](CLOUDFLARE-TUNNEL.md) and [the REST contract](../web/ITNotifier.Web/docs/MONITORING_CONTRACT.md).

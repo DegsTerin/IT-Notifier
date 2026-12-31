@@ -1,6 +1,7 @@
 import { isStatusPreview } from './services/monitoring-client';
 import { activeEvidence, byPriority, isUnconfirmed, TriageRow } from './TriageRow';
 import { Icon } from './Icon';
+import { CheckIcon } from './CheckIcon';
 import { displayLabel } from './config/monitored-environments';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { privateFeed, type Check, type Entry, type Feed, type useIncidents } from './services/use-incidents';
@@ -17,7 +18,7 @@ function ActivityRow({ row, lastKnown }: { row: Entry; lastKnown: boolean }) {
   const at = new Date(row.at);
   const today = at.toDateString() === new Date().toDateString();
   return <li className="activity-row">
-    <span className={`event-symbol ${tone}`}><Icon name={icon} size={20} /></span>
+    <span className={`event-symbol ${tone}`}><CheckIcon row={row} fallback={<Icon name={icon} size={20} />} /></span>
     <div><strong>{displayLabel(row.name)}</strong><span>{displayLabel(row.host)}
       {lastKnown && <><br />Awaiting fresh evidence.</>}
     </span></div>
@@ -32,7 +33,7 @@ function ActivityRow({ row, lastKnown }: { row: Entry; lastKnown: boolean }) {
 function Row({row, lastKnown=false}:{row:Entry|Check; lastKnown?:boolean}) {
   const tone = lastKnown ? 'unknown' : tones[row.status] ?? 'unknown';
   return <li>
-    <div><strong>{displayLabel(row.name)}</strong><span>{displayLabel(row.host)}</span>
+    <div><strong className="check-name"><CheckIcon row={row} />{displayLabel(row.name)}</strong><span>{displayLabel(row.host)}</span>
       {lastKnown ? <small>Awaiting fresh evidence. Current status unknown.</small> : row.detail && <small>{row.detail}</small>}</div>
     <div><span className={'status-badge '+tone}>{lastKnown && 'Last '}{row.status}</span>
       {'at' in row && <time dateTime={new Date(row.at).toISOString()}>{date(row.at)}</time>}
