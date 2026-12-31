@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IT-Notifier · App icon studies</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#f6f8fb;color:#10283b;font:15px 'Segoe UI',sans-serif;--paper:#fff;--line:#d8e1ea;--muted:#50667b;--accent:#006c81;--radius:23%}
+body.dark {background:#07131f;color:#f8fafc;--paper:#142939;--line:#294156;--muted:#afc4d6;--accent:#22d3ee;color-scheme:dark}
+main {width:min(1216px,94%);margin:auto;padding:28px 0}
+header,footer,.controls,.choices,.palette,.samples,.sizes,.task,.bar,.tab,.screen,.apps,.status {display:flex;align-items:center}
+header,footer,.status {justify-content:space-between}
+header,footer {gap:16px;flex-wrap:wrap}
+h1,h2,p {margin:0}
+h1 {font-size:29px;letter-spacing:-1.1px;font-weight:650}
+h1 span {font-weight:400;color:var(--muted);letter-spacing:-.8px}
+h1 span:before {content:"/";opacity:.5;padding:0 15px}
+.controls {gap:16px;flex-wrap:wrap}
+.choices {border:1px solid var(--line);padding:3px;border-radius:10px;background:var(--paper)}
+button {font:600 13px 'Segoe UI',sans-serif;color:var(--muted);background:none;border:0;border-radius:7px;padding:7px 12px;cursor:pointer}
+button[aria-pressed=true] {background:#10283b;color:white}
+.dark button[aria-pressed=true] {background:#22d3ee;color:#0a1929}
+#zone {padding:10px 12px}
+button:hover {text-decoration:underline}
+.board {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:25px 0 20px}
+article {min-width:0;text-align:center}
+figure {margin:0;background:var(--paper);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.hero {padding:30px 0 23px}
+.hero img {width:166px;display:block;margin:auto;outline:1px solid #8da8c035;outline-offset:-1px}
+.preview {position:relative;width:166px;margin:auto}
+.show-zone .preview:after {content:"";position:absolute;inset:10%;border-radius:50%;outline:1px dashed #f8fafc;pointer-events:none}
+.cut {border-radius:var(--radius)}
+h2 {font-size:26px;letter-spacing:-.8px;margin:15px 0 4px;font-weight:650}
+h2 small,.label {font:600 12px Consolas,monospace;letter-spacing:1px;color:var(--accent)}
+h2 small {margin-right:9px;vertical-align:middle;font-size:14px}
+p,footer {color:var(--muted);font-size:14px}
+.samples {justify-content:space-evenly;border-top:1px solid var(--line);height:70px}
+.sizes {gap:8px;font:12px Consolas,monospace;color:var(--muted)}
+.label {text-align:left;text-transform:uppercase;margin:19px 0 8px}
+.screen {flex-direction:column;border-radius:24px 24px 9px 9px;border:4px solid #192435;border-bottom:0;color:white;padding:0 18px 14px}
+.ios {background:radial-gradient(ellipse 90% 180% at -12% 140%,#61cbf8 0%,#2987d4 55%,transparent 56%),
+  radial-gradient(ellipse 72% 168% at 15% -42%,#3b4694 32%,#8888e5 72%,#c4bfff 76%,transparent 77%),
+  linear-gradient(136deg,#a796e6,#464b9c 57%,#142552)}
+.android {background:radial-gradient(ellipse 69% 120% at 103% 115%,#78cecb,#398e96 72%,transparent 73%),
+  radial-gradient(ellipse 76% 210% at 6% -43%,#5da89e,#296f78 66%,transparent 67%),linear-gradient(110deg,#0d394e,#235869)}
+.status {height:32px;position:relative;width:100%;font:600 12px 'Segoe UI',sans-serif;padding:0 4px}
+.status:after {content:"";position:absolute;left:50%;transform:translateX(-50%);width:75px;height:20px;border-radius:20px;background:#06090e}
+.android .status:after {width:11px;height:11px}
+.apps {justify-content:space-around;width:100%;margin-top:6px}
+.apps span {width:30%;font:500 12px 'Segoe UI',sans-serif;text-shadow:0 1px 4px #071425c9}
+.apps img,.apps svg {width:58px;height:58px;display:block;margin:0 auto 5px;border-radius:23%;box-shadow:0 2px 5px #0a192927}
+.android .apps :is(svg,img) {border-radius:50%;width:52px;height:52px}
+.task,.bar {justify-content:center;height:58px;background:linear-gradient(110deg,#dae7fa,#dfe4f8 45%,#cdf2fb);border-radius:9px;gap:20px}
+.task img {border-radius:20%}
+.task .active {position:relative;padding:6px;background:#ffffff99;border-radius:6px;display:flex}
+.active:after {content:"";position:absolute;bottom:0;left:13px;width:18px;height:3px;border-radius:2px;background:#0576bc}
+.dark .task {background:linear-gradient(110deg,#263647,#182637)}
+.dark .active {background:#ffffff23}
+.bar {height:50px;background:#dfe6ef;align-items:end;gap:12px;border-bottom:6px solid white}
+.dark .bar {background:#1c2532;border-bottom-color:#374353}
+.tab {width:69%;height:35px;padding:0 14px;gap:10px;border-radius:11px 11px 0 0;background:white;font-size:13px}
+.dark .tab {background:#374353}
+.tab span {margin-left:auto;font-size:17px}
+.bar b {font-weight:400;font-size:20px;line-height:35px}
+.palette {gap:15px;flex-wrap:wrap;font:12px Consolas,monospace}
+.palette i {display:inline-block;height:15px;width:15px;border-radius:4px;vertical-align:middle;margin-right:5px;border:1px solid #708ca540}
+footer {padding-top:17px;border-top:1px solid var(--line);font-size:13px}
+@media(max-width:960px) {
+ .board {gap:12px}
+ .screen {padding-inline:4px}
+ .task {gap:12px}
+ .samples {height:64px}
+ .sizes {gap:3px;font-size:11px}
+ p {font-size:13px;padding:0 10px}
+}
+@media(max-width:780px) {
+ main {width:min(94%,440px);padding:18px 0}
+ h1 {font-size:23px}
+ .controls {gap:6px}
+ button {padding:7px}
+ .board {grid-template-columns:1fr;gap:32px}
+ .palette {gap:7px}
+ .hero {padding-top:20px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>IT-Notifier<span>App icon studies</span></h1>
+    <div class="controls">
+      <div class="choices" role="group" aria-label="Preview mask">
+        <button data-radius="23%" aria-pressed="true">Rounded</button>
+        <button data-radius="50%" aria-pressed="false">Circle</button>
+        <button data-radius="0%" aria-pressed="false">Square</button>
+      </div>
+      <button class="choices" id="zone" aria-pressed="false" title="Show the central 80% diameter on the large icons">Safe zone</button>
+      <div class="choices" role="group" aria-label="Appearance">
+        <button data-theme="light" aria-pressed="true">Light</button>
+        <button data-theme="dark" aria-pressed="false">Dark</button>
+      </div>
+    </div>
+  </header>
+  <div class="board"></div>
+  <footer>
+    <div class="palette"></div>
+    <span>Design proposals · Simulated device views · Sizes in CSS pixels</span>
+  </footer>
+</main>
+<script>
+const concepts = [
+  ['Pulse', 'An activity trace forms the rim of a bell.'],
+  ['Sentinel', 'Two server bays form a solid bell.'],
+  ['Signal', 'A telemetry line draws the initial N.']
+];
+const statusIcons = `<svg width="57" height="12" viewBox="0 0 57 12" fill="white" aria-hidden="true">
+  <path d="M0 11V8h3v3zm4 0V6h3v5zm4 0V4h3v7zm4 0V1h3v10zM19 4q7-6 14 0l-1.5 1.5q-5.5-4.5-11 0zm3 3q4-4 8 0l-1.5 1.5q-2.5-2-5 0zm2.5 2.5q1.5-1.5 3 0L26 11z"/>
+  <rect x="37" y="2" rx="2" width="17" height="8" stroke="white" fill="none"/>
+  <path d="M39 4h13v4H39zm16 0h1v4h-1z"/></svg>`;
+const glyph = (art, size=26) => `<svg width="${size}" height="${size}" viewBox="0 0 60 60" aria-hidden="true">${art}</svg>`;
+const clock = glyph('<rect width="60" height="60" fill="#f8fafc"/><circle cx="30" cy="30" r="23" fill="#263c58"/><path d="M30 15v15l10 6" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round"/>');
+const notes = glyph('<rect width="60" height="60" fill="#f8fafc"/><path fill="#f1d28d" d="M0 0h60v16H0z"/><path stroke="#b1becb" stroke-width="2" d="M10 26h40M10 35h40M10 44h25"/>');
+const files = glyph('<rect width="60" height="60" fill="#eaf1ff"/><path fill="#518be4" d="M9 15h17l5 5h20v25H9Z"/><rect x="9" y="24" width="42" height="22" rx="3" fill="#80b9ff"/>');
+const camera = glyph('<rect width="60" height="60" fill="#dfe8ed"/><path fill="#46586b" d="M8 20h12l4-6h12l4 6h12v26H8Z"/><circle cx="30" cy="32" r="9" fill="#172b42" stroke="#ebf1fa" stroke-width="3"/>');
+const start = glyph('<path fill="#118bea" d="M3 3h25v25H3zm29 0h25v25H32zM3 32h25v25H3zm29 0h25v25H32z"/>');
+const search = glyph('<g stroke="currentColor" stroke-width="5" fill="none"><circle cx="25" cy="25" r="18"/><path d="M38 38l15 15"/></g>');
+const folder = glyph('<path fill="#e39b29" d="M1 8h23l6 6h29v38H1Z"/><rect x="1" y="20" width="58" height="32" rx="4" fill="#ffd266"/>');
+const terminal = glyph('<rect y="6" width="60" height="48" rx="6" fill="#22354d"/><path stroke="white" stroke-width="4" fill="none" d="M10 20l10 10-10 10m15 0h16"/>');
+function home(os, icon) {
+  const ios = os === 'ios';
+  return `<div class="screen ${os}">
+    <div class="status">${ios ? '9:41' : '10:08'}${statusIcons}</div>
+    <div class="apps">
+      <span>${ios ? clock+'Clock' : files+'Files'}</span>
+      <span>${icon}IT-Notifier</span>
+      <span>${ios ? notes+'Notes' : camera+'Camera'}</span>
+    </div>
+  </div>`;
+}
+document.querySelector('.board').innerHTML = concepts.map(([name, detail], i) => {
+  const icon = (size, mask='') => `<img src="./${name.toLowerCase()}.svg" width="${size}" height="${size}" class="${mask}" alt="${size === 166 ? name : ''}">`;
+  return `<article>
+    <figure>
+      <div class="hero"><div class="preview">${icon(166, 'cut')}</div>
+        <h2><small>0${i+1}</small>${name}</h2><p>${detail}</p>
+      </div>
+      <div class="samples">${[16,24,32,48].map(size => `<div class="sizes">${icon(size,'cut')}${size}</div>`).join('')}</div>
+    </figure>
+    <div class="label">iPhone · Home Screen</div>${home('ios',icon(58))}
+    <div class="label">Android · Home screen</div>${home('android',icon(52))}
+    <div class="label">Windows · Taskbar</div>
+    <div class="task">${start}${search}<div class="active">${icon(32)}</div>${folder}${terminal}</div>
+    <div class="label">Browser · Tab</div>
+    <div class="bar"><div class="tab">${icon(16,'cut')}IT-Notifier<span>×</span></div><b>+</b></div>
+  </article>`;
+}).join('');
+document.querySelector('.palette').innerHTML = ['#10283B','#0A1929','#22D3EE','#F8FAFC']
+  .map(colour => `<span><i style="background:${colour}"></i>${colour}</span>`).join('');
+const zone = document.querySelector('#zone');
+zone.onclick = () => zone.setAttribute('aria-pressed', document.body.classList.toggle('show-zone'));
+for (const button of document.querySelectorAll('.choices button')) {
+  button.onclick = () => {
+    for (const choice of button.parentElement.children) choice.setAttribute('aria-pressed', choice === button);
+    if (button.dataset.radius) document.body.style.setProperty('--radius',button.dataset.radius);
+    if (button.dataset.theme) document.body.classList.toggle('dark',button.dataset.theme === 'dark');
+  };
+}
+</script>
+</body>
+</html>
