@@ -1,6 +1,6 @@
 /* The same dashboard structure with numeric totals and denser host cards. */
 [data-layout=classic] { --gap: 14px; --inset: 15px }
-[data-layout=classic] :is(.metric-card,.environment-card,.detail-panel) {
+[data-layout=classic] :is(.toolbar-inner,.metric-card,.environment-card,.detail-panel) {
   border-radius: 6px;
   box-shadow: none;
 }

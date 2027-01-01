@@ -109,7 +109,7 @@ button { border: none; background: none; padding: 0 }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
 svg,img { flex: none; display: block }
 .application-shell { min-height: 100vh; display: flex; flex-direction: column }
-.toolbar-inner,.main-content,.application-footer {
+.application-toolbar,.main-content,.application-footer {
   margin-inline: auto;
   width: min(100%,var(--content));
   padding-inline: var(--gutter);
@@ -149,13 +149,13 @@ svg,img { flex: none; display: block }
 }
 
 /* Navigation */
-.application-toolbar { background: var(--canvas) }
+.application-toolbar { padding-top: var(--gap); background: var(--canvas) }
 .application-toolbar :focus-visible { outline-offset: -2px }
 .toolbar-inner,.navigation,.toolbar-brand,.toolbar-controls,.navigation-button,.api-liveness {
   display: flex;
   align-items: center;
 }
-.toolbar-inner { justify-content: space-between; min-height: 68px; gap: 12px }
+.toolbar-inner { justify-content: space-between; min-height: 68px; gap: 12px; padding-inline: var(--inset) }
 .toolbar-brand { color: inherit; text-decoration: none; gap: 9px; letter-spacing: -.045em; font-size: 24px; white-space: nowrap }
 .toolbar-brand img { width: 42px; height: 42px; border-radius: 23% }
 .navigation { gap: clamp(10px, 2vw, 38px); align-self: stretch; align-items: stretch }
@@ -171,12 +171,13 @@ svg,img { flex: none; display: block }
   border-radius: 4px;
 }
 .navigation-count { padding: 2px 6px; border-radius: 7px; background: var(--critical-bg); color: var(--critical); font-weight: 700; font-size: 12px }
-.toolbar-controls { gap: 4px }
-.menu-toggle,.toolbar-icon-button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 9px; flex: none }
-.menu-toggle { display: none }
-@media (min-width:641px) {
-  .menu-toggle,.toolbar-icon-button { box-shadow: inset 0 0 0 1px var(--border-strong) }
+.toolbar-controls { gap: 8px }
+.menu-toggle,.toolbar-icon-button {
+  display: grid; place-items: center; flex: none;
+  width: 44px; height: 44px; border-radius: 9px;
+  border: 1px solid var(--border-strong);
 }
+.menu-toggle { display: none }
 .refresh-button { color: var(--accent) }
 @media (hover:hover) {
   .menu-toggle:hover,.toolbar-icon-button:hover { background: var(--selection); color: var(--selection-text) }
@@ -214,7 +215,7 @@ time,.metric-value,.service-summary { font-variant-numeric: tabular-nums }
   gap: var(--gap);
   grid-template-columns: repeat(4,minmax(0,1fr));
 }
-.metric-card,.environment-card,.detail-panel {
+.toolbar-inner,.metric-card,.environment-card,.detail-panel {
   min-width: 0;
   border-radius: 12px;
   border: 1px solid var(--border);
@@ -454,8 +455,8 @@ time,.metric-value,.service-summary { font-variant-numeric: tabular-nums }
   .section-heading h2 { gap: 7px }
   .section-heading h2 span { font-size: 12px; padding: 3px 7px }
   .degraded-count { display: block }
-  .toolbar-inner { gap: 0; padding: 6px; min-height: 56px }
-  .toolbar-controls { gap: 2px }
+  .toolbar-inner { gap: 0 8px; padding: 8px }
+  .toolbar-controls { gap: 6px }
   .toolbar-brand { font-size: 17px; gap: 4px }
   .toolbar-brand img { width: 30px; height: 30px }
   .api-liveness { font-size: 11px; padding-inline: 6px; margin: 0; gap: 5px; max-width: 96px; line-height: 1.2 }
@@ -489,15 +490,31 @@ time,.metric-value,.service-summary { font-variant-numeric: tabular-nums }
   .prometheus-checked { padding-left: 9px }
   .prometheus-checked svg { display: none }
 
-  .api-liveness { max-width: 83px; padding-inline: 5px }
+  .toolbar-inner { gap: 0 6px; padding: 7px }
+  .toolbar-controls { gap: 5px }
+  .api-liveness { font-size: 10px; padding-inline: 4px; gap: 3px }
+  .api-liveness[data-state=Unconfigured]::before { display: none }
   .service-name { gap: 8px }
   .service-status-row { font-size: 13px }
   .event-symbol { width: 30px; height: 30px }
 }
-@media (max-width:365px) {
+@media (max-width:384px) {
+  .toolbar-inner { gap: 0 4px; padding: 6px }
+  .toolbar-controls { gap: 4px }
   .toolbar-brand { font-size: 15px }
   .toolbar-brand img { width: 24px; height: 24px }
-  .api-liveness { font-size: 10px; max-width: 78px; padding-inline: 3px; gap: 3px }
+}
+/* Stack the status below the brand without shrinking the touch targets. */
+@media (max-width:359px) {
+  .toolbar-inner { grid-template-columns: auto 1fr auto auto; row-gap: 3px }
+  .toolbar-controls { display: contents }
+  .navigation { grid-row: 3 }
+  .menu-toggle,.toolbar-icon-button { grid-row: 1 / 3 }
+  .toolbar-brand,.api-liveness { grid-column: 2; justify-self: start }
+  .toolbar-brand { grid-row: 1 }
+  .api-liveness { grid-row: 2; min-height: 20px; max-width: 100%; padding: 2px 6px; gap: 4px }
+}
+@media (max-width:365px) {
   .metric-card { padding: 9px }
   .metric-ring { width: 39px }
   .prometheus-status { font-size: 11px }

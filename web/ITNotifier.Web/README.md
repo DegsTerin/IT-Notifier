@@ -30,7 +30,7 @@ In Focus, expand an alert or check to inspect its evidence and up to three chang
 
 Use **All services**, **Down or degraded** and **Unknown** to filter the Focus environment cards. The totals at the top, alert lists and per-host availability counts still cover their full inventories. The filter resets when you leave the overview.
 
-All three layouts use the same monitoring data, palette and Pulse icon. The toolbar shares the page background. The PWA requests the same colour for the window in Light, Dark and Follow Windows modes. The manifest uses the light background at launch.
+All three layouts use the same monitoring data, palette and Pulse icon. The toolbar sits in a card aligned with the indicators. The menu, appearance and refresh buttons have individual outlines and 44 px touch targets. Below 360 px the API status sits under the product name. The PWA requests the page background colour for the window in Light, Dark and Follow Windows modes. The manifest uses the light background at launch.
 
 Direct coverage describes the monitoring method and can overlap any status. A missing snapshot displays a dash. Select **View alerts** or **View history** for details, dates and search.
 
