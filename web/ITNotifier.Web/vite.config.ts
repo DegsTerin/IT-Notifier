@@ -25,8 +25,8 @@ export default defineConfig(({ command, isPreview }) => ({
           { platform: 'webapp', url: './manifest.webmanifest', id: 'https://it-notifier.degsterin.com/' },
           { platform: 'webapp', url: './manifest.webmanifest', id: 'https://degsterin.github.io/IT-Notifier/' },
         ],
-        background_color: '#10283b',
-        theme_color: '#10283b',
+        background_color: '#F4F7FA',
+        theme_color: '#F4F7FA',
         icons: [
           {
             src: './pwa-192x192.png',

@@ -75,6 +75,7 @@ The PWA must preserve the existing user workflows where supported by web platfor
 - Last-known state preservation when a source is unavailable.
 - Existing Grafana dashboard links.
 - Equivalent theme and notification preferences where supported by the PWA.
+- Keep the shared toolbar on the same background as the page. Request that colour for the PWA window whenever the selected theme or the system appearance changes.
 
 Do not claim native Windows tray, hide-to-tray or arbitrary background audio parity. These were WPF capabilities and are not requirements for the PWA-only product.
 

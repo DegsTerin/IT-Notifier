@@ -13,8 +13,6 @@
   --canvas: #F4F7FA;
   --surface: #FFFFFF;
   --surface-subtle: #F8FAFC;
-  --chrome: #10283B;
-  --chrome-border: #3B586C;
   --text: #17202A;
   --secondary: #526273;
   --muted: #6F818E;
@@ -50,8 +48,6 @@
   --canvas: #0B1218;
   --surface: #111C24;
   --surface-subtle: #17242E;
-  --chrome: #0E1B25;
-  --chrome-border: #3B586C;
   --text: #F2F6F8;
   --secondary: #B8C5CF;
   --muted: #94A6B2;
@@ -81,8 +77,6 @@
     --canvas: #0B1218;
     --surface: #111C24;
     --surface-subtle: #17242E;
-    --chrome: #0E1B25;
-    --chrome-border: #3B586C;
     --text: #F2F6F8;
     --secondary: #B8C5CF;
     --muted: #94A6B2;
@@ -155,8 +149,8 @@ svg,img { flex: none; display: block }
 }
 
 /* Navigation */
-.application-toolbar { color: #F4F7FA; background: var(--chrome); box-shadow: inset 0 -1px var(--chrome-border) }
-.application-toolbar :focus-visible { outline-color: #A7D8FF; outline-offset: -2px }
+.application-toolbar { background: var(--canvas) }
+.application-toolbar :focus-visible { outline-offset: -2px }
 .toolbar-inner,.navigation,.toolbar-brand,.toolbar-controls,.navigation-button,.api-liveness {
   display: flex;
   align-items: center;
@@ -165,14 +159,14 @@ svg,img { flex: none; display: block }
 .toolbar-brand { color: inherit; text-decoration: none; gap: 9px; letter-spacing: -.045em; font-size: 24px; white-space: nowrap }
 .toolbar-brand img { width: 42px; height: 42px; border-radius: 23% }
 .navigation { gap: clamp(10px, 2vw, 38px); align-self: stretch; align-items: stretch }
-.navigation-button { font-size: 15px; gap: 8px; font-weight: 520; padding-inline: 4px; white-space: nowrap; position: relative; color: #C7D3DC }
-.navigation-button:hover,.navigation-button[aria-current] { color: #F4F7FA }
+.navigation-button { font-size: 15px; gap: 8px; font-weight: 520; padding-inline: 4px; white-space: nowrap; position: relative; color: var(--secondary) }
+.navigation-button:hover,.navigation-button[aria-current] { color: var(--accent) }
 .navigation-button[aria-current] { font-weight: 700 }
 .navigation-button[aria-current]::after {
   content: "";
   position: absolute;
   inset: auto 3px 8px;
-  background: #9BD4F5;
+  background: currentColor;
   height: 3px;
   border-radius: 4px;
 }
@@ -180,10 +174,13 @@ svg,img { flex: none; display: block }
 .toolbar-controls { gap: 4px }
 .menu-toggle,.toolbar-icon-button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 9px; flex: none }
 .menu-toggle { display: none }
-.menu-toggle,.toolbar-icon-button { background: #18384F; box-shadow: inset 0 0 0 1px #58707D }
-.menu-toggle:hover,.toolbar-icon-button:hover,.navigation-button:hover { background: #244B66 }
-.refresh-button { background: #0B5CAD; box-shadow: none }
-.refresh-button:hover { background: #2677C2 }
+@media (min-width:641px) {
+  .menu-toggle,.toolbar-icon-button { box-shadow: inset 0 0 0 1px var(--border-strong) }
+}
+.refresh-button { color: var(--accent) }
+@media (hover:hover) {
+  .menu-toggle:hover,.toolbar-icon-button:hover { background: var(--selection); color: var(--selection-text) }
+}
 .api-liveness {
   font-weight: 550; font-size: 13px; gap: 6px; min-height: 26px;
   padding: 4px 10px; margin-right: 8px; border-radius: 16px;
@@ -418,10 +415,10 @@ time,.metric-value,.service-summary { font-variant-numeric: tabular-nums }
 @media (max-width:1179px) {
   .toolbar-inner { display: grid; grid-template-columns: auto 1fr auto; min-height: 62px; gap: 0 8px; padding-block: 8px }
   .menu-toggle { display: grid }
-  .navigation { display: none; grid-column: 1/-1; grid-row: 2; margin-top: 8px; gap: 2px; border-top: 1px solid var(--chrome-border); padding-top: 6px }
+  .navigation { display: none; grid-column: 1/-1; grid-row: 2; margin-top: 8px; gap: 2px; border-top: 1px solid var(--border); padding-top: 6px }
   .navigation[data-open=true] { display: grid }
   .navigation-button { min-height: 44px; padding-inline: 13px; border-radius: 7px; gap: 10px; font-size: 14px }
-  .navigation-button[aria-current] { background: #18384F }
+  .navigation-button[aria-current] { background: var(--selection) }
   .navigation-button[aria-current]::after { inset: 10px auto 10px 0; width: 3px; height: auto }
   .environment-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .metric-icon { display: none }
