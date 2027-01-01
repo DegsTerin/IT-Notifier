@@ -80,10 +80,15 @@ async function inspectPage(page) {
     };
 
     const toolbar = document.querySelector('.application-toolbar');
+    const toolbarCard = toolbar?.querySelector('.toolbar-inner');
+    const toolbarBounds = toolbarCard?.getBoundingClientRect();
+    const cardStyle = toolbarCard && getComputedStyle(toolbarCard);
+    const controls = toolbarCard?.querySelectorAll('.menu-toggle, .toolbar-icon-button');
     const menuToggle = document.querySelector('.menu-toggle');
     const main = document.querySelector('.main-content');
     const nav = document.querySelector('.navigation');
     const metrics = document.querySelector('.metrics-grid');
+    const metricsBounds = metrics?.getBoundingClientRect();
     const environmentCards = [...document.querySelectorAll('.environment-card')].map(card => {
       const ubuntuImage = card.querySelector('.platform-symbol.ubuntu-symbol img');
       const ubuntuSurface = ubuntuImage?.closest('.platform-symbol');
@@ -372,6 +377,17 @@ async function inspectPage(page) {
         width: Math.round(main.getBoundingClientRect().width),
       } : null,
       toolbar: toolbar ? {
+        cardVisible: cardStyle && cardStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+          parseFloat(cardStyle.borderTopWidth) > 0 && parseFloat(cardStyle.borderRadius) > 0,
+        aligned: !metricsBounds || (toolbarBounds &&
+          Math.abs(toolbarBounds.left - metricsBounds.left) < 1 &&
+          Math.abs(toolbarBounds.right - metricsBounds.right) < 1),
+        outlinedControls: controls?.length === 3 && [...controls].every(button => {
+          const box = button.getBoundingClientRect();
+          return !box.width || (box.width >= 44 && box.height >= 44 &&
+            box.left > toolbarBounds.left && box.right < toolbarBounds.right &&
+            parseFloat(getComputedStyle(button).borderTopWidth) > 0);
+        }),
         background: getComputedStyle(toolbar).backgroundColor,
         pageBackground: getComputedStyle(document.documentElement).backgroundColor,
         canvas: getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim(),
@@ -469,7 +485,11 @@ function assertCase(profile, metrics) {
   add(!metrics.document.horizontalOverflow, `page must not overflow horizontally (scrollWidth=${metrics.document.scrollWidth}, clientWidth=${metrics.document.clientWidth})`);
 
   add(metrics.toolbar && metrics.toolbar.background === metrics.toolbar.pageBackground,
-    'the toolbar and page must share the same background');
+    'the area around the toolbar card must match the page');
+  add(metrics.toolbar?.cardVisible && metrics.toolbar.aligned,
+    'the rounded toolbar card must align with the overview indicators');
+  add(metrics.toolbar?.outlinedControls,
+    'outlined toolbar buttons must fit inside the card with 44px touch targets');
   add(metrics.toolbar && metrics.toolbar.themeColour === metrics.toolbar.canvas,
     'the PWA theme colour must follow the current canvas');
   add(metrics.menuToggle !== null, 'hamburger navigation button must be present');
@@ -508,12 +528,11 @@ function assertCase(profile, metrics) {
         `${environmentId} must expose every configured service slot`);
       add(environment?.services.every(service => service.compact),
         `${environmentId} service rows must show only the service name and status`);
-      // Network idle can occur after a successful poll. A conclusive badge
-      // needs a direct observation, while placeholders must remain unknown.
+      // Both V2 profiles are valid. Use current direct evidence for all services,
+      // including databases that were indirect in the earlier profile.
       add(environment?.services.every(service =>
         service.status === 'UNKNOWN' ||
-        (service.hasObservation && !['mysql', 'mongodb', 'mssql-server'].includes(service.id) &&
-          ['UP', 'DOWN', 'DEGRADED'].includes(service.status))),
+        (service.hasObservation && ['UP', 'DOWN', 'DEGRADED'].includes(service.status))),
         `${environmentId} must show UNKNOWN for placeholders and indirect checks`);
       const serviceNames = environment?.services.map(service => service.name) ?? [];
       const sortedServiceNames = [...serviceNames].sort((left, right) =>
