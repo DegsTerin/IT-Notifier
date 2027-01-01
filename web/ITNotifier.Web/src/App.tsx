@@ -7,7 +7,7 @@ import { readPreference, savePreference } from './services/preferences';
 import { isStatusPreview } from './services/monitoring-client';
 import { NotificationSettings } from './NotificationSettings';
 import { useMonitoring } from './services/use-monitoring';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { useApiLiveness } from './services/use-api-liveness';
 import { buildEnvironmentCards, statusTone } from './services/monitoring-adapter';
 import type { EnvironmentCardModel, EnvironmentCardService } from './types/monitoring';
@@ -176,8 +176,23 @@ export default function App() {
     left.platform.localeCompare(right.platform, 'en-GB', { sensitivity: 'base' }),
   );
 
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) return;
+
+    const syncColour = () => {
+      meta.content = getComputedStyle(root).getPropertyValue('--canvas').trim();
+    };
+    syncColour();
+    if (theme !== 'system') return;
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    media?.addEventListener('change', syncColour);
+    return () => media?.removeEventListener('change', syncColour);
+  }, [theme]);
+
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
     savePreference('it-notifier-theme', theme);
   }, [theme]);
 

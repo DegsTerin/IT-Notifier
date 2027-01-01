@@ -20,6 +20,7 @@ const profiles = [
   {
     id: 'iphone-se-webkit',
     engine: webkit,
+    colorScheme: 'dark',
     viewport: { width: 375, height: 667 },
     screen: { width: 375, height: 667 },
     deviceScaleFactor: 2,
@@ -30,6 +31,7 @@ const profiles = [
   {
     id: 'pixel-7-chromium',
     engine: chromium,
+    colorScheme: 'dark',
     viewport: { width: 412, height: 915 },
     screen: { width: 412, height: 915 },
     deviceScaleFactor: 2.625,
@@ -370,6 +372,10 @@ async function inspectPage(page) {
         width: Math.round(main.getBoundingClientRect().width),
       } : null,
       toolbar: toolbar ? {
+        background: getComputedStyle(toolbar).backgroundColor,
+        pageBackground: getComputedStyle(document.documentElement).backgroundColor,
+        canvas: getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim(),
+        themeColour: document.querySelector('meta[name="theme-color"]')?.content,
         display: getComputedStyle(toolbar).display,
         flexDirection: getComputedStyle(toolbar).flexDirection,
         gridTemplateColumns: getComputedStyle(toolbar).gridTemplateColumns,
@@ -462,6 +468,10 @@ function assertCase(profile, metrics) {
   add(metrics.stylesheets.some((url) => /\.css(?:\?|$)/.test(url)), 'a production CSS asset must be loaded');
   add(!metrics.document.horizontalOverflow, `page must not overflow horizontally (scrollWidth=${metrics.document.scrollWidth}, clientWidth=${metrics.document.clientWidth})`);
 
+  add(metrics.toolbar && metrics.toolbar.background === metrics.toolbar.pageBackground,
+    'the toolbar and page must share the same background');
+  add(metrics.toolbar && metrics.toolbar.themeColour === metrics.toolbar.canvas,
+    'the PWA theme colour must follow the current canvas');
   add(metrics.menuToggle !== null, 'hamburger navigation button must be present');
   add(metrics.menuToggle?.expanded === 'false', 'navigation must start closed');
   add(metrics.layout === profile.layout, 'the selected layout must be active');
@@ -573,6 +583,7 @@ for (const profile of layoutProfiles) {
     browser = await profile.engine.launch({ headless: true });
     context = await browser.newContext({
       viewport: profile.viewport,
+      colorScheme: profile.colorScheme ?? 'light',
       screen: profile.screen,
       deviceScaleFactor: profile.deviceScaleFactor,
       isMobile: profile.isMobile,

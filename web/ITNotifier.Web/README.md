@@ -30,7 +30,9 @@ In Focus, expand an alert or check to inspect its evidence and up to three chang
 
 Use **All services**, **Down or degraded** and **Unknown** to filter the Focus environment cards. The totals at the top, alert lists and per-host availability counts still cover their full inventories. The filter resets when you leave the overview.
 
-All three layouts use the same monitoring data, palette and Pulse icon. Direct coverage describes the monitoring method and can overlap any status. A missing snapshot displays a dash. Select **View alerts** or **View history** for details, dates and search.
+All three layouts use the same monitoring data, palette and Pulse icon. The toolbar shares the page background. The PWA requests the same colour for the window in Light, Dark and Follow Windows modes. The manifest uses the light background at launch.
+
+Direct coverage describes the monitoring method and can overlap any status. A missing snapshot displays a dash. Select **View alerts** or **View history** for details, dates and search.
 
 **[VALIDATED]** The dashboard displays up to four complete rows per list. Scroll within the panel for older records. Use **Latest checks** for current observations and **Incidents**, **Notifications** or **Logs** for recent activity. Expand a log entry for its individual checks. The public notification list links accepted foreground display requests to the current page history. Reloading or closing the page clears the history, collection log and notification list. Theme, layout, sound and notification preferences are independent. The private list uses Outbox events. Neither proves that a person saw the banner.
 
