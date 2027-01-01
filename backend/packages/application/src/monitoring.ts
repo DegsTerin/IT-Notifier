@@ -1,5 +1,5 @@
 import { fresh, signalLifetime, workerLifetime } from '@it-notifier/domain';
-import { catalogue, hosts, sources, type Cycle, type Environment, type Snapshot, type Stored } from '@it-notifier/contracts';
+import { snapshotCatalogue as catalogue, hosts, sources, type Cycle, type Environment, type Snapshot, type Stored } from '@it-notifier/contracts';
 
 export interface MonitoringStore {
   inventory(): Promise<boolean>;

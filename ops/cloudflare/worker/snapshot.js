@@ -71,7 +71,9 @@ export function projectSnapshot(body) {
     const services = definitions.map(([id, name, targetType = 'system_service', sourceId = 'prometheus']) => {
       const row = exact(env.services, definitions.length, id);
       const { status, lastKnownStatus, observedAt, freshness, errorCode } = row;
-      const coverage = targetType === 'database' && id !== 'postgresql' ? 'INDIRECT' : 'DIRECT';
+      // During rollout the previous V2 API still sends three unmeasured database rows.
+      const upgraded = ['mysql', 'mongodb', 'mssql-server'].includes(id);
+      const coverage = upgraded && row.coverage === 'INDIRECT' ? 'INDIRECT' : 'DIRECT';
       const source = sources.find(item => item.id === sourceId);
       const isAvailable = status !== 'UNKNOWN';
       check(row.name === name && row.targetType === targetType && row.sourceId === sourceId &&
@@ -85,6 +87,11 @@ export function projectSnapshot(body) {
       if (isAvailable) {
         check(coverage === 'DIRECT' && active && recent && source.availability === 'AVAILABLE' &&
           conclusive.includes(status) && status === lastKnownStatus && freshness === 'CURRENT');
+        if (upgraded) {
+          const exporter = exact(env.services, definitions.length, id === 'mssql-server' ? 'windows-exporter' : id + '-exporter');
+          check(exporter.status === 'UP' && (id === 'mssql-server'
+            ? Date.parse(observedAt) <= Date.parse(exporter.observedAt) : observedAt === exporter.observedAt));
+        }
         const downCode = targetType === 'api' ? 'HEALTH_FAILED' :
           targetType === 'database' ? 'CONNECTION_FAILED' : 'SCRAPE_FAILED';
         check(status === 'DOWN' ? errorCode === downCode : errorCode === null);
@@ -102,6 +109,7 @@ export function projectSnapshot(body) {
     check(env.targetCount === targetCount && env.directCount === directCount && env.healthyTargetCount === healthyTargetCount);
     return { id, monitorHost, status: 'UNKNOWN', targetCount, healthyTargetCount, directCount, services };
   });
+  check([10, 13].includes(projected.reduce((total, env) => total + env.directCount, 0)));
   const lokiReadiness = projectLoki(body.lokiReadiness, checkedAt, generatedAt);
   return { schemaVersion: 2, generatedAt, checkedAt, sources, environments: projected,
     ...(lokiReadiness && { lokiReadiness }) };

@@ -43,6 +43,27 @@ function monitoringResponse(availability: 'AVAILABLE' | 'UNAVAILABLE' | 'UNKNOWN
 }
 
 describe('App component', () => {
+  it('shows direct database results independently of their healthy exporters', async () => {
+    const snapshot: MonitoringSnapshot = await monitoringResponse('AVAILABLE', new Date().toISOString()).json();
+    for (const env of snapshot.environments) {
+      const db = env.services.find(row => row.coverage === 'INDIRECT');
+      if (!db) continue;
+      const status = db.id === 'mysql' ? 'DOWN' : 'UP';
+      Object.assign(db, { coverage: 'DIRECT', status, lastKnownStatus: status, observedAt: snapshot.checkedAt,
+        isAvailable: true, freshness: 'CURRENT', errorCode: status === 'DOWN' ? 'CONNECTION_FAILED' : null });
+      env.directCount++;
+      if (status === 'UP') env.healthyTargetCount++;
+    }
+    mockFetch.mockResolvedValueOnce(Response.json(snapshot));
+    const { container } = render(createElement(App));
+    await screen.findByText(/Prometheus Available/);
+    for (const id of ['mysql', 'mysql-exporter', 'postgresql', 'mongodb', 'mssql-server']) {
+      const row = container.querySelector('[data-service-id="' + id + '"]');
+      expect(row).toHaveAttribute('data-coverage', 'DIRECT');
+      expect(row).toHaveTextContent(id === 'mysql' ? 'DOWN' : 'UP');
+    }
+  });
+
   beforeEach(() => {
     mockFetch.mockReset();
     vi.stubGlobal('fetch', mockFetch);

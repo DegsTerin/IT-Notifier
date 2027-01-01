@@ -23,8 +23,8 @@ Keep V2 compatible during the transition. Private reads and delivery remain bloc
 
 - [x] Implement the local V2 projection, 13 service mappings, ten direct methods and three explicit indirect checks.
 - [x] Prepare migrations 004 to 006 for manual review.
-- [ ] Confirm Docker and Hyper-V collection and investigate the MSSQL collector under separate authority.
-- [ ] Establish direct MySQL, MongoDB and SQL Server signals and verify 13/13 with real observations.
+- [x] Confirm Docker and Hyper-V collection and investigate the MSSQL collector under separate authority.
+- [x] Establish direct MySQL, MongoDB and SQL Server signals and verify 13/13 with real observations in the [local V2 poller](BACKEND.md#local-mvp-02).
 - [ ] Complete the [operational gates](OPERATIONS.md) and confirm desktop and installed iPhone behaviour.
 
 ## MVP-01 vertical delivery

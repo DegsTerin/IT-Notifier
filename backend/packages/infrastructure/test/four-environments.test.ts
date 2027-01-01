@@ -24,7 +24,7 @@ const series = (seconds: number, value: string) => ({ metric: { ...pg, __name__:
 const controller = new AbortController();
 const stop = controller.signal;
 async function collect(options: { down?: string; missing?: string; pg?: string; grafana?: unknown;
-  fail?: string; ready?: number; gateway?: string; collector?: string } = {}) {
+  fail?: string; ready?: number; gateway?: string; collector?: string; mysql?: string; mongodb?: string; sql?: string; completed?: number } = {}) {
   const request = vi.fn(async (input: string | URL | Request) => {
     const url = new URL(String(input));
     const q = url.searchParams.get('query') ?? '';
@@ -37,10 +37,18 @@ async function collect(options: { down?: string; missing?: string; pg?: string; 
       })),
     } });
     if (q.startsWith('pg_up{')) return Response.json(matrix(series(now / 1000 - 1, options.pg ?? '1')));
-    const state = q.startsWith('windows_service_state{');
-    const metric = state ? { ...windows, __name__: 'windows_service_state', service: 'MSSQLSERVER', state: 'running' }
-      : { ...windows, __name__: 'windows_exporter_collector_success', collector: 'mssql' };
-    return Response.json(matrix({ metric, values: [[now / 1000 - 1, state ? '1' : options.collector ?? '0']] }));
+    const name = q.split('{')[0]!;
+    const mongo = labels.find(l => l.job === 'mongodb');
+    const mysql = labels.find(l => l.job === 'mysql_destination');
+    const signals: Record<string, [object, string]> = {
+      mysql_up: [mysql!, options.mysql ?? '1'],
+      mongodb_up: [{ ...mongo, cluster_role: 'mongod' }, options.mongodb ?? '1'],
+      windows_exporter_collector_success: [{ ...windows, collector: 'textfile' }, options.collector ?? '1'],
+      it_notifier_mssql_check_timestamp_seconds: [windows, String(options.completed ?? now / 1000 - 10)],
+      it_notifier_mssql_up: [windows, options.sql ?? '1'],
+    };
+    const [target, value] = signals[name]!;
+    return Response.json(matrix({ metric: { ...target, __name__: name }, values: [[now / 1000 - 1, value]] }));
   });
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(now);
@@ -54,27 +62,59 @@ async function collect(options: { down?: string; missing?: string; pg?: string; 
   } finally { vi.useRealTimers(); }
 }
 
-it('collects eight targets once and publishes four scoped environments with ten direct checks', async () => {
+it('collects eight targets once and publishes four scoped environments with thirteen direct checks', async () => {
   const { cycle, request, snapshot } = await collect({ down: 'node' });
   expect(request.mock.calls.filter(([url]) => String(url).includes('targets?'))).toHaveLength(1);
   expect(request.mock.calls.every(([url]) => new URL(String(url)).hostname === loopback)).toBe(true);
   expect(snapshot.environments.map(e => e.targetCount)).toEqual([5,3,2,3]);
   expect(snapshot.environments.every(e => e.status === 'UNKNOWN')).toBe(true);
-  expect(snapshot.environments.reduce((n,e) => n + e.directCount, 0)).toBe(10);
+  expect(snapshot.environments.reduce((n,e) => n + e.directCount, 0)).toBe(13);
   expect(Buffer.byteLength(JSON.stringify(snapshot))).toBeLessThanOrEqual(16384);
   expect(cycle['wsl-linux-exporter']?.status).toBe('UP');
   expect(cycle['hyperv-linux-exporter']?.status).toBe('DOWN');
-  expect(cycle['mssql-connectivity']?.errorCode).toBe('COLLECTOR_FAILED');
+  expect(cycle['mssql-connectivity']).toMatchObject({ status: 'UP', observedAt: new Date(now - 10_000).toISOString() });
   expect(cycle['pg-connectivity']).toMatchObject({ status: 'UP', observedAt: scrape });
-  expect(cycle['mysql-connectivity']?.status).toBe('UNKNOWN');
-  expect(cycle['mongodb-connectivity']?.status).toBe('UNKNOWN');
+  expect(cycle['mysql-connectivity']).toMatchObject({ status: 'UP', observedAt: scrape });
+  expect(cycle['mongodb-connectivity']).toMatchObject({ status: 'UP', observedAt: scrape });
+  const queries = request.mock.calls.map(([url]) => new URL(String(url)).searchParams.get('query'));
+  expect(queries).toContain('mysql_up{job="mysql_destination",instance="192.0.2.1:19104",monitor_host="MySQL - Ubuntu Server - Hyper-V"}[75s]');
+  expect(queries).toContain('mongodb_up{job="mongodb",instance="127.0.0.1:9216",monitor_host="MongoDB - Docker Desktop"}[75s]');
 });
 
 it('fails closed for missing gateway, incorrect labels and unverified database signals', async () => {
   const { cycle } = await collect({ gateway: '', missing: 'mongodb' });
   expect(cycle['windows-exporter']?.status).toBe('UNKNOWN');
   expect(cycle['mongodb-connectivity']?.errorCode).toBe('DEPENDENCY_FAILED');
-  expect((await collect({ collector: '1' })).cycle['mssql-connectivity']?.status).toBe('UNKNOWN');
+  expect(cycle['mysql-connectivity']?.errorCode).toBe('DEPENDENCY_FAILED');
+  expect(cycle['mssql-connectivity']?.errorCode).toBe('DEPENDENCY_FAILED');
+});
+
+it.each([
+  ['mysql', 'mysql_destination', 'mysql_up', 'mysql-connectivity'],
+  ['mongodb', 'mongodb', 'mongodb_up', 'mongodb-connectivity'],
+  ['sql', 'windows', 'it_notifier_mssql_up', 'mssql-connectivity'],
+] as const)('requires direct %s evidence independently of exporter health', async (field, job, name, key) => {
+  const failure = await collect({ [field]: '0' });
+  expect(failure.cycle[key]).toMatchObject({ status: 'DOWN', errorCode: 'CONNECTION_FAILED' });
+  const outage = await collect({ down: job });
+  expect(outage.cycle[key]).toMatchObject({ status: 'UNKNOWN', errorCode: 'DEPENDENCY_FAILED' });
+  expect(outage.request.mock.calls.some(([url]) => String(url).includes(name))).toBe(false);
+  const query = await collect({ fail: name });
+  expect(query.cycle[key]?.errorCode).toBe('QUERY_FAILED');
+  expect(query.snapshot.sources[0]?.availability).toBe('AVAILABLE');
+  expect(query.cycle['pg-connectivity']?.status).toBe('UP');
+});
+
+it('rejects failed file collection and invalid or expired SQL query times', async () => {
+  const sql = async (options: Parameters<typeof collect>[0]) => (await collect(options)).cycle['mssql-connectivity'];
+  expect(await sql({ collector: '0' })).toMatchObject({ status: 'UNKNOWN', errorCode: 'COLLECTOR_FAILED' });
+  expect(await sql({ completed: now / 1000 - 75 })).toMatchObject({ status: 'UNKNOWN', errorCode: 'SIGNAL_STALE' });
+  expect(await sql({ completed: now / 1000 })).toMatchObject({ status: 'UNKNOWN', errorCode: 'SIGNAL_INVALID' });
+  expect(await sql({ fail: 'check_timestamp' })).toMatchObject({ status: 'UNKNOWN', errorCode: 'QUERY_FAILED' });
+  const { rows } = await collect({ completed: now / 1000 - 74 });
+  expect(present(rows, now + 1000).environments[2]?.services[1]).toMatchObject({
+    status: 'UNKNOWN', lastKnownStatus: 'UP', freshness: 'STALE',
+  });
 });
 
 it('separates direct negative evidence, exporter failure, query failure and recovery', async () => {
@@ -109,6 +149,7 @@ it.each([
   [matrix(series(now / 1000 - 75, '1')), 'SIGNAL_STALE'],
   [matrix(series(now / 1000 - 2, '1')), 'SIGNAL_STALE'],
   [matrix(series(now / 1000 + 1, '1')), 'SIGNAL_INVALID'],
+  [matrix(series(now / 1000, '1')), 'SIGNAL_INVALID'],
   [matrix({ ...series(now / 1000,'1'), metric: windows }), 'SIGNAL_INVALID'],
 ] as const)('rejects untrustworthy metric series (%#)', (payload, error) => {
   expect(metric(payload, pg, 'pg_up', {}, scrape, now)).toMatchObject({ status: 'UNKNOWN', errorCode: error });

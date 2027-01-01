@@ -52,6 +52,16 @@ export const catalogue = Object.freeze([
   service('docker-desktop', 'mongodb', 'MongoDB', 'mongodb-connectivity', 'database'),
 ]);
 
+// V2 can gain connectivity checks without changing the pinned incident inventories.
+export const databaseSignals = Object.freeze({
+  'pg-connectivity': Object.freeze({ owner: 'pg-exporter', metric: 'pg_up' }),
+  'mysql-connectivity': Object.freeze({ owner: 'mysql-exporter', metric: 'mysql_up' }),
+  'mongodb-connectivity': Object.freeze({ owner: 'mongodb-exporter', metric: 'mongodb_up' }),
+  'mssql-connectivity': Object.freeze({ owner: 'windows-exporter', metric: 'it_notifier_mssql_up' }),
+});
+export const snapshotCatalogue = Object.freeze(catalogue.map(d =>
+  Object.hasOwn(databaseSignals, d.key) ? Object.freeze({ ...d, coverage: 'DIRECT' as const }) : d));
+
 export interface Observation {
   availability: Availability;
   status: Status;
