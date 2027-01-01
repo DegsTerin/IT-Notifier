@@ -31,9 +31,9 @@ IT-Notifier monitors the health status of supported operating systems, their ser
 | Hosted system/application monitoring | [PLANNED] | Monitor the availability state of registered applications hosted by managed environments. |
 | Hosted API health monitoring | [PLANNED] | Check registered API health endpoints or an approved equivalent; do not expose response bodies or detailed telemetry. |
 | PostgreSQL 18 monitoring | [IMPLEMENTED] | PostgreSQL Exporter is configured. Its Prometheus target was observed UP in the latest runtime inspection. |
-| MySQL 8.4 monitoring | [PARTIAL] | MySQL Exporter is configured. Current runtime availability cannot be verified while the Hyper-V host is intentionally powered off. |
-| MongoDB 8 monitoring | [VALIDATED] | The rebuilt lab passed its health check and Prometheus received successful connectivity samples. The public V2 database method remains indirect. |
-| SQL Server 2025 monitoring | [PARTIAL] | The collector recovered in the lab. Direct database connectivity remains unverified. |
+| MySQL 8.4 monitoring | [VALIDATED] | The local V2 poller confirmed a fresh `mysql_up` sample. Missing Hyper-V scrapes leave connectivity unknown. |
+| MongoDB 8 monitoring | [VALIDATED] | The local V2 poller confirmed a fresh `mongodb_up` sample from Docker Desktop. |
+| SQL Server 2025 monitoring | [VALIDATED] | A [scheduled local query](OPERATIONS.md#sql-server-connectivity) reported success across successive scrapes. |
 | Additional target categories | [OUT OF SCOPE] | Do not add categories beyond operating systems, hosted services/systems/applications/APIs and database engines without a separate decision. |
 
 ## 2. Existing WPF baseline (archived)

@@ -14,19 +14,21 @@ The Worker reads the enabled inventory, then calls GET `/api/v1/targets?state=ac
 |---|---|---|---|
 | Docker | docker-engine | docker | Scrape of the metrics endpoint only |
 | Docker | mongodb-exporter | mongodb | Exporter scrape |
-| Docker | mongodb | mongodb | Indirect until a connectivity series is confirmed |
+| Docker | mongodb | mongodb | `mongodb_up` measures MongoDB connectivity |
 | Hyper-V | node-exporter | node | Exporter scrape |
 | Hyper-V | mysql-exporter | mysql_destination | Exporter scrape |
-| Hyper-V | mysql | mysql_destination | Indirect until a connectivity series is confirmed |
+| Hyper-V | mysql | mysql_destination | `mysql_up` measures MySQL connectivity |
 | Windows | windows-exporter | windows | Exporter scrape |
-| Windows | mssql-server | windows | Indirect even with running MSSQLSERVER and successful collector |
+| Windows | mssql-server | windows | Local `SELECT 1` through the Windows Exporter textfile collector |
 | WSL 2 | node-exporter | wsl | Exporter scrape |
 | WSL 2 | postgresql-exporter | postgres_destination | Exporter scrape |
 | WSL 2 | postgresql | postgres_destination | `pg_up` measures exporter connectivity |
 | WSL 2 | prometheus-api | GET `/-/ready` | HTTP 200 on loopback port 9090 |
 | WSL 2 | grafana-api | GET `/api/health` | HTTP 200 with database ok on loopback port 3000 |
 
-GET `/api/v1/query` uses fixed 75-second range vectors. Validate the newest raw sample against its actual scrape timestamp and final labels. Never promote an old sample when a fresh scrape omits the series. The Windows diagnostics inspect `windows_exporter_collector_success` for mssql and `windows_service_state` for the running state of MSSQLSERVER. A collector failure and an unverified database check have separate reasons. Failure of a metric query affects only the dependent check. The Prometheus source summarises the targets response. HTTP source availability describes receipt of a valid check response, including an explicit negative result.
+GET `/api/v1/query` uses fixed 75-second range vectors. Validate the newest raw sample against its actual scrape timestamp and final labels. Never promote an old sample when a fresh scrape omits the series. Pin each query to the successful target scrape and require one matching series at that timestamp. The [MySQL](https://github.com/prometheus/mysqld_exporter/blob/main/collector/exporter.go) and [MongoDB](https://github.com/percona/mongodb_exporter/blob/main/exporter/general_collector.go) connectivity gauges use the same binary rule as PostgreSQL. Failure of a metric query affects only the dependent check. The Prometheus source summarises the targets response. HTTP source availability describes receipt of a valid check response, including an explicit negative result.
+
+The [SQL Server probe](OPERATIONS.md#sql-server-connectivity) requires a successful `windows_exporter_collector_success{collector="textfile"}`, `it_notifier_mssql_up` and `it_notifier_mssql_check_timestamp_seconds` from the same Windows scrape. Use the query completion time as the observation. Reject future results and results aged 75 seconds or more. Repeated scrapes cannot refresh a stopped probe. Service state and MSSQL performance counters alone provide no database conclusion. V2 coverage is independent of the frozen incident and resource preview inventories.
 
 The repository matches all approved check keys and locks source and service rows before one conditional batch update. The entire write requires a complete eligible set and a newer cycle. Repeated samples preserve observation time. A read requires all 13 keys from one cycle. The application PostgreSQL instance also stores these observations. If it is inaccessible, the API may return 503 before any failure evidence can be saved.
 

@@ -172,7 +172,7 @@ test('four environments cross the in-memory Worker, API, edge and PWA boundaries
     for (const tamper of [
       d => { d.environments[1] = d.environments[0]; },
       d => { d.environments[0].services[1] = d.environments[0].services[0]; },
-      d => { d.environments[1].services[2].coverage = 'DIRECT'; },
+      d => { d.environments[1].services[2].coverage = 'INDIRECT'; d.environments[1].directCount--; },
       d => { d.environments[0].healthyTargetCount++; },
       d => { d.sources[0].availability = 'UNAVAILABLE'; },
       d => { d.environments[0].services[0].observedAt = new Date(0).toISOString(); },
@@ -297,4 +297,36 @@ test('projects only current Loki results and preserves the closed V2 inventory',
     assert.equal(result.loki, undefined);
     assert.equal(result.environments.flatMap(e => e.services).length, 13);
   }
+});
+
+test('validates fresh database observations against their own exporter and rejects mixed coverage', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { projectSnapshot } = await import('./snapshot.js');
+  const example = new URL('../../../web/ITNotifier.Web/docs/monitoring-snapshot.example.json', import.meta.url);
+  const body = JSON.parse(await readFile(example, 'utf8'));
+  const rows = body.environments.flatMap(env => env.services);
+  const byId = id => rows.find(row => row.id === id);
+  for (const env of body.environments) {
+    const db = env.services.find(row => row.coverage === 'INDIRECT');
+    if (!db) continue;
+    const exporter = byId(db.id === 'mssql-server' ? 'windows-exporter' : db.id + '-exporter');
+    Object.assign(db, { coverage: 'DIRECT', status: 'UP', isAvailable: true, errorCode: null,
+      lastKnownStatus: 'UP', observedAt: exporter.observedAt, freshness: 'CURRENT' });
+    env.directCount++;
+    env.healthyTargetCount++;
+  }
+  byId('mssql-server').observedAt = new Date(Date.parse(byId('windows-exporter').observedAt) - 1000).toISOString();
+  assert.equal(projectSnapshot(body).environments.reduce((sum, e) => sum + e.healthyTargetCount, 0), 13);
+  for (const [id, offset] of [['mysql', -1], ['mongodb', -1], ['mssql-server', 1001]]) {
+    const original = byId(id).observedAt;
+    byId(id).observedAt = new Date(Date.parse(original) + offset).toISOString();
+    assert.throws(() => projectSnapshot(body));
+    byId(id).observedAt = original;
+  }
+  const env = body.environments.find(e => e.id === 'ubuntu-hyperv');
+  env.directCount--;
+  env.healthyTargetCount--;
+  Object.assign(byId('mysql'), { coverage: 'INDIRECT', status: 'UNKNOWN', isAvailable: false,
+    errorCode: 'SIGNAL_UNVERIFIED', freshness: 'MISSING', observedAt: null, lastKnownStatus: null });
+  assert.throws(() => projectSnapshot(body));
 });

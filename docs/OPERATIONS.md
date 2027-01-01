@@ -40,11 +40,23 @@ The following checklist describes the evidence required for each deployment. Sto
 
 These identifiers name decisions, not an unconditional sequence. The private service must pass validation before widening the public allow-list. Test the correct origin, blocked readiness, public snapshot reads without credentials, 401 for missing poll or logout handles, denied foreign identities and no duplicate CORS headers. Compare the original observation time, committed result, public snapshot and visible service row on desktop and a physical iPhone. Test expiry, reconnection and a natural or separately approved failure and recovery. Host status stays unknown.
 
-Before G07, confirm the private Worker gateway label and the [13 mappings](BACKEND.md#local-mvp-02). Docker and Hyper-V recovery and MSSQL collector remediation require separate permission. Confirm real health endpoint responses and the exact database connectivity series with the corresponding exporters available. Review and implement the three missing direct rules before claiming 13/13. A confirmed DOWN counts as measured. Indirect, stale and missing evidence never count as current measurements.
+Before G07, confirm the private Worker gateway label and the [13 mappings](BACKEND.md#local-mvp-02). Docker and Hyper-V recovery and MSSQL collector remediation require separate permission. Confirm real health endpoint responses and the exact database connectivity series with the corresponding exporters available. Check current results separately from the number of configured methods. A confirmed DOWN counts as measured. Indirect, stale and missing evidence never count as current measurements.
 
 Check the entire flow with the PWA closed and again after resuming the installed app. Verify all 13 distinct rows, the two Linux Exporters independently, source failures, service recovery and no cached private content. A snapshot failure can reflect database, network or API failure. Do not infer the cause from a 503.
 
 For containment, close the private routes at the edge, stop the new processes under authority, revoke the relevant grants and revert to the reviewed liveness-only release. Preserve database evidence. Never undo a revocation by copying old records or roll back database contents without an approved recovery operation.
+
+## SQL Server connectivity
+
+**[VALIDATED]** On 1 January 2027 the Windows event log showed Perflib 1009 followed by 1017. The default instance counters were disabled. Re-enabling only MSSQLSERVER and restarting Windows Exporter restored the MSSQL counter samples. Recheck the event log if the provider fails again. The [connectivity task](../ops/windows/check-mssql.ps1) is independent of these counters.
+
+1. Verify the default instance and the approved Windows user's local integrated access to `master`. The task runs only `SELECT 1` over shared memory. Neither the API nor the Worker receives SQL credentials.
+2. Review the [installer](../ops/windows/install-mssql-check.ps1) and probe together on Windows. Use Windows PowerShell as administrator under that identity. The installer expects the lab's two-line exporter configuration and dedicated, empty `textfile_inputs` directory. Keep the scripts in a trusted local location.
+3. Run `.\install-mssql-check.ps1`. This grants the task identity Modify access to the input directory, registers a limited S4U task without a stored password and enables the [textfile collector](https://github.com/prometheus-community/windows_exporter/blob/v0.32.2/docs/collector.textfile.md). The exporter restarts briefly when the configuration changes. No new port or Prometheus job is needed.
+4. Check `Get-ScheduledTaskInfo -TaskName 'IT-Notifier SQL Server connectivity'`. Each minute the task runs two checks about 30 seconds apart. Confirm successive advancing timestamps and a successful textfile scrape in [Prometheus](BACKEND.md#local-mvp-02). A failed SQL connection with the service stopped yields zero. Inconclusive errors leave the old file to expire.
+5. For rollback, disable and stop this task. Restore the reviewed `config.yaml.before-it-notifier-textfile` after checking for intervening edits. Validate YAML and restart only Windows Exporter. Confirm the other Windows metrics still advance. Remove only this task, its files and its added directory permission. Without fresh evidence the SQL Server status becomes UNKNOWN.
+
+Deploy the compatible PWA and edge before activating the new API, then the Worker. Confirm that all 13 rows survive both projections and that the four database observations advance. Retain the previous releases. A rollback requires fresh H01/H02 approvals for their respective manifests. Never restore authorisation state from backup.
 
 ## 1. Operating principles
 

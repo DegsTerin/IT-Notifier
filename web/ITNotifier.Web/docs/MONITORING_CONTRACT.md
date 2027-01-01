@@ -34,7 +34,7 @@ Responses are non-cacheable. Handle 401 for invalid or expired credentials, 403 
 |---|---|
 | Recent healthy scrape, positive connectivity sample or successful HTTP health check | UP |
 | Failed scrape of a registered endpoint | DOWN for that endpoint with SCRAPE_FAILED |
-| Confirmed negative HTTP health or PostgreSQL connectivity check | DOWN with HEALTH_FAILED or CONNECTION_FAILED |
+| Confirmed negative HTTP health or database connectivity check | DOWN with HEALTH_FAILED or CONNECTION_FAILED |
 | Failed exporter dependency, unconfirmed database series or unsuccessful collector | UNKNOWN with DEPENDENCY_FAILED, SIGNAL_UNVERIFIED or COLLECTOR_FAILED |
 | Missing, ambiguous, malformed or unavailable evidence | UNKNOWN with a sanitised reason |
 | Targets API failure | Prometheus source unavailable and dependent checks UNKNOWN. Independent HTTP checks continue. |
@@ -47,7 +47,7 @@ Freshness is CURRENT, MISSING or STALE. DEGRADED is reserved for explicit approv
 
 Fastify computes staleness when presenting the stored cycle. The edge and client verify freshness against the response generation time. When the cycle age reaches 45 seconds, all services are reported as UNKNOWN with `WORKER_STALE`. Individual service evidence older than its lifetime (45s for API targets, 75s for exporters) is reported as STALE. The client displays `UNKNOWN` for stale data and does not recalculate freshness between polls.
 
-The [coverage matrix](../../../docs/BACKEND.md#local-mvp-02) lists all 13 methods and unresolved database checks. The two identically named Linux Exporters must never share an observation. Alert collection and host-level conclusions remain outside this snapshot.
+The [coverage matrix](../../../docs/BACKEND.md#local-mvp-02) lists all 13 direct methods. The edge and browser also accept the [earlier example](monitoring-snapshot.example.json) with ten direct methods and three indirect UNKNOWN database rows during rollout. Mixed coverage profiles are invalid. The SQL Server observation uses the local query completion time, which can precede the exporter scrape. The two identically named Linux Exporters must never share an observation. Alert collection and host-level conclusions remain outside this snapshot.
 
 ## Display names
 

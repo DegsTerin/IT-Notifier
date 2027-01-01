@@ -1,5 +1,5 @@
 import { isIPv4 } from 'node:net';
-import { catalogue, hosts, type Cycle, type Failure, type Observation } from '@it-notifier/contracts';
+import { catalogue, databaseSignals, hosts, type Cycle, type Failure, type Observation } from '@it-notifier/contracts';
 import { signalLifetime } from '@it-notifier/domain';
 
 const base = 'http://127.0.0.1:9090';
@@ -60,12 +60,15 @@ function interpretTarget(active: ReturnType<typeof targets>, now: number, expect
   return health === 'up' ? observation('UP', null, time, now) : observation('DOWN', 'SCRAPE_FAILED', time, now);
 }
 
+const sqlTimestamp = 'it_notifier_mssql_check_timestamp_seconds';
+
 // Range vectors retain the raw sample timestamp, unlike the evaluation time of an instant vector.
 export function metric(payload: unknown, labels: Labels, name: string, extra: Record<string, string>,
   scrape: string, now: number): Observation {
   if (!object(payload) || payload.status !== 'success' || !object(payload.data)
       || payload.data.resultType !== 'matrix' || !Array.isArray(payload.data.result)) return unknown('QUERY_FAILED');
   const series = payload.data.result;
+  const timestamp = name === sqlTimestamp;
   if (series.length !== 1) return unknown(series.length ? 'TARGET_AMBIGUOUS' : 'METRIC_MISSING');
   const row = series[0];
   if (!object(row) || !matches(row.metric, { ...labels, ...extra, __name__: name }) ||
@@ -74,14 +77,22 @@ export function metric(payload: unknown, labels: Labels, name: string, extra: Re
   let value: string | undefined;
   for (const pair of row.values) {
     if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'number'
-        || !Number.isFinite(pair[0]) || pair[0] * 1000 <= time || !['0','1'].includes(pair[1])) {
+        || !Number.isFinite(pair[0]) || Math.round(pair[0] * 1000) <= time || typeof pair[1] !== 'string'
+        || !(timestamp ? /^[1-9][0-9]{0,10}$/.test(pair[1]) : ['0','1'].includes(pair[1]))) {
       return unknown('SIGNAL_INVALID');
     }
     time = Math.round(pair[0] * 1000);
     value = pair[1];
   }
-  if (time > now) return unknown('SIGNAL_INVALID');
-  if (now - time >= signalLifetime || time < Date.parse(scrape)) return unknown('SIGNAL_STALE');
+  const expectedTime = Date.parse(scrape);
+  if (!Number.isFinite(expectedTime) || time > now || time > expectedTime) return unknown('SIGNAL_INVALID');
+  if (now - time >= signalLifetime || time < expectedTime) return unknown('SIGNAL_STALE');
+  if (timestamp) {
+    // A stopped task leaves a readable file. Retain the query time across repeated scrapes.
+    const completed = Number(value) * 1000;
+    if (completed > time) return unknown('SIGNAL_INVALID');
+    return now - completed >= signalLifetime ? unknown('SIGNAL_STALE') : observation('UP', null, completed, now);
+  }
   return value === '1' ? observation('UP', null, time, now) : observation('DOWN', 'CONNECTION_FAILED', time, now);
 }
 
@@ -142,28 +153,36 @@ export function prometheus(request = fetch, gateway?: string) {
       const expected = labels[key]!;
       const selector = Object.entries({ ...expected, ...extra }).map(([k, v]) => k + '=' + JSON.stringify(v)).join(',');
       const q = name + '{' + selector + '}[75s]';
-      const response = await get(base + '/api/v1/query?query=' + encodeURIComponent(q), request, cycle);
+      // Pin the range to the target we inspected, even if another scrape finishes mid-cycle.
+      const scrape = result[key]!.observedAt!;
+      const params = new URLSearchParams({ query: q, time: scrape });
+      const response = await get(base + '/api/v1/query?' + params, request, cycle);
       return 'error' in response || response.status !== 200 ? unknown('QUERY_FAILED')
-        : metric(response.data, expected, name, extra, result[key]!.observedAt!, Date.now());
+        : metric(response.data, expected, name, extra, scrape, Date.now());
     }
-    for (const [key, owner] of Object.entries({
-      'pg-connectivity': 'pg-exporter', 'mysql-connectivity': 'mysql-exporter',
-      'mongodb-connectivity': 'mongodb-exporter', 'mssql-connectivity': 'windows-exporter',
-    })) {
+    for (const [key, { owner, metric: name }] of Object.entries(databaseSignals)) {
       const exporter = result[owner]!;
       if (exporter.status !== 'UP') {
         result[key] = unknown(exporter.availability === 'UNAVAILABLE' ? exporter.errorCode! : 'DEPENDENCY_FAILED');
-      } else if (key === 'pg-connectivity') {
-        result[key] = await read(owner, 'pg_up');
-      } else if (key === 'mssql-connectivity') {
-        const collector = await read(owner, 'windows_exporter_collector_success', { collector: 'mssql' });
-        const service = await read(owner, 'windows_service_state', { service: 'MSSQLSERVER', state: 'running' });
-        result[key] = unknown(collector.status === 'DOWN' ? 'COLLECTOR_FAILED' :
-          collector.errorCode ?? (service.status === 'UNKNOWN' ? service.errorCode! : 'SIGNAL_UNVERIFIED'));
-      } else {
-        // No confirmed connectivity series yet. Never inherit the exporter's availability.
-        result[key] = unknown('SIGNAL_UNVERIFIED');
+        continue;
       }
+      if (key !== 'mssql-connectivity') {
+        result[key] = await read(owner, name);
+        continue;
+      }
+      // SQL connectivity is independent of the MSSQL performance counters.
+      const collector = await read(owner, 'windows_exporter_collector_success', { collector: 'textfile' });
+      if (collector.status !== 'UP') {
+        result[key] = collector.status === 'DOWN' ? unknown('COLLECTOR_FAILED') : collector;
+        continue;
+      }
+      const completed = await read(owner, sqlTimestamp);
+      if (completed.status !== 'UP') {
+        result[key] = completed;
+        continue;
+      }
+      const check = await read(owner, name);
+      result[key] = check.status === 'UNKNOWN' ? check : { ...check, observedAt: completed.observedAt };
     }
     stop.throwIfAborted();
     const checkedAt = new Date().toISOString();
