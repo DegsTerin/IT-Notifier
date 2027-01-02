@@ -19,6 +19,24 @@ Four live cycles from 18:50:08 to 18:51:24 UTC established all 30 service and re
 
 The controlled test persisted 14 service failures and queued 42 deliveries for three fixture devices. It verified throttling, restart, preferences, revocation, access isolation, delayed retries and private incident lookup. Chromium 159 exercised 90 injected push events on the installed worker with intercepted display requests. The local headless browser denied physical notifications. No physical receipt, sound, lock-screen display or external provider delivery has been certified.
 
+## Follow-up on 2 January 2027
+
+**[VALIDATED]** A local Windows diagnostic collected 13 observations of two distinct adapters at 30-second intervals. Replay in disposable PostgreSQL yielded three complete five-minute windows across engine usage and dedicated memory on each adapter. The integrated adapter was active and the dedicated adapter idle. No threshold crossing occurred. High usage, escalation, missing samples and recovery were exercised with fixtures. No Windows Exporter or Prometheus setting changed.
+
+**[CAUTION]** After a restart the live acceptance check confirmed 26 of 30 conditions, then 29 of 30 once CPU windows filled. Three services reported DOWN. MongoDB remained UNKNOWN without exporter evidence. The strict check correctly exited 1. The 30 conditions cover 14 service checks and 16 host series. GPU observations are evaluated separately.
+
+**[VALIDATED]** The additional isolated PostgreSQL test exercised 25 resources and four environment probes. It intercepted 154 messages for three fixture devices with different preferences. A local Chromium 159 run injected those messages and 42 service messages into the installed worker with no PWA window open. It requested 196 displays and suppressed two repeats. Browser processes remained running. No provider, physical display, background sound or device registration was involved.
+
+## Optional Windows GPU reader
+
+The [Windows reader](../ops/windows/read-gpu.ps1) pairs the [DXGI adapter description](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/ns-dxgi-dxgi_adapter_desc1) with current Windows performance counters using the adapter LUID. It measures about 1.1 seconds of activity per poll. It adds distinct process contributions within each physical engine and selects the [busiest engine](https://devblogs.microsoft.com/directx/gpus-in-the-task-manager/). These short samples can miss bursts between polls. The script rejects incomplete engine pairs, reset counters and impossible totals. Shared memory is diagnostic only. A dedicated allocation on an integrated adapter may be very small.
+
+- Keep the reader disabled by default. For a separately approved private installation, check the adapter roles against the Windows inventory, then supply uppercase vendor and device pairs in the form `AAAA:0001`. Only distinct models are supported. A missing or ambiguous model leaves its readings unknown. Verify the mapping after driver or hardware changes.
+- Use a trusted PowerShell executable and an administrator-controlled script on a local drive. Construct `config.localGraphics = windowsGraphics({dedicated, integrated}, script)` once using [graphics.mjs](../backend/alerts/graphics.mjs). Use only one GPU source per installation. Preserve the host execution policy. The worker never accepts script paths over HTTP. Verify process overhead before activation.
+- A restart or a gap requires a new window of 11 consecutive samples for each affected measurement. An unavailable native reader has a separate source from Prometheus. Source recovery cannot close an incident without sufficient measurements. Only the role, measurement and status enter incident evaluation. No hardware identifiers are added to public responses, the database or notification content.
+- To repeat the diagnostic, record one compact JSON line from the script every 30 seconds for at least 11 samples. From `backend`, supply the verified models through `GPU_DEDICATED` and `GPU_INTEGRATED` and run `node alerts/acceptance.mjs --graphics < samples.jsonl`. Keep the local recording outside Git. This mode replays the recorded timestamps in a temporary database without dispatch. It requires a complete final window.
+- To roll back, stop the private worker, remove the optional reader configuration and restore the previous settings. Retain history and reconcile open incidents before changing GPU sources. The public PWA does not require a change.
+
 ## Implementation and activation
 
 The public PWA uses the read-only snapshot while visible. It requests distinct banners for simultaneous changes, plays the highest priority sound once and supports a timed Hyper-V maintenance preference. The installed worker coalesces repeated delivery requests in a bounded in-memory map and uses a stable notification tag. The OS controls actual presentation. A worker restart can clear the in-memory map.

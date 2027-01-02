@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sources, hosts } from '@it-notifier/contracts';
-import { rules, serviceReadings, dockerRules, gpuRules } from './collect.mjs';
+import { collect, rules, serviceReadings, dockerRules, gpuRules } from './collect.mjs';
 import { decide, emptyState, eventIcon, utilisation } from './evaluate.mjs';
 import { alertStore } from './store.mjs';
+import { graphicsWindow, windowsGraphics } from './graphics.mjs';
 
 const policy={enableGpu:true,enableCritical:true};
 const inventory=rules({gateway:'192.0.2.1',adapters:{integrated:'adapter1',dedicated:'adapter2'},containers:['db']});
@@ -87,4 +88,65 @@ test('public watchdog reports a loss once and a recovery without declaring servi
   assert.deepEqual(poll({live:false}).map(e=>[e.sourceId,e.type]),[['monitoring-api','source.unavailable']]);
   assert.deepEqual(poll({live:false}),[]);
   assert.deepEqual(poll().map(e=>[e.sourceId,e.type]),[['monitoring-api','source.recovered']]);
+});
+
+const models = {dedicated:'AAAA:0001',integrated:'BBBB:0002'};
+const sample = (observedAt,amount=10)=>({observedAt,adapters:Object.values(models).map(model=>({
+  model,usage:amount,dedicatedUsed:amount,dedicatedTotal:100,sharedUsed:999,
+}))});
+
+test('local graphics requires unique models and an explicit local script, with no competing GPU source',async()=>{
+  for (const mapping of [{},{other:models.dedicated},{dedicated:'0'},{...models,integrated:models.dedicated}]) {
+    assert.throws(()=>graphicsWindow(mapping));
+  }
+  for (const path of ['read-gpu.ps1','\\\\share\\read-gpu.ps1','C:\\..\\read-gpu.ps1','C:\\other.ps1']) {
+    assert.throws(()=>windowsGraphics(models,path));
+  }
+  const localGraphics=windowsGraphics(models,'C:\\IT Notifier\\read-gpu.ps1');
+  await assert.rejects(collect({gateway:'192.0.2.1',adapters:models,localGraphics}),/one GPU source/);
+});
+
+test('device order, missing capacity, ambiguous model and broken intervals cannot invent GPU readings',()=>{
+  const append=graphicsWindow(models);
+  const first=sample(30000);
+  first.adapters.reverse();
+  first.adapters[0].usage=0;
+  first.adapters[0].dedicatedTotal=0;
+  assert.deepEqual(append(first,30000).rows.map(r=>r.values),[[10],[10],[0],[]]);
+  const ambiguous=sample(60000);
+  ambiguous.adapters.push(ambiguous.adapters[0]);
+  assert.deepEqual(append(ambiguous,60000).rows.map(r=>r.values),[[],[],[0,10],[10]]);
+  for(const [time,now] of [[60000,90000],[120001,120000],[120000,150000]]) {
+    assert.equal(append(sample(time),now).available,false);
+  }
+  append(sample(180000),180000);
+  assert.ok(append(sample(240000),240000).rows.every(r=>r.values.length===1));
+  assert.equal(append(sample(240500),240500).available,false);
+  assert.equal(append(null,270000).available,false);
+  assert.equal(append(sample(300000,101),300000).available,false);
+});
+
+test('native GPU alerts stay independent of Prometheus and require a complete window after source loss',()=>{
+  const append=graphicsWindow(models);
+  let at=0,state=emptyState();
+  function tick(amount,available=true) {
+    at+=30000;
+    const graphics=append(amount===null?null:sample(at,amount),at);
+    const result=decide(state,{at,services:[],resources:{available,rows:[]},graphics},policy);
+    state=result.state;
+    return result.events;
+  }
+  for(let i=0;i<11;i++) assert.deepEqual(tick(5),[]);
+  for(let i=0;i<10;i++) assert.deepEqual(tick(99),[]);
+  const events=tick(99,false);
+  assert.deepEqual(events.filter(e=>e.type==='incident.critical').map(eventIcon).sort(),
+    ['windows-gpu','windows-gpu-integrated','windows-gpu-integrated-memory','windows-gpu-memory']);
+  assert.equal(events.find(e=>e.type==='source.unavailable').sourceId,'resource-collector');
+  assert.deepEqual(tick(null,false).map(e=>[e.type,eventIcon(e)]),[['source.unavailable','windows']]);
+  assert.deepEqual(tick(null,false),[]);
+  assert.deepEqual(tick(2,false).map(e=>e.type),['source.recovered']);
+  for(let i=0;i<9;i++) assert.deepEqual(tick(2,false),[]);
+  assert.equal(state.incidents.active.length,4);
+  assert.equal(tick(2,false).filter(e=>e.type==='incident.resolved').length,4);
+  assert.deepEqual(tick(2,false),[]);
 });

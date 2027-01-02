@@ -141,10 +141,12 @@ export async function collect(config, clock = Date.now()) {
   const signal = AbortSignal.timeout(20000);
   const end = Math.floor(clock/30000)*30;
   const inventory = rules(config);
-  const [data,resources,probes] = await Promise.all([
+  if (config.localGraphics && Object.keys(config.adapters ?? {}).length) throw Error('Choose one GPU source');
+  const [data,resources,probes,graphics] = await Promise.all([
     snapshot(signal).catch(()=>null),
     collectResources(inventory,end,signal),
     hostProbes(config.probes ?? [],end,signal),
+    config.localGraphics?.(signal,end*1000),
   ]);
-  return {at:end*1000, probes, checkedAt:data?.checkedAt, sources:data?.sources, services:serviceReadings(data), resources};
+  return {at:end*1000, probes, graphics, checkedAt:data?.checkedAt, sources:data?.sources, services:serviceReadings(data), resources};
 }
