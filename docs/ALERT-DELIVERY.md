@@ -27,6 +27,14 @@ The controlled test persisted 14 service failures and queued 42 deliveries for t
 
 **[VALIDATED]** The additional isolated PostgreSQL test exercised 25 resources and four environment probes. It intercepted 154 messages for three fixture devices with different preferences. A local Chromium 159 run injected those messages and 42 service messages into the installed worker with no PWA window open. It requested 196 displays and suppressed two repeats. Browser processes remained running. No provider, physical display, background sound or device registration was involved.
 
+### Service recovery and historical replay
+
+**[VALIDATED]** Later on 2 January the private bridge and public API reported all 14 services UP. A local replay of four live rounds against disposable PostgreSQL confirmed all 30 conditions, including 16 resource series. Windows RAM remained above the warning threshold. The initial service state and any initial usage warning are silent.
+
+The evaluator uses each service's actual observation time for confirmation. A fresh snapshot may contain a repeated scrape. Counting that scrape again could open or close an incident prematurely. A database observation must belong to a successful exporter scrape. The SQL Server connectivity check also needs the original completion time and a successful textfile collector.
+
+**[VALIDATED]** A 24-hour replay covered seven targets and four database connectivity checks using raw Prometheus timestamps. The replay found nine critical events and eleven recoveries. Two initial outages were already active when the history began. The queue produced 49 messages for fixture devices with different event preferences. An isolated Chromium 159 run injected the same 49 messages twice with no PWA windows and verified 49 display requests including title, body, product image and Pulse badge. The historical query excludes the three HTTP health endpoints for Prometheus, Grafana and Loki. Their current state was checked live. Historical events do not prove delivery at the time of the original failure.
+
 ## Optional Windows GPU reader
 
 The [Windows reader](../ops/windows/read-gpu.ps1) pairs the [DXGI adapter description](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/ns-dxgi-dxgi_adapter_desc1) with current Windows performance counters using the adapter LUID. It measures about 1.1 seconds of activity per poll. It adds distinct process contributions within each physical engine and selects the [busiest engine](https://devblogs.microsoft.com/directx/gpus-in-the-task-manager/). These short samples can miss bursts between polls. The script rejects incomplete engine pairs, reset counters and impossible totals. Shared memory is diagnostic only. A dedicated allocation on an integrated adapter may be very small.
@@ -56,7 +64,8 @@ The [private composition](../backend/alerts/runtime.mjs) is separate from the pu
 
 From `backend`, run `npm run validate`, then `npm run test:delivery` as a non-root user with local PostgreSQL tools. The latter initialises a temporary Unix-socket-only cluster and removes it after the test. The following modes read the approved local monitoring endpoints and never contact a push provider.
 
-- `node alerts/acceptance.mjs --live` reads four rounds with `MONITOR_WINDOWS_GATEWAY` supplied as a label.
+- `node alerts/acceptance.mjs --live` reads four to eight rounds with `MONITOR_WINDOWS_GATEWAY` supplied as a label. The extra rounds allow for repeated timestamps and clock jitter. Missing coverage still fails acceptance.
+- `node alerts/acceptance.mjs --services` uses the same gateway label to read up to 24 hours of service observations. It rejects ambiguous series, omits windows with no measurements and evaluates every 30 seconds. The isolated dispatcher checks grant ownership, message counts, severity and presentation codes. No operational database or provider is involved.
 - `node alerts/acceptance.mjs --replay` evaluates six hours of existing Prometheus samples in disposable storage. Results depend on the observation window.
 - In `web/ITNotifier.Web`, after the backend build, run `npm test`, `npm run build` and `node scripts/audit-alerts.mjs` with a local Playwright Chromium installation. The browser audit injects messages via DevTools and checks icon responses. It sends nothing externally.
 

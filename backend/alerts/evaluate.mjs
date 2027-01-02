@@ -42,10 +42,16 @@ export function decide(previous, cycle, policy = {}) {
   const enabled = environment => !(policy.maintenanceUntil?.[environment] > at);
   const fresh = cycle.checkedAt && (!previous.checkedAt || Date.parse(cycle.checkedAt)>Date.parse(previous.checkedAt));
   function confirm(key,status,observed=at) {
-    if (!['DOWN','UP','DEGRADED'].includes(status)) return 'UNKNOWN';
+    if (!['DOWN','UP','DEGRADED'].includes(status) || !Number.isSafeInteger(observed) || observed<=0) return 'UNKNOWN';
     const old = previous.streaks[key];
+    // Multiple snapshots can contain the same scrape. A repeated observation
+    // cannot advance a streak or establish a change of status.
+    if (old && observed <= old.observed) {
+      if (observed === old.observed && status === old.status) streaks[key] = old;
+      return 'UNKNOWN';
+    }
     const continuous = old?.status === status && previous.incidents.lastEvaluatedAt === at-30000 &&
-      observed > old.observed && observed-old.observed <= 45000;
+      observed-old.observed <= 45000;
     const since = continuous ? old.since : observed;
     const count = continuous ? old.count+1 : 1;
     streaks[key] = {status,count:Math.min(count,3),since,observed};
@@ -54,7 +60,7 @@ export function decide(previous, cycle, policy = {}) {
   for (const source of [...sources,'loki-ready']) {
     const evidence = services.filter(row=>row.source===source && enabled(row.environment)).map(row=>({
       identity:identity(row.environment,row.id),
-      status:confirm(row.environment+'/'+row.id, fresh ? row.status : 'UNKNOWN', Date.parse(cycle.checkedAt)),
+      status:confirm(row.environment+'/'+row.id, fresh ? row.status : 'UNKNOWN', Date.parse(row.observedAt)),
     }));
     const availability = source === 'loki-ready' ? services.find(s=>s.id==='loki')?.status === 'UNKNOWN' ?
       'UNAVAILABLE' : 'AVAILABLE' : cycle.sources?.find(s=>s.id===source)?.availability;

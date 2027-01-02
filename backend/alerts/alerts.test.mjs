@@ -5,6 +5,7 @@ import { collect, rules, serviceReadings, dockerRules, gpuRules } from './collec
 import { decide, emptyState, eventIcon, utilisation } from './evaluate.mjs';
 import { alertStore } from './store.mjs';
 import { graphicsWindow, windowsGraphics } from './graphics.mjs';
+import { historyReader, readingsAt } from './service-history.mjs';
 
 const policy={enableGpu:true,enableCritical:true};
 const inventory=rules({gateway:'192.0.2.1',adapters:{integrated:'adapter1',dedicated:'adapter2'},containers:['db']});
@@ -15,7 +16,7 @@ function run() {
   return ({status='UP',usage=0,probes={},availability='AVAILABLE',live=true,maintenanceUntil}={})=>{
     at+=30000;
     const result=decide(state,{at,checkedAt:live?new Date(at).toISOString():undefined,probes,
-      sources:sources.map(id=>({id,availability})),services:checks.map(s=>({...s,status})),
+      sources:sources.map(id=>({id,availability})),services:checks.map(s=>({...s,status,observedAt:new Date(at).toISOString()})),
       resources:{available:true,rows:inventory.map(({metric,environment,resourceIdentity})=>({
         metric,environment,resourceIdentity,values:values(usage===92 && metric.startsWith('disk') ? 85 : usage),
       }))}},{...policy,maintenanceUntil});
@@ -149,4 +150,58 @@ test('native GPU alerts stay independent of Prometheus and require a complete wi
   assert.equal(state.incidents.active.length,4);
   assert.equal(tick(2,false).filter(e=>e.type==='incident.resolved').length,4);
   assert.deepEqual(tick(2,false),[]);
+});
+
+test('three distinct service observations must span a minute even when the snapshot refreshes',()=>{
+  const sql=checks.find(r=>r.id==='mssql-server');
+  let state=emptyState(),at=0;
+  function tick(status,observed) {
+    at+=30000;
+    const result=decide(state,{at,checkedAt:new Date(at).toISOString(),
+      sources:[{id:'prometheus',availability:'AVAILABLE'}],resources:{available:false,rows:[]},
+      services:[{...sql,status,observedAt:observed===null?null:new Date(observed).toISOString()}]});
+    state=result.state;
+    return result.events.map(e=>[e.type,eventIcon(e)]);
+  }
+  for (const time of [30000,60000,90000]) assert.deepEqual(tick('UP',time),[]);
+  for (const time of [120000,120000,150000]) assert.deepEqual(tick('DOWN',time),[]);
+  assert.deepEqual(tick('DOWN',180000),[['incident.critical','sqlserver']]);
+  for (const time of [null,240000,240000,270000]) assert.deepEqual(tick('UP',time),[]);
+  assert.deepEqual(tick('UP',300000),[['incident.resolved','sqlserver']]);
+});
+
+test('history rejects mixed, stale, future, invalid, ambiguous and mismatched evidence',()=>{
+  const labels={job:'db',instance:'fixture',monitor_host:'fixture'};
+  const row={metric:{...labels,__name__:'mongodb_up'},values:[[30,'1'],[60,'0']]};
+  const payload=(...result)=>({status:'success',data:{resultType:'matrix',result}});
+  const reader=(...rows)=>historyReader(payload(...rows),labels,'mongodb_up');
+  const read=reader(row);
+  assert.equal(read(29000).status,'UNKNOWN');
+  assert.equal(read(30000).status,'UP');
+  assert.equal(read(60000,new Date(30000).toISOString()).status,'UNKNOWN');
+  assert.equal(read(60000).status,'DOWN');
+  assert.equal(read(135000).status,'UNKNOWN');
+  assert.equal(reader(row,row)(60000).status,'UNKNOWN');
+  assert.equal(reader({...row,metric:{...row.metric,job:'other'}})(60000).status,'UNKNOWN');
+  assert.equal(reader({...row,values:[[60,'NaN']]})(60000).status,'UNKNOWN');
+  assert.throws(()=>reader({...row,values:[[30,'1'],[30,'1']]}));
+  assert.throws(()=>historyReader({...payload(row),warnings:['partial']},labels,'mongodb_up'));
+});
+
+test('a failed exporter cannot prove a database outage and SQL needs a fresh successful collector',()=>{
+  const up={status:'UP',observedAt:new Date(60000).toISOString()};
+  const down={...up,status:'DOWN'};
+  const readers={
+    targets:new Map([['mongodb-exporter',()=>down],['windows-exporter',()=>up]]),
+    databases:new Map([['mssql-connectivity',()=>down]]),
+    collector:()=>down,completed:()=>({...up,observedAt:new Date(50000).toISOString()}),
+  };
+  const lookup=id=>readingsAt(readers,60000).find(r=>r.id===id);
+  assert.equal(lookup('mongodb').status,'UNKNOWN');
+  assert.equal(lookup('mssql-server').status,'UNKNOWN');
+  readers.collector=()=>up;
+  assert.equal(lookup('mssql-server').status,'DOWN');
+  assert.equal(lookup('mssql-server').observedAt,new Date(50000).toISOString());
+  readers.completed=()=>({status:'UNKNOWN',observedAt:null});
+  assert.equal(lookup('mssql-server').status,'UNKNOWN');
 });
