@@ -20,6 +20,8 @@ export interface PrivateAccess {
   incidents(): Promise<PrivateFeed>;
   incidentForNotice(noticeId: string): Promise<Feed['history'][number] | null>;
   incidentForDelivery(deliveryId: string): Promise<Feed['history'][number] | null>;
+  deliveryStage?(id:string): Promise<'received'|'requested'|'clicked'|null>;
+  receipt?(id:string,stage:'received'|'requested'|'clicked'): Promise<boolean>;
   lastDelivery(): Promise<Pick<DeliveryDetail,'state'|'type'> | null>;
   // Only an owner with management rights receives short-lived revocation handles.
   management?: {
@@ -37,7 +39,7 @@ export interface PrivateAuthority {
 
 const base = '/api/v1/private/notifications/';
 const routes = ['config','device','device-summary','register','preferences','test','details',
-  'incidents','incident','categories','remove','logout','revoke'] as const;
+  'incidents','incident','categories','remove','logout','revoke','receipt'] as const;
 
 // Intentionally not mounted on either public host or the two development listeners.
 export function privateNotifications(origin: string, authority: PrivateAuthority) {
@@ -65,6 +67,14 @@ export function privateNotifications(origin: string, authority: PrivateAuthority
       const {deviceId,owner,events} = access.grant;
       const body = req.body as Record<string,unknown>;
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new PushFailure(400);
+      if (action === 'receipt') {
+        const {id,stage} = body;
+        if (Object.keys(body).length !== 2 || typeof id !== 'string' ||
+            !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id) ||
+            (stage !== 'received' && stage !== 'requested' && stage !== 'clicked')) throw new PushFailure(400);
+        if (!await access.receipt?.(id,stage)) throw new PushFailure(404);
+        return {ok:true};
+      }
       if (action === 'incident') {
         if (Object.keys(body).length !== 1 || typeof body.noticeId !== 'string' ||
             !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(body.noticeId)) throw new PushFailure(400);
@@ -119,7 +129,9 @@ export function privateNotifications(origin: string, authority: PrivateAuthority
         const incident = await access.incidentForDelivery(body.id as string);
         if (!incident || incident.event !== type) throw new PushFailure(404);
         const {name,host,status,at,detail} = incident;
-        return {type,state,description,incident:{name,host,status,at,detail}};
+        const stage = await access.deliveryStage?.(body.id as string);
+        const confirmed = stage === 'received' || stage === 'requested' || stage === 'clicked';
+        return {type,state,description,...(confirmed && {stage}),incident:{name,host,status,at,detail}};
       }
       const result = await actions[action](body);
       if ('id' in result && action === 'register' && result.id !== deviceId) throw new PushFailure(409);

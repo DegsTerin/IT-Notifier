@@ -15,6 +15,20 @@
   const scope = self.registration.scope;
   const windows = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
     .filter(client => client.url.startsWith(scope));
+  // Only the protected, same-origin installation can acknowledge deliveries.
+  // A browser display request is not proof that the OS presented a banner.
+  async function receipt(id, stage) {
+    const {origin} = new URL(scope);
+    if (typeof id !== 'string' || !uuid.test(id) || !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.home\.arpa$/.test(origin)) return;
+    try {
+      await self.fetch(origin+'/api/v1/private/notifications/receipt', {
+        method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({id,stage}),
+        signal:AbortSignal.timeout(3000),
+      });
+    } catch { /* Session expiry and offline clients must not block delivery. */ }
+  }
+  const displayed = new Map();
   const sounded = new Set();
   async function signalWindow(id, type) {
     if (!id || sounded.has(id)) return;
@@ -31,6 +45,7 @@
     ['mysql',['mysql','MySQL Community Server']], ['postgresql',['postgresql','PostgreSQL']],
     ['sqlserver',['sqlserver','Microsoft SQL Server 2025']], ['mongodb',['mongodb','MongoDB Community Server']],
     ['loki',['loki','Grafana Loki']],
+    ['docker-host',['docker','Docker Desktop']],
     ['docker',['docker','Docker Engine Metrics']], ['grafana',['grafana','Grafana']], ['prometheus',['prometheus','Prometheus']],
     ['ubuntu',['ubuntu','Ubuntu']], ['windows',['windows','Windows']], ['wsl',['wsl','WSL 2']], ['hyperv',['hyperv','Hyper-V']],
     ['mysql-exporter',['mysql','MySQL Exporter']], ['postgresql-exporter',['postgresql','PostgreSQL Exporter']],
@@ -38,12 +53,16 @@
     ['node-exporter',['ubuntu','Ubuntu · Prometheus Node Exporter']], ['grafana-api',['grafana','Grafana Server']],
     ['prometheus-api',['prometheus','Prometheus Server']],
   ]);
-  for (const platform of ['windows','wsl','hyperv']) {
+  for (const platform of ['windows','wsl','hyperv','docker']) {
     for (const [code,label] of [['cpu','CPU usage'],['memory','Memory usage'],['disk','Disk usage'],
       ['traffic-in','Inbound traffic'],['traffic-out','Outbound traffic']]) {
       subjects.set(platform+'-'+code,[platform,label,true]);
     }
   }
+  subjects.set('windows-gpu',['windows','Dedicated GPU usage',true]);
+  subjects.set('windows-gpu-memory',['windows','Dedicated GPU memory',true]);
+  subjects.set('windows-gpu-integrated',['windows','Integrated GPU usage',true]);
+  subjects.set('windows-gpu-integrated-memory',['windows','Integrated GPU memory',true]);
   subjects.set('hyperv-disk-data',['hyperv','Data disk usage',true]);
   const badge = new URL('pwa-192x192.png', scope).href;
   async function darkIcons() {
@@ -96,19 +115,33 @@
       typeof message.type === 'string' && (message.type === 'test' || Object.hasOwn(notices,message.type)) &&
       message.severity === (severity[message.type] ?? null);
     const id = valid ? message.id : '';
+    const fingerprint = id && [id,message.type,message.icon].join('/');
+    if (fingerprint && displayed.has(fingerprint)) {
+      event.waitUntil(displayed.get(fingerprint));
+      return;
+    }
     // Start display immediately. A slow icon fetch or a rejected OS notification
     // must not prevent the visible client from receiving the real Push event.
     const display = displayNotification(valid ? message.type : '', id, valid ? subject : undefined);
     const foreground = signalWindow(id, message?.type);
-    event.waitUntil((async () => {
+    const task = (async () => {
+      const received = receipt(id,'received');
       const [shown, notified] = await Promise.allSettled([display, foreground]);
       if (shown.status === 'rejected') {
         if (notified.status === 'fulfilled') {
           notified.value?.postMessage({ kind: 'it-notifier-display-failed', id });
         }
+        await received;
         throw new Error('Notification display failed.');
       }
-    })());
+      await Promise.all([received,receipt(id,'requested')]);
+    })();
+    if (fingerprint) {
+      displayed.set(fingerprint,task);
+      if (displayed.size > 256) displayed.delete(displayed.keys().next().value);
+      task.catch(()=>displayed.delete(fingerprint));
+    }
+    event.waitUntil(task);
   });
   self.addEventListener('notificationclick', event => {
     event.notification.close();
@@ -118,7 +151,7 @@
       event.notification.data?.statusChange === true ? '#history' :
       typeof id === 'string' && uuid.test(id) ? '#notification/' + id :
       event.notification.data?.resource === true ? '#alerts' : '#notifications';
-    event.waitUntil((async () => {
+    event.waitUntil(Promise.all([receipt(id,'clicked'),(async () => {
       for (const client of await windows().catch(() => [])) {
         try {
           await client.focus();
@@ -127,6 +160,6 @@
         } catch { /* The window may have closed since matchAll. */ }
       }
       await self.clients.openWindow(new URL(fragment, scope).href);
-    })());
+    })()]));
   });
 })();

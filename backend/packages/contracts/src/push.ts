@@ -22,6 +22,8 @@ export interface BrowserSubscription {
 export const pushIcons = [
   'mysql', 'postgresql', 'sqlserver', 'mongodb', 'docker', 'grafana', 'loki', 'prometheus', 'ubuntu', 'windows', 'wsl', 'hyperv',
   'mysql-exporter','postgresql-exporter','mongodb-exporter','windows-exporter','node-exporter','grafana-api','prometheus-api',
+  'windows-gpu','windows-gpu-memory','windows-gpu-integrated','windows-gpu-integrated-memory',
+  'docker-host','docker-cpu','docker-memory','docker-disk','docker-traffic-in','docker-traffic-out',
   'windows-cpu','windows-memory','windows-disk','windows-traffic-in','windows-traffic-out',
   'wsl-cpu','wsl-memory','wsl-disk','wsl-traffic-in','wsl-traffic-out',
   'hyperv-cpu','hyperv-memory','hyperv-disk','hyperv-disk-data','hyperv-traffic-in','hyperv-traffic-out',

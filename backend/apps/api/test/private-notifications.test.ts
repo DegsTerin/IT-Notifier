@@ -131,3 +131,17 @@ it('opens local notice references only through their bound incident lookup',asyn
   expect(detail).not.toHaveBeenCalled();
   expect((await post('incident',{noticeId:id},{cookie:''})).statusCode).toBe(401);
 });
+
+it('only accepts receipt stages for a session-bound delivery',async()=>{
+  const {post,access}=fixture();
+  const receipt=vi.fn(async(key:string)=>key===deliveryId);
+  access.receipt=receipt;
+  for (const stage of ['received','requested','clicked']) {
+    expect((await post('receipt',{id:deliveryId,stage})).statusCode).toBe(200);
+  }
+  expect((await post('receipt',{id,stage:'received'})).statusCode).toBe(404);
+  expect((await post('receipt',{id,stage:'seen'})).statusCode).toBe(400);
+  expect((await post('receipt',{id,stage:'received',owner:'other'})).statusCode).toBe(400);
+  expect((await post('receipt',{id:deliveryId,stage:'received'},{cookie:''})).statusCode).toBe(401);
+  expect(receipt).toHaveBeenCalledTimes(4);
+});

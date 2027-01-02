@@ -1,5 +1,7 @@
 # IT-Notifier
 
+**Priority P0 is delivering alerts and recoveries to every authorised desktop and mobile installation.** Each confirmed service, environment, resource and monitoring failure needs an independent record. The [alert delivery matrix](docs/ALERT-DELIVERY.md) distinguishes working observations, browser tests and physical acceptance.
+
 **IT-Notifier is a PWA-first status-monitoring and notification project.** It monitors operating systems, the services, systems, applications and APIs hosted on those environments, and database engines. It uses the existing Prometheus, Grafana and Loki lab as supporting infrastructure, with an installable React PWA and a TypeScript/Node.js backend in development.
 
 The project also serves as a practical infrastructure automation and full-stack engineering lab. It documents Linux and Windows administration, Hyper-V and WSL 2 networking, Ansible automation, database operations, monitoring, GitHub workflows and the proposed Terraform layer.
@@ -7,7 +9,7 @@ The project also serves as a practical infrastructure automation and full-stack 
 > [!IMPORTANT]
 > **PostgreSQL 18 on WSL 2 is the only application database.** The backend API and Worker use it for all IT-Notifier application data. MySQL on Hyper-V, MongoDB in Docker and Microsoft SQL Server on Windows 11 are independent monitoring targets only. The backend consumes Prometheus/Grafana monitoring APIs and does not connect directly to those three databases.
 >
-> **The PWA checks the real API at `GET /health/live`.** An Online indicator confirms that Fastify answered through Cloudflare Tunnel. The 13 service entries still show `UNKNOWN` until monitoring snapshots are available. The V2 snapshot is public and read-only. The dashboard does not require GitHub sign-in.
+> **The PWA checks the real API at `GET /health/live`.** An Online indicator confirms that Fastify answered through Cloudflare Tunnel. The 14 dashboard services show `UNKNOWN` until monitoring snapshots are available. The V2 snapshot is public and read-only. The dashboard does not require GitHub sign-in.
 
 ## MVP-02 operational status
 

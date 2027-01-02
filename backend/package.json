@@ -24,7 +24,9 @@
     "test:integration": "node --test test/integration/runtime.integration.test.mjs",
     "start:api": "node apps/api/dist/main.js",
     "start:worker": "node apps/worker/dist/main.js",
-    "validate": "npm run build && npm run typecheck && npm run test:unit && npm run test:contracts:compiled && npm run test:domain:compiled && npm run test:application:compiled && npm run test:infrastructure:compiled && npm run test:runtime:compiled"
+    "test:alerts": "node --test alerts/alerts.test.mjs",
+    "test:delivery": "node alerts/acceptance.mjs",
+    "validate": "npm run build && npm run test:alerts && npm run typecheck && npm run test:unit && npm run test:contracts:compiled && npm run test:domain:compiled && npm run test:application:compiled && npm run test:infrastructure:compiled && npm run test:runtime:compiled"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

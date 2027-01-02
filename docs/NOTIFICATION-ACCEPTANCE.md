@@ -1,5 +1,7 @@
 # Notification implementation and acceptance
 
+The [current P0 delivery matrix](ALERT-DELIVERY.md) covers the separate worker composition, live observations and outstanding physical checks. The earlier isolated milestones below remain historical records.
+
 31 December 2026 · Local development · No operational activation
 
 ## Diagnosis and baseline

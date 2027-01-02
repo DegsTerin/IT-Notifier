@@ -54,7 +54,7 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
   const [audioRunning,setAudioRunning] = useState(false);
   const [lastRequest,setLastRequest] = useState<{at:number;result:'Pending'|'Failed'|'Accepted'|'Cancelled'}>();
   const dismiss = useCallback(()=>setBatch(undefined),[]);
-  const [pendingStatus,setPendingStatus] = useState<ForegroundBatch>();
+  const [pendingStatus,setPendingStatus] = useState<ForegroundBatch[]>();
   const [pattern, setPattern] = useState<keyof typeof patterns>('incident.warning');
   const audioSupported = typeof AudioContext === 'function';
   const [audio] = useState(() => alertAudio(running => {
@@ -107,10 +107,18 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
   const lastCycle = useRef(0);
   const preference = privateFeed ? 'it-resource-notices' : 'it-status-notices';
   const [localAlerts,setLocalAlerts] = useState(() => readPreference(preference) === 'on');
+  const maintenanceKey = 'it-hyperv-maintenance';
+  const [maintenance,setMaintenance] = useState(() => Number(readPreference(maintenanceKey)) || 0);
+  useEffect(() => {
+    if (!maintenance) return;
+    const timer = window.setTimeout(() => setMaintenance(0),Math.max(0,maintenance-Date.now()));
+    return () => window.clearTimeout(timer);
+  },[maintenance]);
   const lastStatus = useRef(0);
   useEffect(() => {
     // Any visible tab may be the first to record the next cycle.
     const sync = (event:StorageEvent) => {
+      if (event.key === maintenanceKey || event.key === null) setMaintenance(Number(readPreference(maintenanceKey)) || 0);
       if (event.key === preference || event.key === null) setLocalAlerts(readPreference(preference) === 'on');
     };
     window.addEventListener('storage',sync);
@@ -122,30 +130,44 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
     lastStatus.current = at;
     const age = Date.now() - at;
     if (age < 0 || age >= 45000 || document.visibilityState !== 'visible') return;
-    const next = foregroundBatch(changes);
+    const eligible = changes.filter(row => !(maintenance > Date.now() && row.key?.startsWith('ubuntu-hyperv/')));
+    const next = foregroundBatch(eligible);
     if (!next) return;
     setBatch(next);
     if (next.tone && sound && volume) {
       try { audio.play(next.tone,volume); }
       catch { setSoundNote('Audio is blocked. Select Resume sound to continue.'); }
     }
-    if (next.tone && localAlerts && localSupported() && Notification.permission === 'granted') setPendingStatus(next);
-  },[changes,sound,audio,volume,localAlerts]);
+    if (next.tone && localAlerts && localSupported() && Notification.permission === 'granted') {
+      // One sound per cycle, one distinct banner per confirmed identity.
+      const notices = new Map([[next.lead.key,next]]);
+      for (const row of eligible) {
+        if (!row.key || notices.has(row.key)) continue;
+        const notice = foregroundBatch([row]);
+        if (notice?.tone) notices.set(row.key,notice);
+      }
+      setPendingStatus([...notices.values()]);
+    }
+  },[changes,sound,audio,volume,localAlerts,maintenance]);
 
   useEffect(() => {
-    if (!pendingStatus?.tone) return;
+    if (!pendingStatus?.length) return;
     if (!localAlerts) { setPendingStatus(undefined); return; }
     const controller = new AbortController();
     const cancel = () => controller.abort();
     const hide = () => { if (document.hidden) cancel(); };
     document.addEventListener('visibilitychange',hide);
     window.addEventListener('pagehide',cancel);
-    const {lead,tone} = pendingStatus;
+    const {lead} = pendingStatus[0];
     setLastRequest({at:lead.at,result:'Pending'});
-    void requestStatusNotice(lead.at,controller.signal,tone,alertSubject(lead),iconTheme).then(result => {
+    void Promise.all(pendingStatus.map(async ({lead:row,tone},index) => {
+      const result = await requestStatusNotice(row.at,controller.signal,tone!,alertSubject(row),iconTheme,index);
+      if (!controller.signal.aborted && result === 'Accepted') onNotified?.(row);
+      return result;
+    })).then(results => {
       if (controller.signal.aborted) return;
+      const result = results.includes('Failed') ? 'Failed' : results[0];
       setLastRequest({at:lead.at,result});
-      if (result === 'Accepted') onNotified?.(lead);
       if (result === 'Failed') {
 
         setNotice('Could not display a status notification. Check this browser’s settings.');
@@ -166,8 +188,6 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
     const type = priority.find(event => events.includes(event) && changes.some(row => row.event === event));
     if (!type) return;
     const lead = changes.find(row => row.event === type)!;
-    const reference = lead.noticeId;
-    const subject = alertSubject(lead);
     if (sound) {
       try { audio.play(type, volume); }
       catch { setSoundNote('Audio is blocked. Select Test sound to unlock it.'); }
@@ -175,11 +195,15 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
     if (!localAlerts || !localSupported() || Notification.permission !== 'granted') return;
     void appRegistration().then(async reg => {
       if (!reg || document.hidden) return;
-      const {title,body} = notificationCopy(type,subject);
-      await reg.showNotification(title, {
-        body, tag: 'it-resource-'+feed.at, ...notificationIcons(reg.scope,subject?.brand,iconTheme),
-        data: authorisedInstallation && reference ? {noticeId:reference} : {resource:true},
-      });
+      const ordered = [lead,...changes.filter(row => row !== lead && row.event && events.includes(row.event))];
+      await Promise.all(ordered.map(async (row,index) => {
+        const subject = alertSubject(row);
+        const {title,body} = notificationCopy(row.event!,subject);
+        await reg.showNotification(title, {
+          body, tag: 'it-resource-'+feed.at+(index ? '-'+index : ''), ...notificationIcons(reg.scope,subject?.brand,iconTheme),
+          data: authorisedInstallation && row.noticeId ? {noticeId:row.noticeId} : {resource:true},
+        });
+      }));
     }).catch(() => setNotice('Could not display a local incident notification.'));
   },[feed,sound,audio,volume,localAlerts,remoteIncidents,events,iconTheme]);
 
@@ -517,6 +541,12 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
         onChange={e => void updateLocalAlerts(e.target.checked)}/></label>
     {permissionNote && <p role="status">{permissionNote}</p>}
     {!privateFeed && <>
+      <label className="preference-row"><span>Mute local Hyper-V alerts for one hour</span>
+        <input type="checkbox" checked={maintenance > Date.now()} onChange={e => {
+          const until = e.target.checked ? Date.now()+3600000 : 0;
+          setMaintenance(until);
+          savePreference(maintenanceKey,String(until));
+        }}/></label>
       <div className="preference-row"><span>Monitoring</span><strong>{connected ? 'Connected' : 'Unavailable'}</strong></div>
       <div className="preference-row"><span>Last monitoring change</span>
         <strong>{lastStatus.current ? clockTime(lastStatus.current) : 'None'}</strong></div>
@@ -613,6 +643,9 @@ export function NotificationSettings({ visible, open, feed, changes, startup = f
         receivedTest?.id === detailId && detail.type === 'test' ? 'Test received in this window.' :
         browserReceipt === detailId ? 'Test notification found on this device.' :
         detail.state === 'local' ? 'Foreground notification' :
+        detail.stage === 'clicked' ? 'Notification selected on this device.' :
+        detail.stage === 'requested' ? 'Received. Browser accepted the display request.' :
+        detail.stage === 'received' ? 'Received by the service worker.' :
         detail.state === 'accepted' ? 'Accepted by push provider. Device receipt unconfirmed.' : detail.state}</p>
       {detail.type === 'test' && submittedTest?.id === detailId &&
         <p>Requested at {clockTime(submittedTest.at)}{receivedTest?.id === detailId &&

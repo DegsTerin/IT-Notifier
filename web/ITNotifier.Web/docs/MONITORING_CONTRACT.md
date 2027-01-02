@@ -59,7 +59,7 @@ Keep the V2 values `Windows 11 - Notebook`, `Microsoft SQL Server`, `windows-not
 
 **[VALIDATED]** The client derives a local journal from the sanitised V2 projection. It uses environment and service IDs, with a separate identity for each source. A repeated cycle can expire evidence without creating another log entry. Missing or indirect evidence cannot create or resolve a failure. A source outage preserves the last confirmed state of the affected checks.
 
-The public PWA keeps up to 100 changes and 20 collection cycles in memory for the lifetime of the page. Each tab has its own history. A first observation is silent. A reload or new page starts with a fresh baseline. Notification references link accepted display requests to the leading change in each cycle. They cannot establish delivery to a person.
+The public PWA keeps up to 100 changes and 20 collection cycles in memory for the lifetime of the page. Each tab has its own history. A first observation is silent. A reload or new page starts with a fresh baseline. Each accepted display request links to its own change, including simultaneous events. They cannot establish delivery to a person.
 
 The [local preview](../README.md#live-status-preview) at the exact origin `http://127.0.0.1:4175` may persist this bounded journal and up to 100 notice references. Its two same-origin GETs return public data only. This development exception never applies to private incident or device records.
 
