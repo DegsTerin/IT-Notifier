@@ -15,7 +15,7 @@ CREATE TABLE notifier_alerts.outbox (
 CREATE TABLE notifier_alerts.delivery (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   scope text NOT NULL, event_id text NOT NULL, owner_id text NOT NULL, device_id uuid NOT NULL,
-  generation bigint NOT NULL CHECK (generation>0),
+  generation bigint NOT NULL CHECK (generation>0), event_at bigint NOT NULL CHECK (event_at>0),
   state text NOT NULL DEFAULT 'queued' CHECK(state IN
     ('queued','sending','accepted','failed','expired','cancelled','configuration','uncertain')),
   attempts int NOT NULL DEFAULT 0, token uuid, available_at timestamptz NOT NULL DEFAULT now(),
@@ -24,5 +24,7 @@ CREATE TABLE notifier_alerts.delivery (
   UNIQUE(scope,event_id,device_id),
   FOREIGN KEY(scope,event_id) REFERENCES notifier_alerts.outbox(scope,event_id)
 );
+CREATE INDEX device_alert_history ON notifier_alerts.delivery
+  (scope,owner_id,device_id,generation,event_at DESC,id DESC) WHERE state<>'cancelled';
 CREATE INDEX pending_alerts ON notifier_alerts.delivery(scope,available_at) WHERE state IN ('queued','sending');
 COMMIT;

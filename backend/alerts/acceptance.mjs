@@ -14,6 +14,7 @@ import { alertStore, cancelPending, deliveryFor } from './store.mjs';
 import { privateAlertAccess } from './private-access.mjs';
 import { privateNotifications } from '../apps/api/dist/private-notifications.js';
 import { eventIcon, utilisation } from './evaluate.mjs';
+import { testLinks } from './acceptance-links.mjs';
 import { serviceHistory } from './service-history.mjs';
 import { graphicsWindow } from './graphics.mjs';
 
@@ -52,7 +53,7 @@ function fixture() {
 async function testDelivery(pool) {
   const {authority,grants}=fixture();
   const {commit,queue}=alertStore(pool,authority);
-  let at=0;
+  let at=Math.floor(Date.now()/30000)*30000-6*30000;
   const cycle = status=>{
     at+=30000;
     return {at,checkedAt:new Date(at).toISOString(),resources:{available:true,rows:[]},
@@ -96,6 +97,7 @@ async function testDelivery(pool) {
     assert.equal(details.json().incident.status,'CRITICAL');
     assert.equal(details.json().stage,'clicked');
   } finally { await app.close(); }
+  await testLinks(pool,grants,at,14,14,process.argv.includes('--browser'));
   const restarted=alertStore(pool,authority);
   for(let i=0;i<3;i++) await restarted.commit(cycle('UP'));
   assert.equal(await count('queued'),28);
@@ -121,7 +123,7 @@ async function testDelivery(pool) {
 // Exercise every resource and environment through the durable queue. A third
 // fixture accepts critical openings only. No push endpoint is configured.
 async function testResources(pool) {
-  const {authority}=fixture();
+  const {authority,grants}=fixture();
   const {commit,queue}=alertStore(pool,authority);
   const inventory=rules({gateway:'192.0.2.1',containers:['fixture-db']});
   const models={dedicated:'AAAA:0001',integrated:'BBBB:0002'};
@@ -169,6 +171,7 @@ async function testResources(pool) {
     assert.deepEqual(Object.keys(message).sort(),['icon','id','severity','type','version']);
   }
   assert.equal(new Set(messages.filter(m=>m.type==='incident.resolved').map(m=>m.icon)).size,29);
+  await testLinks(pool,grants,at,75,4);
   console.log('PASS isolated PostgreSQL, 25 resource checks and 4 environments, 154 intercepted messages including escalation and recovery.');
 }
 

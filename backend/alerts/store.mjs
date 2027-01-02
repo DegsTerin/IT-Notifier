@@ -48,8 +48,8 @@ export function alertStore(pool, authority, scope='monitoring-v3') {
           [scope,event.eventId,event,eventIcon(event)]);
         for (const grant of grants) {
           if (!validGrant(grant,scope) || !grant.events.includes(event.type)) continue;
-          await tx.query(`INSERT INTO notifier_alerts.delivery(scope,event_id,owner_id,device_id,generation)
-            VALUES ($1,$2,$3,$4,$5)`,[scope,event.eventId,grant.owner,grant.deviceId,grant.generation]);
+          await tx.query(`INSERT INTO notifier_alerts.delivery(scope,event_id,owner_id,device_id,generation,event_at)
+            VALUES ($1,$2,$3,$4,$5,$6)`,[scope,event.eventId,grant.owner,grant.deviceId,grant.generation,event.evaluatedAt]);
         }
       }
       return events;

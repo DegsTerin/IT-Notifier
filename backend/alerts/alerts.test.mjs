@@ -4,6 +4,7 @@ import { sources, hosts } from '@it-notifier/contracts';
 import { collect, rules, serviceReadings, dockerRules, gpuRules } from './collect.mjs';
 import { decide, emptyState, eventIcon, utilisation } from './evaluate.mjs';
 import { alertStore } from './store.mjs';
+import { privateAlertAccess } from './private-access.mjs';
 import { graphicsWindow, windowsGraphics } from './graphics.mjs';
 import { historyReader, readingsAt } from './service-history.mjs';
 
@@ -204,4 +205,40 @@ test('a failed exporter cannot prove a database outage and SQL needs a fresh suc
   assert.equal(lookup('mssql-server').observedAt,new Date(50000).toISOString());
   readers.completed=()=>({status:'UNKNOWN',observedAt:null});
   assert.equal(lookup('mssql-server').status,'UNKNOWN');
+});
+
+test('private history retains baseline entries, links matching events once and bounds the result',async()=>{
+  const grant={owner:'fixture',scope:'monitoring-v3',active:true,generation:1,events:['incident.critical'],
+    deviceId:'00000000-0000-4000-8000-000000000000'};
+  const id='00000000-0000-4000-8000-000000000001';
+  const entry={at:30000,host:hosts['ubuntu-wsl2'],name:'Grafana Loki',detail:'Grafana Loki',
+    event:'incident.critical',status:'OPENED',sequence:9,ordinal:1};
+  const history=[entry,...Array.from({length:99},(_,i)=>({...entry,at:29999-i,event:null,baseline:true}))];
+  const feed={at:60000,active:[entry],log:[],checks:[],history};
+  const payload={type:entry.event,eventSeverity:'CRITICAL',evaluatedAt:entry.at,
+    incident:{identity:{environmentId:'ubuntu-wsl2',targetId:'loki'}}};
+  const rows=[{id,payload},{id:'00000000-0000-4000-8000-000000000002',payload:{...payload,evaluatedAt:60000}}];
+  const tx={query:async()=>({rows})};
+  const access=privateAlertAccess({grant,expiresAt:Date.now()+60000,incidents:async()=>feed},
+    callback=>callback(tx,grant));
+  const next=await access.incidents();
+  assert.equal(next.history.length,100);
+  assert.equal(next.history[0].at,60000);
+  assert.deepEqual(next.history[1],{...entry,noticeId:id});
+  assert.equal(next.history.filter(r=>r.baseline).length,98);
+  assert.deepEqual(next.active,feed.active);
+  assert.equal(feed.history[0].noticeId,undefined);
+  assert.deepEqual(await access.incidents(),next);
+});
+
+test('losing the transaction grant cannot fall through to an older incident lookup',async()=>{
+  const grant={owner:'fixture',scope:'monitoring-v3',active:true,generation:1,events:['incident.critical'],
+    deviceId:'00000000-0000-4000-8000-000000000000'};
+  const fail=()=>assert.fail('unexpected fallback');
+  const access=privateAlertAccess({grant,expiresAt:Date.now()+60000,registry:{detail:fail},
+    lastDelivery:fail,incidentForNotice:fail,incidentForDelivery:fail},async()=>null);
+  await assert.rejects(access.incidentForNotice('test'),{status:403});
+  await assert.rejects(access.incidentForDelivery('test'),{status:403});
+  await assert.rejects(access.registry.detail(grant.owner,grant.deviceId,'test'),{status:403});
+  await assert.rejects(access.lastDelivery(),{status:403});
 });
