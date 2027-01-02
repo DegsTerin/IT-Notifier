@@ -17,11 +17,13 @@ The local checks exercised Chromium, Firefox and WebKit, with simulated permissi
 
 ### Foreground status changes
 
-**[VALIDATED]** While the page is visible, an opted-in browser can request one service notification with the Pulse badge per collection cycle. A click opens history. Custom audio plays at most once per cycle. Changes while closed can be missed. The public history lasts until the page reloads or closes. Private incident processing and the Outbox are separate.
+**[VALIDATED]** While the page is visible, an opted-in browser can request a separate notification with the Pulse badge for each confirmed service or source change. A click opens history. Custom audio plays at most once per cycle. Changes while closed can be missed. The public history lasts until the page reloads or closes. Private incident processing and the Outbox are separate.
 
-First observations, repeats, expired evidence and gaps of 45 seconds or more are silent. Public tabs keep independent histories. Notifications for changes in the same cycle share a tag. Only the dedicated loopback preview can coordinate its journal via Web Locks and shared storage. Automated checks simulate permission and display. Physical display and sound need device confirmation.
+First observations, repeats, expired evidence and gaps of 45 seconds or more are silent. Public tabs keep independent histories. Simultaneous changes have separate tags. Hyper-V alerts are enabled by default. Preferences can mute local Hyper-V changes for one hour. Only the dedicated loopback preview can coordinate its journal via Web Locks and shared storage. Automated checks simulate permission and display. Physical display and sound need device confirmation.
 
 **[CREATED]** The private configuration response reports whether the registry uses the resource scope. A test registration does not transfer to that scope. The indicator cannot establish dispatcher health or delivery.
+
+See the [cross-device delivery matrix](ALERT-DELIVERY.md) for the new private worker, receipts, isolated tests and outstanding operational work.
 
 ### Private authorisation and acceptance
 
@@ -46,7 +48,7 @@ A source outage must not be reported as a resource outage. Keep operational deta
 
 **[VALIDATED]** The local foreground client and Service Worker request Pulse as the small badge and a catalogue PNG as the large icon. The banner identifies the service, exporter, monitoring source or resource, with fixed wording for degradation, outage, escalation and recovery. For example, **Windows Exporter — Critical** shows **Service is unavailable.** Database exporters retain their own names. The browser and operating system determine display and placement. Service identity may be visible on the lock screen. Hosts, network addresses, measurements and diagnostics stay out of the banner.
 
-Choose **Test service** in Preferences before **Test local notification** or **Simulate alert**. The choice affects only explicit tests. Real changes select the icon from the affected check. The highest-priority eligible change supplies one sound and banner per foreground cycle. Partial recovery is visual only. The in-app alert lasts ten seconds and opens alerts or history. Private clicks use the authorised lookup.
+Choose **Test service** in Preferences before **Test local notification** or **Simulate alert**. The choice affects only explicit tests. Real changes select the icon from the affected check. The highest-priority eligible change supplies one sound per foreground cycle. Each eligible change requests a separate system banner. Partial recovery is visual only. The in-app alert lasts ten seconds and opens alerts or history. Private clicks use the authorised lookup.
 
 The worker uses the most recently resolved theme and falls back to light assets if cache access fails. A validated version 2 message carries an allow-listed presentation code in `icon`. Unknown codes and invalid fields cannot select an arbitrary URL. Legacy version 1 and unidentified events use Pulse. The isolated private dispatcher can obtain the code from the authorised claim lookup without applying experimental migration 013. The installed operational authority and real device acceptance remain **[PENDING]**.
 

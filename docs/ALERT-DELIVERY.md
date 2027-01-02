@@ -1,0 +1,58 @@
+# Alert delivery across desktop and mobile
+
+The P0 outcome is a timely, identifiable notification on each authorised installation, followed by the matching recovery. Count a delivery only at the stage for which evidence exists. A healthy dashboard alone cannot establish notification delivery.
+
+## Evidence from 1 January 2027
+
+| Environment | Checks observed live | Result |
+| --- | --- | --- |
+| Ubuntu WSL 2 | Node Exporter, PostgreSQL Exporter, PostgreSQL, Prometheus, Grafana and Loki | Six UP |
+| Ubuntu Hyper-V | Node Exporter, MySQL Exporter and MySQL | Three UP |
+| Windows | Windows Exporter and Microsoft SQL Server | Two UP |
+| Docker Desktop | Docker Engine, MongoDB Exporter and MongoDB | Three UP |
+| WSL 2, Hyper-V and Windows | CPU, RAM, inbound and outbound traffic on each, root volumes, Hyper-V data volume and Windows system volume | 16 rolling series with 11 readings each |
+| Windows GPU | Local performance counters present, including engine samples. NVIDIA and Intel devices detected | No Prometheus GPU series. Mapping and thresholds pending |
+| Docker resources | Two live containers reported CPU, memory and network counters via Docker | No container series in Prometheus. Per-container rules await a verified source |
+| Environment availability | Independent host probe rules for four environments | Synthetic coverage. No host conclusion from an exporter failure |
+
+Four live cycles from 18:50:08 to 18:51:24 UTC established all 30 service and resource conditions in disposable PostgreSQL. An earlier five-minute Windows memory window ranged from 88.2% to 97.3%. The initial observation was silent. A six-hour replay over 711 windows produced Windows memory warnings at 13:01 and 18:01 UTC and a recovery at 17:53 UTC. Two fixture recipients accounted for six intercepted sends. The replay preserved the observed values and timestamps. No production thresholds were changed.
+
+The controlled test persisted 14 service failures and queued 42 deliveries for three fixture devices. It verified throttling, restart, preferences, revocation, access isolation, delayed retries and private incident lookup. Chromium 159 exercised 90 injected push events on the installed worker with intercepted display requests. The local headless browser denied physical notifications. No physical receipt, sound, lock-screen display or external provider delivery has been certified.
+
+## Implementation and activation
+
+The public PWA uses the read-only snapshot while visible. It requests distinct banners for simultaneous changes, plays the highest priority sound once and supports a timed Hyper-V maintenance preference. The installed worker coalesces repeated delivery requests in a bounded in-memory map and uses a stable notification tag. The OS controls actual presentation. A worker restart can clear the in-memory map.
+
+The [private composition](../backend/alerts/runtime.mjs) is separate from the public dashboard and all isolated development entry points. It reuses the N01 evaluator, existing Prometheus expressions, protected dispatcher, VAPID transport and private Fastify surface. It does not start at import. The [candidate schema](../backend/alerts/installation.sql) requires a separately reviewed installation. No change to the frozen inventories, installed migrations, public V2 response or anonymous registration routes is needed.
+
+- Supply a dedicated PostgreSQL pool, the approved device authority, protected VAPID settings and an error reporter to `startAlerts`. Run the returned shutdown function before closing the pool. Every 30 seconds the collector checks the fixed local bridge and Prometheus. An independent dispatch loop runs every five seconds. Keep any previous sender for the same recipients disabled before cutover.
+- Set `config.gateway` to the approved Windows gateway label. Optional `config.adapters` maps `dedicated` and `integrated` to distinct verified Windows Exporter device IDs. Verify the [GPU collector](https://github.com/prometheus-community/windows_exporter/blob/v0.32.2/docs/collector.gpu.md) before enabling GPU policy. Validate engine aggregation, dedicated capacity and identity across restarts. Missing capacity is unknown. Shared memory stays separate.
+- Optional `config.containers` lists selected names under the [cAdvisor](https://github.com/google/cadvisor/blob/master/docs/storage/prometheus.md) job `cadvisor`. Require a verified CPU quota and period, memory limit and filesystem capacity. Missing, ambiguous or invalid readings cannot clear an incident. Do not give the worker access to the Docker socket.
+- Optional `config.probes` lists approved environment IDs with independent `probe_success` series from job `it-notifier-hosts`, labelled by `environment`. Set `policy.maintenanceUntil` per environment in Unix milliseconds for planned downtime. A separate installation with `independent: true`, its own database and delivery path checks the public snapshot for unavailability or staleness. It cannot detect its own failure.
+- Defaults retain CPU and memory above 85%, disk above 80% for five minutes and directional five-minute traffic above 100 Mbps. Percentage alerts recover after two minutes at least five points below the threshold. Availability needs three distinct samples spanning at least a minute. GPU and critical thresholds require explicit opt-in through `policy.enableGpu` and `policy.enableCritical`. Previously approved rules remain in place.
+- The authority supplies `recipients(tx,scope)`, `lookup(tx,scope,claim)` returning a checked grant and unsealed subscription, and `expire(tx,scope,claim)` bound to the same generation. Provision the organisation-approved authority before use. Commit revocation with `cancelPending` in the same transaction. No fallback to fixture grants or development profiles is permitted.
+- Wrap private access with `privateAlertAccess(access,authorise)`. Each authorisation callback must recheck the session, owner, scope, active device and generation inside its transaction. The private receipt POST records `received`, `requested` and `clicked` separately. Missing receipts are inconclusive, including after expiry of the interactive session. A notification click requires a valid session to read private incident details.
+- Obtain approval before modifying collectors, installing components, migrating an operational database, granting roles, enrolling real devices or sending external notifications. Verify existing scrapes, CPU cost, delivery and rollback in isolation first. For rollback, stop dispatch, withdraw the new private composition, restore previous collector settings and retain history for reconciliation. Keep all credentials outside Git.
+
+## Reproducible checks
+
+From `backend`, run `npm run validate`, then `npm run test:delivery` as a non-root user with local PostgreSQL tools. The latter initialises a temporary Unix-socket-only cluster and removes it after the test. The following modes read the approved local monitoring endpoints and never contact a push provider.
+
+- `node alerts/acceptance.mjs --live` reads four rounds with `MONITOR_WINDOWS_GATEWAY` supplied as a label.
+- `node alerts/acceptance.mjs --replay` evaluates six hours of existing Prometheus samples in disposable storage. Results depend on the observation window.
+- In `web/ITNotifier.Web`, after the backend build, run `npm test`, `npm run build` and `node scripts/audit-alerts.mjs` with a local Playwright Chromium installation. The browser audit injects messages via DevTools and checks icon responses. It sends nothing externally.
+
+## Physical acceptance still required
+
+Record OS and browser versions, permissions, timestamp, category, severity, incident, per-device delivery, provider outcome, browser receipt, display request, physical display, sound, click and recovery. Test every applicable category with the PWA visible, minimised, closed, browser terminated, screen locked, battery saving and connectivity lost then restored. Include simultaneous devices, opt-out, revocation, stale evidence and duplicate retries. Report unsupported combinations separately.
+
+| Platform | Required clients | Physical acceptance |
+| --- | --- | --- |
+| Windows | Edge, Chrome, Firefox | Pending |
+| Linux | Chrome, Chromium, Firefox | Pending |
+| macOS | Safari, Chrome, Firefox | Pending |
+| Android | Chrome tab and installed PWA | Pending |
+| iPhone | Home Screen PWA | Pending |
+| iPad | Home Screen PWA | Pending |
+
+Use the [device test record](NOTIFICATION-ACCEPTANCE.md) for individual runs. Hold final acceptance until each applicable combination has device evidence or a confirmed platform limitation.

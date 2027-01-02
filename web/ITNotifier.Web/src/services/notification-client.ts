@@ -4,7 +4,7 @@ import { patterns } from './alert-audio';
 
 export interface Device { id: string; label: string; state: 'active' | 'disabled' | 'expired' }
 export interface DeviceSummary extends Omit<Device, 'id'> { marker: string; current: boolean; handle?:string }
-export interface Detail { type: string; description: string; state: string;
+export interface Detail { stage?:'received'|'requested'|'clicked'; type: string; description: string; state: string;
   incident?: {name:string;host:string;status:string;at:number;detail:string} }
 export const localIdKey = 'it-notifier-installation';
 export const registrationPendingKey = 'it-notifier-registration-pending';
@@ -98,7 +98,7 @@ async function allowNotifications() {
   }
 }
 
-export async function requestStatusNotice(at: number, signal: AbortSignal, tone: Category, subject: Subject | undefined, theme: IconTheme) {
+export async function requestStatusNotice(at: number, signal: AbortSignal, tone: Category, subject: Subject | undefined, theme: IconTheme, index = 0) {
   const current = () => {
     const age = Date.now() - at;
     return !signal.aborted && document.visibilityState === 'visible' && age >= 0 && age < 45_000;
@@ -113,7 +113,7 @@ export async function requestStatusNotice(at: number, signal: AbortSignal, tone:
         const {title,body} = notificationCopy(tone,subject);
         await reg.showNotification(title, {
           body,
-          tag: 'it-status-' + at, ...notificationIcons(reg.scope,subject?.brand,theme), data: {statusChange:true},
+          tag: 'it-status-' + at + (index ? '-' + index : ''), ...notificationIcons(reg.scope,subject?.brand,theme), data: {statusChange:true},
         });
         return 'Accepted';
       }

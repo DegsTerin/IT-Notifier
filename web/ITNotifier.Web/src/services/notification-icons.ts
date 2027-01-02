@@ -11,7 +11,9 @@ export type IconTheme = 'light' | 'dark';
 export interface Subject { brand:NotificationBrand; label:string; resource?:boolean }
 
 const resources = new Map([
-  ['CPU usage','CPU usage'], ['Memory usage','Memory usage'], ['Inbound traffic','Inbound traffic'],
+  ['Dedicated GPU usage','Dedicated GPU usage'], ['Dedicated GPU memory','Dedicated GPU memory'],
+  ['Integrated GPU usage','Integrated GPU usage'], ['Integrated GPU memory','Integrated GPU memory'],
+  ['Disk usage','Disk usage'], ['CPU usage','CPU usage'], ['Memory usage','Memory usage'], ['Inbound traffic','Inbound traffic'],
   ['Outbound traffic','Outbound traffic'], ['Disk /','Disk usage'], ['Disk /data','Data disk usage'], ['Disk C:','Disk usage'],
 ]);
 

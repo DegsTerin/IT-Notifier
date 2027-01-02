@@ -20,7 +20,7 @@ const sub = {
 const manager = { getSubscription: vi.fn(async () => null), subscribe: vi.fn(async () => sub) };
 const permission = { permission: 'default', requestPermission: vi.fn(async () => 'granted') };
 const scope = 'http://127.0.0.1:4173/';
-const registration = { scope, active: { scriptURL: scope + 'sw.js' }, pushManager: manager, showNotification: vi.fn(async () => {}) };
+const registration = { scope, active: { scriptURL: scope + 'sw.js' }, pushManager: manager, showNotification: vi.fn(async (_title: string, _options: NotificationOptions) => {}) };
 const sw = {
   controller: {},
   getRegistration: vi.fn(async () => registration), ready: Promise.resolve(),
@@ -124,8 +124,9 @@ it('recovers from an offline service without a sign-in prompt or automatic permi
   }
 });
 
-function serviceWorker(visible = true, caches?: Pick<CacheStorage, 'match'>) {
-  const scope = 'https://example.invalid/IT-Notifier/';
+function serviceWorker(visible = true, caches?: Pick<CacheStorage, 'match'>, privateSite=false) {
+  const scope = privateSite ? 'https://alerts.home.arpa/' : 'https://example.invalid/IT-Notifier/';
+  const acknowledge = vi.fn(async (_url:string,_request:RequestInit)=>new Response('{}'));
   const callbacks: Record<string, (event: unknown) => void> = {};
   const showNotification = vi.fn(async (_title: string, _options: NotificationOptions) => { });
   const openWindow = vi.fn();
@@ -133,7 +134,7 @@ function serviceWorker(visible = true, caches?: Pick<CacheStorage, 'match'>) {
   const other = { ...client, focused: false, postMessage: vi.fn() };
   const matchAll = vi.fn(async () => [other, client]);
   new Function('self', worker)({
-    registration: { scope, showNotification }, clients: { matchAll, openWindow }, caches,
+    fetch:acknowledge, registration: { scope, showNotification }, clients: { matchAll, openWindow }, caches,
     addEventListener: (name: string, handler: (event: unknown) => void) => { callbacks[name] = handler; }
   });
   function fire(name: string, event: object) {
@@ -141,7 +142,7 @@ function serviceWorker(visible = true, caches?: Pick<CacheStorage, 'match'>) {
     callbacks[name]({ ...event, waitUntil: (p: Promise<void>) => { work = p; } });
     return work!;
   }
-  return { fire, showNotification, client, other, openWindow, matchAll };
+  return { fire, showNotification, client, other, openWindow, matchAll, acknowledge };
 }
 
 it('displays immediately, strips private fields and sounds only one foreground window per ID', async () => {
@@ -151,6 +152,7 @@ it('displays immediately, strips private fields and sounds only one foreground w
   expect(showNotification).toHaveBeenCalledOnce();
   await first;
   await fire('push', event);
+  expect(showNotification).toHaveBeenCalledOnce();
   expect(showNotification.mock.calls[0]).toEqual(['IT-Notifier — Critical alert', expect.objectContaining({ tag: 'it-notifier-' + id })]);
   expect(JSON.stringify(showNotification.mock.calls)).not.toContain('secret');
   expect(client.postMessage).toHaveBeenCalledOnce();
@@ -703,9 +705,12 @@ it('identifies the most urgent service without exposing private host or row text
     .map((key,i)=>({key,at,host:'private',name:'private',status:i?'UP':'DOWN',detail:'private'}));
   const onNotified = vi.fn();
   render(createElement(NotificationSettings,{visible:false,open:vi.fn(),changes,onNotified}));
-  await waitFor(()=>expect(onNotified).toHaveBeenCalledOnce());
-  expect(onNotified).toHaveBeenCalledWith(changes[0]);
-  expect(registration.showNotification.mock.calls).toEqual([['Windows Exporter — Critical',{
+  await waitFor(()=>expect(onNotified).toHaveBeenCalledTimes(3));
+  for (const change of changes) expect(onNotified).toHaveBeenCalledWith(change);
+  expect(registration.showNotification.mock.calls.map(([title])=>title)).toEqual([
+    'Windows Exporter — Critical','PostgreSQL — Recovery','PostgreSQL Exporter — Recovery']);
+  expect(new Set(registration.showNotification.mock.calls.map(([,opts])=>opts.tag)).size).toBe(3);
+  expect(registration.showNotification.mock.calls.slice(0,1)).toEqual([['Windows Exporter — Critical',{
     body:'Service is unavailable.',
     tag:'it-status-'+at,icon:origin+'/notifications/windows.png',badge:origin+'/pwa-192x192.png',data:{statusChange:true},
   }]]);
@@ -727,8 +732,9 @@ it('shows the priority source and keeps private details out of the banner', asyn
     {...common,ordinal:1,name:'Microsoft SQL Server',host:'Windows 11 - Notebook',event:'incident.warning'},
     {...common,ordinal:2,name:'grafana-health',host:'Monitoring source',event:'source.unavailable'},
   ]}}));
-  await waitFor(()=>expect(registration.showNotification).toHaveBeenCalledOnce());
-  expect(registration.showNotification.mock.calls).toEqual([['Grafana — Warning',{
+  await waitFor(()=>expect(registration.showNotification).toHaveBeenCalledTimes(2));
+  expect(registration.showNotification.mock.calls[1][0]).toBe('Microsoft SQL Server 2025 — Warning');
+  expect(registration.showNotification.mock.calls.slice(0,1)).toEqual([['Grafana — Warning',{
     body:'Monitoring source is unavailable.',
     icon:scope+'notifications/grafana.png',badge:scope+'pwa-192x192.png',tag:'it-resource-'+at,data:{resource:true},
   }]]);
@@ -872,7 +878,8 @@ it('keeps alerts off after a refusal and gives recovery guidance', async () => {
   expect(permission.requestPermission).toHaveBeenCalledOnce();
 });
 
-it('suppresses the intentionally offline VM, a baseline and a partial recovery',async()=>{
+it('suppresses a VM in explicit maintenance, a baseline and a partial recovery',async()=>{
+  localStorage.setItem('it-hyperv-maintenance',String(Date.now()+3600000));
   permission.permission = 'granted';
   localStorage.setItem('it-status-notices','on');
   const row = {at:Date.now(),status:'DOWN',host:'Host',name:'Service',detail:''};
@@ -939,6 +946,7 @@ it('uses the same service name, alert and Pulse badge for local and remote notif
     const icon = service.id==='mssql-server' ? 'sqlserver' : service.id==='docker-engine' ? 'docker' : service.id;
     for (const [type,severity] of [['incident.critical','CRITICAL'],['incident.warning','WARNING'],
       ['incident.resolved',null],['incident.escalated','CRITICAL']] as const) {
+      const id = crypto.randomUUID();
       await fire('push',{data:{json:()=>({id,version:2,icon,type,severity})}});
       const {title,body} = notificationCopy(type,subject);
       expect(showNotification.mock.calls.at(-1)).toEqual([title,expect.objectContaining({
@@ -946,6 +954,21 @@ it('uses the same service name, alert and Pulse badge for local and remote notif
       })]);
     }
   }
+});
+
+it.each([
+  ['windows-gpu','Dedicated GPU usage','windows'], ['windows-gpu-memory','Dedicated GPU memory','windows'],
+  ['windows-gpu-integrated','Integrated GPU usage','windows'], ['windows-gpu-integrated-memory','Integrated GPU memory','windows'],
+  ['docker-cpu','CPU usage','docker'], ['docker-disk','Disk usage','docker'], ['docker-memory','Memory usage','docker'],
+  ['docker-traffic-in','Inbound traffic','docker'], ['docker-traffic-out','Outbound traffic','docker'],
+])('renders a closed resource code %s once on a background retry', async (icon,label,brand)=>{
+  const {fire,showNotification}=serviceWorker(false);
+  const data={json:()=>({id,version:2,icon,type:'incident.warning',severity:'WARNING'})};
+  await Promise.all([fire('push',{data}),fire('push',{data})]);
+  expect(showNotification).toHaveBeenCalledOnce();
+  expect(showNotification).toHaveBeenCalledWith(label+' — Warning',expect.objectContaining({
+    icon:'https://example.invalid/IT-Notifier/notifications/'+brand+'.png',body:'Usage is above the warning threshold.',
+  }));
 });
 
 it('keeps the catalogue label and service icon on a private resource recovery',async()=>{
@@ -958,10 +981,10 @@ it('keeps the catalogue label and service icon on a private resource recovery',a
   })]);
 });
 
-it('keeps a partial recovery quiet and ignores intentional suspension',()=>{
+it('keeps a partial recovery quiet and alerts on Hyper-V by default',()=>{
   const row={at:1,name:'private',host:'private',detail:'private',status:'DEGRADED',previousStatus:'DOWN'};
   expect(foregroundBatch([row])?.tone).toBeNull();
-  expect(foregroundBatch([{...row,key:'ubuntu-hyperv/mysql',status:'DOWN'}])).toBeUndefined();
+  expect(foregroundBatch([{...row,key:'ubuntu-hyperv/mysql',status:'DOWN'}])?.tone).toBe('incident.critical');
   expect(foregroundBatch([{...row,previousStatus:'DEGRADED',status:'DOWN'}])?.tone).toBe('incident.escalated');
 });
 
@@ -1057,4 +1080,21 @@ it('shows a failed request without retrying permission errors or recording accep
   expect(registration.showNotification).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByLabelText('Dismiss monitoring update'));
   expect(screen.queryByLabelText('Monitoring update')).not.toBeInTheDocument();
+});
+
+it('reports receipts only to the protected installation, independently of page visibility',async()=>{
+  for (const privateSite of [false,true]) {
+    const {fire,acknowledge} = serviceWorker(false,undefined,privateSite);
+    await fire('push',{data:{json:()=>({id,version:2,icon:'loki',type:'incident.critical',severity:'CRITICAL'})}});
+    await fire('notificationclick',{notification:{data:{id},close:vi.fn()}});
+    if (!privateSite) {
+      expect(acknowledge).not.toHaveBeenCalled();
+      continue;
+    }
+    expect(acknowledge.mock.calls.map(([url,request])=>{
+      expect(url).toBe('https://alerts.home.arpa/api/v1/private/notifications/receipt');
+      expect(request).toMatchObject({credentials:'same-origin',redirect:'error',cache:'no-store'});
+      return JSON.parse(String(request.body));
+    })).toEqual(['received','requested','clicked'].map(stage=>({id,stage})));
+  }
 });

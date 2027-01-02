@@ -13,7 +13,7 @@ const alerts = {
 
 // A partial recovery stays visible but must not displace an audible change.
 export function foregroundBatch(changes: Entry[]) {
-  const rows = changes.filter(row => !row.baseline && !row.key?.startsWith('ubuntu-hyperv/') && Object.hasOwn(alerts, row.status));
+  const rows = changes.filter(row => !row.baseline && Object.hasOwn(alerts, row.status));
   const quieter = (row: Entry) => row.previousStatus === 'DOWN' && row.status === 'DEGRADED';
   const lead = Object.keys(alerts).map(status => rows.find(row => row.status === status && !quieter(row)))
     .find(Boolean) ?? rows[0];

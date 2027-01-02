@@ -5,7 +5,7 @@ import { pushDispatcher, type DeliveryQueue, type PushClaim, type PushSender } f
 // must read the identity using the same claim as the permission decision.
 export function presentationCode(target: string, environment?: string): PushIcon | undefined {
   const platform = environment === 'ubuntu-wsl2' ? 'wsl' : environment === 'windows-notebook' ? 'windows' :
-    environment === 'ubuntu-hyperv' ? 'hyperv' : undefined;
+    environment === 'ubuntu-hyperv' ? 'hyperv' : environment === 'docker-desktop' ? 'docker' : undefined;
   const code = target === 'mssql-server' ? 'sqlserver' : target === 'docker-engine' ? 'docker' :
     target === 'grafana-health' ? 'grafana' : target === 'prometheus-health' ? 'prometheus' :
     target.startsWith('resource-') ? platform && platform+'-'+target.slice(9) : target;
