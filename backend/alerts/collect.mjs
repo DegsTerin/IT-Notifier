@@ -33,10 +33,10 @@ export function serviceReadings(data) {
   const readings = snapshotCatalogue.map(({environment,id,source}) => {
     const item = data?.environments.find(e => e.id === environment)?.services.find(row => row.id === id);
     const status = item?.coverage === 'DIRECT' && item.freshness === 'CURRENT' ? item.status : 'UNKNOWN';
-    return {environment,id,source,status};
+    return {environment,id,source,status,observedAt:item?.observedAt ?? null};
   });
   readings.push({environment:'ubuntu-wsl2',id:'loki',source:'loki-ready',
-    status:data?.lokiReadiness?.status ?? 'UNKNOWN'});
+    status:data?.lokiReadiness?.status ?? 'UNKNOWN',observedAt:data?.lokiReadiness?.observedAt ?? null});
   return readings;
 }
 

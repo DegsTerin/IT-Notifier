@@ -13,7 +13,8 @@ import { collect, rules, serviceReadings } from './collect.mjs';
 import { alertStore, cancelPending, deliveryFor } from './store.mjs';
 import { privateAlertAccess } from './private-access.mjs';
 import { privateNotifications } from '../apps/api/dist/private-notifications.js';
-import { utilisation } from './evaluate.mjs';
+import { eventIcon, utilisation } from './evaluate.mjs';
+import { serviceHistory } from './service-history.mjs';
 import { graphicsWindow } from './graphics.mjs';
 
 async function disposable(run) {
@@ -55,7 +56,7 @@ async function testDelivery(pool) {
   const cycle = status=>{
     at+=30000;
     return {at,checkedAt:new Date(at).toISOString(),resources:{available:true,rows:[]},
-      sources:sources.map(id=>({id,availability:'AVAILABLE'})),services:serviceReadings(null).map(r=>({...r,status}))};
+      sources:sources.map(id=>({id,availability:'AVAILABLE'})),services:serviceReadings(null).map(r=>({...r,status,observedAt:new Date(at).toISOString()}))};
   };
   for (const status of ['UP','UP','UP','DOWN','DOWN']) assert.deepEqual(await commit(cycle(status)),[]);
   const failure = cycle('DOWN');
@@ -174,18 +175,22 @@ async function testResources(pool) {
 async function live(pool) {
   const {commit}=alertStore(pool,fixture().authority);
   const config={gateway:process.env.MONITOR_WINDOWS_GATEWAY};
-  for (let i=0;i<4;i++) {
+  // The first poll can land immediately before a boundary. Allow extra
+  // cycles for repeated scrapes and sub-second clock jitter, up to 8 polls.
+  let known=0;
+  for (let i=0;i<8;i++) {
     if (i) await wait(30000-Date.now()%30000+1500);
     const cycle=await collect(config);
     const events=await commit(cycle);
     const statuses=cycle.services.map(s=>[s.environment,s.id,s.status]);
     const checks=cycle.resources.rows.map(r=>[r.environment,r.metric,r.values.length,utilisation(r.metric,r.values)]);
-    console.log(JSON.stringify({checkedAt:cycle.checkedAt,statuses,checks,eventCount:events.length}));
+    const {state}=(await pool.query('SELECT state FROM notifier_alerts.checkpoint')).rows[0];
+    known=state.incidents.sources.flatMap(s=>s.conditions).length;
+    console.log(JSON.stringify({checkedAt:cycle.checkedAt,statuses,checks,known,eventCount:events.length}));
     if (!cycle.checkedAt || statuses.length!==14 || checks.length!==16 ||
         statuses.some(r=>r[2]==='UNKNOWN') || checks.some(r=>r[2]!==11 || r[3]==='UNKNOWN')) process.exitCode=1;
+    if (i>=3 && known===30) break;
   }
-  const {state}=(await pool.query('SELECT state FROM notifier_alerts.checkpoint')).rows[0];
-  const known=state.incidents.sources.flatMap(s=>s.conditions).length;
   console.log('Confirmed conditions',known,'of 30. Live observations only. No physical delivery attempted.');
   assert.equal(known,30);
 }
@@ -236,6 +241,61 @@ async function replay(pool) {
   console.log(JSON.stringify({mode:'Historical replay, intercepted provider',series:history.length,
     windows:(end-start-300)/30+1,events:observed,recorded:sent.length}));
 }
+// A separate replay uses only targets and database connectivity metrics.
+// HTTP readiness checks have no equivalent historical Prometheus series.
+async function replayServices(pool) {
+  const end=Math.floor(Date.now()/30000)*30000;
+  const read=await serviceHistory(process.env.MONITOR_WINDOWS_GATEWAY,end);
+  const {authority,grants}=fixture();
+  const {commit,queue}=alertStore(pool,authority);
+  const expected=[],recorded=[],events=[],errors=[];
+  const dispatcher=privateDispatcher(queue,async (_delivery,message)=>{
+    recorded.push(message);
+    return {status:201,retryAfter:0};
+  },()=>errors.push('dispatch'));
+  const known=new Set();
+  let windows=0;
+  for(let at=end-86400000+30000;at<=end;at+=30000) {
+    const services=read(at);
+    const measured=services.filter(s=>s.status!=='UNKNOWN');
+    if (!measured.length) continue;
+    windows++;
+    for (const s of measured) known.add(s.environment+'/'+s.id);
+    const changes=await commit({at,checkedAt:new Date(at).toISOString(),services,
+      sources:[{id:'prometheus',availability:'AVAILABLE'}],resources:{available:false,rows:[]}});
+    for (const e of changes) {
+      const {environmentId,targetId}=e.incident.identity;
+      const icon=eventIcon(e);
+      assert.ok(icon);
+      assert.ok(['incident.critical','incident.resolved'].includes(e.type));
+      events.push([new Date(at).toISOString(),environmentId,targetId,e.type,icon]);
+      for (const grant of grants) if (grant.events.includes(e.type)) expected.push(e.type+'/'+icon);
+    }
+    while (recorded.length<expected.length) {
+      const before=recorded.length;
+      await dispatcher.tick();
+      assert.ok(recorded.length>before,'Delivery queue did not advance');
+    }
+  }
+  await dispatcher.stop();
+  assert.deepEqual(errors,[]);
+  assert.equal(new Set(recorded.map(m=>m.id)).size,recorded.length);
+  assert.deepEqual(recorded.map(m=>m.type+'/'+m.icon).sort(),expected.sort());
+  for (const message of recorded) {
+    assert.equal(message.version,2);
+    assert.equal(message.severity,message.type==='incident.critical'?'CRITICAL':null);
+    const results=await Promise.all(grants.map(grant=>deliveryFor(pool,grant,message.id)));
+    assert.equal(results.filter(Boolean).length,1);
+    const row=results.find(Boolean);
+    assert.equal(row.state,'accepted');
+    assert.equal(row.payload.type,message.type);
+    assert.equal(eventIcon(row.payload),message.icon);
+  }
+  console.log(JSON.stringify({mode:'24h service replay, intercepted provider',windows,checks:known.size,
+    events,recorded:recorded.length}));
+  assert.equal(known.size,11,'Incomplete service history');
+}
+
 // Replay timestamped local Windows samples only. No host or process labels
 // are logged or written to the isolated checkpoint.
 async function replayGraphics(pool) {
@@ -261,6 +321,7 @@ async function replayGraphics(pool) {
 }
 
 if (process.argv.includes('--graphics')) await disposable(replayGraphics);
+else if (process.argv.includes('--services')) await disposable(replayServices);
 else if (process.argv.includes('--live')) await disposable(live);
 else if (process.argv.includes('--replay')) await disposable(replay);
 else {
