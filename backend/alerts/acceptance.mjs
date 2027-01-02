@@ -3,16 +3,18 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { createInterface } from 'node:readline';
 import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { Pool } from 'pg';
-import { pushEvents, sources } from '@it-notifier/contracts';
+import { hosts, pushEvents, sources } from '@it-notifier/contracts';
 import { privateDispatcher } from '@it-notifier/application';
 import { collect, rules, serviceReadings } from './collect.mjs';
 import { alertStore, cancelPending, deliveryFor } from './store.mjs';
 import { privateAlertAccess } from './private-access.mjs';
 import { privateNotifications } from '../apps/api/dist/private-notifications.js';
 import { utilisation } from './evaluate.mjs';
+import { graphicsWindow } from './graphics.mjs';
 
 async function disposable(run) {
   const dir = await mkdtemp('/tmp/it-alerts-');
@@ -115,6 +117,60 @@ async function testDelivery(pool) {
   console.log('PASS isolated PostgreSQL, 14 services × 3 fixture devices, retry, restart, category filtering, receipt ownership and revocation. Provider intercepted.');
 }
 
+// Exercise every resource and environment through the durable queue. A third
+// fixture accepts critical openings only. No push endpoint is configured.
+async function testResources(pool) {
+  const {authority}=fixture();
+  const {commit,queue}=alertStore(pool,authority);
+  const inventory=rules({gateway:'192.0.2.1',containers:['fixture-db']});
+  const models={dedicated:'AAAA:0001',integrated:'BBBB:0002'};
+  const append=graphicsWindow(models);
+  const messages=[];
+  const errors=[];
+  const dispatcher=privateDispatcher(queue,async (_delivery,message)=>{
+    messages.push(message);
+    return {status:201,retryAfter:0};
+  },()=>errors.push('dispatch'));
+  let at=0;
+  async function phase(level,expected) {
+    const events=[];
+    for (let i=0;i<11;i++) {
+      at+=30000;
+      const amount=level==='warning'?92:level==='critical'?99:5;
+      const adapters=Object.values(models).map(model=>({model,usage:amount,dedicatedUsed:amount,dedicatedTotal:100}));
+      const graphics=append({observedAt:at,adapters},at);
+      const probes=Object.fromEntries(Object.keys(hosts).map(id=>[id,level==='normal'?'UP':'DOWN']));
+      const rows=inventory.map(({environment,metric,resourceIdentity})=>{
+        const value=metric.startsWith('traffic-') && level!=='normal' ? 101 :
+          metric.startsWith('disk') && level==='warning' ? 85 : amount;
+        return {environment,metric,resourceIdentity,values:Array(11).fill(value)};
+      });
+      events.push(...await commit({at,services:[],probes,graphics,resources:{available:true,rows}},
+        {enableGpu:true,enableCritical:true}));
+    }
+    const counts={};
+    for (const e of events) counts[e.type]=(counts[e.type] ?? 0)+1;
+    assert.deepEqual(counts,expected);
+    const count=events.reduce((sum,event)=>sum+(event.type==='incident.critical'?3:2),0);
+    const before=messages.length;
+    for(let i=0;i<Math.ceil(count/4);i++) await dispatcher.tick();
+    assert.equal(messages.length-before,count);
+  }
+  await phase('normal',{});
+  await phase('warning',{'incident.warning':25,'incident.critical':4});
+  await phase('critical',{'incident.escalated':17});
+  await phase('normal',{'incident.resolved':29});
+  await dispatcher.stop();
+  assert.deepEqual(errors,[]);
+  assert.equal(new Set(messages.map(m=>m.id)).size,154);
+  for (const message of messages) {
+    assert.ok(message.version===2 && message.icon);
+    assert.deepEqual(Object.keys(message).sort(),['icon','id','severity','type','version']);
+  }
+  assert.equal(new Set(messages.filter(m=>m.type==='incident.resolved').map(m=>m.icon)).size,29);
+  console.log('PASS isolated PostgreSQL, 25 resource checks and 4 environments, 154 intercepted messages including escalation and recovery.');
+}
+
 async function live(pool) {
   const {commit}=alertStore(pool,fixture().authority);
   const config={gateway:process.env.MONITOR_WINDOWS_GATEWAY};
@@ -180,4 +236,34 @@ async function replay(pool) {
   console.log(JSON.stringify({mode:'Historical replay, intercepted provider',series:history.length,
     windows:(end-start-300)/30+1,events:observed,recorded:sent.length}));
 }
-await disposable(process.argv.includes('--live') ? live : process.argv.includes('--replay') ? replay : testDelivery);
+// Replay timestamped local Windows samples only. No host or process labels
+// are logged or written to the isolated checkpoint.
+async function replayGraphics(pool) {
+  const append=graphicsWindow({dedicated:process.env.GPU_DEDICATED,integrated:process.env.GPU_INTEGRATED});
+  const {commit}=alertStore(pool,fixture().authority);
+  const policy={enableGpu:true,enableCritical:true};
+  let samples=0,complete=0,events=0,latest;
+  for await (const line of createInterface({input:process.stdin,crlfDelay:Infinity})) {
+    if (!line.trim()) continue;
+    let sample;
+    try { sample=JSON.parse(line); } catch { throw Error('Invalid graphics record'); }
+    const time=sample?.observedAt;
+    assert.ok(Number.isSafeInteger(time) && time>0 && time<=Date.now());
+    const graphics=append(sample,time);
+    const at=Math.floor(time/30000)*30000;
+    events+=(await commit({at,services:[],graphics,resources:{available:false,rows:[]}},policy)).length;
+    latest=graphics.rows.map(r=>[r.metric,r.values.length,utilisation(r.metric,r.values,null,policy)]);
+    if (latest.every(r=>r[2]!=='UNKNOWN')) complete++;
+    samples++;
+  }
+  console.log(JSON.stringify({mode:'Graphics replay without dispatch',samples,complete,events,latest}));
+  assert.ok(complete>0 && latest.every(r=>r[2]!=='UNKNOWN'),'Incomplete graphics window');
+}
+
+if (process.argv.includes('--graphics')) await disposable(replayGraphics);
+else if (process.argv.includes('--live')) await disposable(live);
+else if (process.argv.includes('--replay')) await disposable(replay);
+else {
+  await disposable(testDelivery);
+  await disposable(testResources);
+}

@@ -61,15 +61,18 @@ export function decide(previous, cycle, policy = {}) {
     observe(source, fresh ? availability ?? 'UNKNOWN' : 'UNKNOWN',evidence);
   }
   observe('monitoring-api',cycle.checkedAt ? 'AVAILABLE':'UNAVAILABLE');
-  const metrics = [];
-  for (const row of resources.rows) {
-    if (!enabled(row.environment)) continue;
-    const id = identity(row.environment,'resource-'+row.metric,row.resourceIdentity);
-    const active = previous.incidents.active.find(x=>x.identity.environmentId===id.environmentId &&
-      x.identity.targetId===id.targetId && x.identity.resourceIdentity===id.resourceIdentity);
-    metrics.push({identity:id,status:utilisation(row.metric,row.values,active?.consolidatedSeverity,policy)});
+  function metrics(rows) {
+    return rows.filter(row=>enabled(row.environment)).map(row=>{
+      const id = identity(row.environment,'resource-'+row.metric,row.resourceIdentity);
+      const active = previous.incidents.active.find(x=>x.identity.environmentId===id.environmentId &&
+        x.identity.targetId===id.targetId && x.identity.resourceIdentity===id.resourceIdentity);
+      return {identity:id,status:utilisation(row.metric,row.values,active?.consolidatedSeverity,policy)};
+    });
   }
-  observe('resource-collector',resources.available ? 'AVAILABLE':'UNAVAILABLE',metrics);
+  observe('resource-collector',resources.available ? 'AVAILABLE':'UNAVAILABLE',metrics(resources.rows));
+  const graphics = cycle.graphics;
+  observe('windows-graphics', !graphics || !policy.enableGpu || !enabled('windows-notebook') ? 'UNKNOWN' :
+    graphics.available ? 'AVAILABLE':'UNAVAILABLE',metrics(graphics?.rows ?? []));
   const probes = [];
   for (const [environment,value] of Object.entries(cycle.probes ?? {})) {
     if (!Object.hasOwn(hosts,environment)) throw Error('Invalid environment');
@@ -87,6 +90,7 @@ export function decide(previous, cycle, policy = {}) {
 
 export function eventIcon(event) {
   const id = event.incident?.identity;
+  if (!id && event.sourceId==='windows-graphics') return 'windows';
   if (!id) return presentationCode(event.sourceId==='loki-ready' ? 'loki' :
     event.sourceId==='resource-collector' ? 'prometheus' : event.sourceId);
   if (id.targetId==='environment') return {'ubuntu-hyperv':'hyperv','ubuntu-wsl2':'wsl',
